@@ -17,7 +17,7 @@
 
 A program that needs more processors than its server has two bad options. It can be **rewritten** for MPI or Ray, and ship its state around. Or it can **wait**, while the servers beside it sit idle.
 
-[virtax](https://virtax.dev) can already start a copy of a running machine on another server, memory and all. What nothing did was put the copies back together. Tributary does: an unchanged program reaches a parallel loop, its machine is copied to every server, each copy does a share, and what they wrote is merged into the original's memory. The program goes on, and never learns that it was somewhere else.
+[virtax](https://virtax.dev) can already start a copy of a running machine on another server, memory and all. What it does not do is put the copies back together. Tributary does: an unchanged program reaches a parallel loop, its machine is copied to every server, each copy does a share, and what they wrote is merged into the original's memory. The program goes on, and never learns that it was somewhere else.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/timeline-dark.svg">
