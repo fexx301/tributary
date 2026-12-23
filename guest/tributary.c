@@ -42,7 +42,7 @@ static int part;
 static pthread_mutex_t arena_lock = PTHREAD_MUTEX_INITIALIZER;
 static uintptr_t code_from, code_to;    // the program's own code
 static struct sockaddr_in original;
-static int door = -1, round_number;
+static int door = -1, regions, round_number; // round_number: names a fork to the host service, new for each region of each program
 static Copy *heard;                     // in the original, while it folds a reduction
 
 #define REAL(name) ({ static __typeof__(&name) real; if (!real) real = (__typeof__(&name))dlsym(RTLD_NEXT, #name); real; })
@@ -291,6 +291,7 @@ __attribute__((noinline)) void __kmpc_fork_call(void *loc, int32_t n, Micro *f, 
 	FILE *random = fopen("/dev/urandom", "rb");
 	if (!random || fread(&secret, sizeof secret, 1, random) != 1) abort();
 	fclose(random);
+	round_number = secret >> 34; // not a count: a second program on this machine would begin at 0 again, and be told that fork was made
 	number = split();
 	if (number >= 0) { // a copy
 		close(door);
@@ -333,7 +334,7 @@ __attribute__((noinline)) void __kmpc_fork_call(void *loc, int32_t n, Micro *f, 
 		phantom = 0;
 	}
 	double done = now() - called;
-	note("region %d: %s%s; split %.0f ms, heard all %.0f ms, done %.0f ms; %zu bytes sent, %zu numbers of 4 bytes changed\n", round_number, why ? "ran here: " : "merged", why ? why : "", split_at, heard_at, done, sent, changed);
+	note("region %d: %s%s; split %.0f ms, heard all %.0f ms, done %.0f ms; %zu bytes sent, %zu numbers of 4 bytes changed\n", regions, why ? "ran here: " : "merged", why ? why : "", split_at, heard_at, done, sent, changed);
 	if (!local && number != -2) {
 		char text[3900], body[64];
 		int at = snprintf(text, sizeof text, "/done?round=%d&secret=%016llx&pid=%d&returned=%.0f&back=%.0f&merged=%.0f&wrong=0&copies=", round_number, (unsigned long long)secret, getpid(), split_at, heard_at, done);
@@ -344,7 +345,7 @@ __attribute__((noinline)) void __kmpc_fork_call(void *loc, int32_t n, Micro *f, 
 	if (local) while (waitpid(-1, NULL, WNOHANG) > 0);
 	__libc_free(c);
 	heard = NULL;
-	round_number++;
+	regions++;
 	if (why) call((void *)real, loc, n, f, a); // nothing here has changed, so it can simply run
 	in_region = 0;
 }

@@ -29,6 +29,8 @@ credential=$(printf none | vx registry-credential create "$registry" --username 
 boot=$(vx disk from-image "$registry/xsbench:1" --architecture "$architecture" --credentials "$credential" --json | jq -r .id); vx disk wait "$boot"
 machine=$(timeout 90 vx machine create "$boot" --name program --on worker-0 --cpus "$processors" --memory "${MEMORY:-2G}" --net "eth0=$net" --wait --json -- sleep 1000000 | jq -r .id)
 mkdir -p work; : > work/speed.txt
+# libomp 21 stops at an assertion in kmp_affinity.cpp as it reads the processors of an x86-64 virtax machine, so it pins no
+# threads, in either mode
 run() { # run NAME ENVIRONMENT...
   local name=$1 out; shift
   out=$(timeout "${LIMIT:-600}" vx machine exec "$machine" --no-terminal -- env "$@" LD_LIBRARY_PATH=/l /l/loader /XSBench -t "$processors" -m event -s "$size" -G nuclide -l "$lookups" 2>&1) || true
@@ -36,8 +38,8 @@ run() { # run NAME ENVIRONMENT...
   grep -q Runtime <<<"$out" || { tail -5 <<<"$out"; ask "sudo tail -5 /var/lib/virtax/services/host/tributary/log" | cut -c1-600; }
 }
 for _ in $(seq "$pairs"); do
-  run alone OMP_PROC_BIND=false
-  run two OMP_PROC_BIND=false LD_PRELOAD=/tributary.so LD_BIND_NOW=1 TRIBUTARY=2 TRIBUTARY_SERVICE=$service TRIBUTARY_STATS=1 "TRIBUTARY_LIMIT=${LIMIT:-600}"
+  run alone KMP_AFFINITY=disabled
+  run two KMP_AFFINITY=disabled LD_PRELOAD=/tributary.so LD_BIND_NOW=1 TRIBUTARY=2 TRIBUTARY_SERVICE=$service TRIBUTARY_STATS=1 "TRIBUTARY_LIMIT=${LIMIT:-600}"
   for _ in $(seq 40); do [ "$(vx machine list --json | jq '.machines | length')" = 1 ] && break; sleep 0.5; done
 done
 ask "sudo cat /var/lib/virtax/services/host/tributary/log" | grep '"right"' | tail -n "$pairs" | jq -c '{round, steps, copies: [.copies[] | {copy, host, back, merged}]}' | tee work/speed-regions.jsonl
