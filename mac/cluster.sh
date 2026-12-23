@@ -26,7 +26,6 @@ version = "$version"
 [cluster]
 name_servers = ["1.1.1.1", "8.8.8.8"]
 [cluster.worker]
-longest = 32 # layers of memory before the worker merges them, 8 unless given: after a merge the next point saves all of it again
 outside = "$(ssh -n ubuntu@10.20.0.202 ip -j route get 1.1.1.1 | jq -r '.[0].dev')"
 [cluster.worker.storage.target]
 paths = ["$me:4420"]
@@ -41,6 +40,7 @@ TOML
 for i in 0 1; do cat >> cluster.toml <<TOML
 [[worker]]
 name = "worker-$i"
+longest = 32 # layers of memory before the worker merges them, 8 unless given: after a merge the next point saves all of it again
 ssh = "ubuntu@10.20.0.20$((i + 2))"
 at = "10.20.0.20$((i + 2))"
 [worker.storage.target]
