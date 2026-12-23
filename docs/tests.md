@@ -122,7 +122,23 @@ Two more readings the same day found more:
 - **A program that hung for good:** if the fork failed, or the host service was started again in the middle of one, the original waited for ever. Every wait has an end now, and the work is done at home.
 - **Machines left behind:** a copy started again just as the lost one answered after all. `host/service.test.mjs` has both cases.
 
-There are now 108 merge runs, 58 of the 29 programs, and 6 with copies that die.
+A further reading, on the evening of the same day, was of all that lies around a region, and found programs 30 to 33: loops that an earlier loop chooses, a timer, children with regions of their own, and a thread made the C11 way. It also found that a program which was ended in the middle of a region left its copies running for good. They now ask to be removed when they have not reached the original for 30 s, and `programs.sh` ends one on real machines and sees them gone.
+
+The last reading was made by somebody who had not written the code. It found 20 causes, and programs 34 to 51 show those that a program can meet:
+
+- **Dealing out** cut the chunks of a loop in two, though one thread runs a chunk in order.
+- **Pages opened ahead of a write** took a guard page along, and the merge crashed on it.
+- **Signals** that came meanwhile were forgotten. They are kept now, and delivered when the region is over.
+- **The rehearsal** runs on one thread, and a region could see that, and leave out what it does with several.
+- **Freed memory was not used again.** A program that allocates and frees all the time grew without end.
+- **Locks, exit handlers and a thread's number** have more names than we had refused.
+- **Memory that was not followed:** the program's arguments, and what a constructor allocates in its last call.
+
+It also wrote 420 programs by script: every type of index, schedule and reduction, nested and repeated loops. Each was run with two and three copies, and all 840 runs are right.
+
+What is left is said at the head of the [library](../guest/tributary.c). The most likely to be met is a program whose answer depends on the number of threads: two copies of four threads are eight.
+
+There are now 108 merge runs, 102 of the 51 programs, and 6 with copies that die.
 
 What it still does not see is in the head of [guest/tributary.c](../guest/tributary.c): mainly atomics that read in one iteration what another writes. A sum of floating-point numbers may round differently, as it may from one plain OpenMP run to the next.
 

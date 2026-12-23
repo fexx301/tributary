@@ -88,11 +88,11 @@ The first version passed every test we had. Then we set out to get a wrong answe
 | [Has each thread count itself in a reduction](test/holes/08-work-of-each-thread-in-a-reduction.c) | 1004 | 1009 |
 | [Reads a shared file inside the loop](test/holes/04-reads-a-shared-file.c) | 499500 | 125250 |
 
-All 48 are right now. Two later readings found five more such programs, right now too, and all 29 run at every change to the library. What it still does not see is under [where it does not help](#where-it-helps-and-where-it-does-not).
+Then we did it again, three times. Each time there was more: 27 programs that were wrong, crashed or hung, or came close to it. All 51 are right now, or run at home, and they run at every change to the library. We do not claim that there is no 52nd. What it still does not see is under [where it does not help](#where-it-helps-and-where-it-does-not).
 
 ## A server dies in the middle
 
-A copy says every 300 ms that it lives. After 3 seconds of silence, the original has it started again from the same point, on a server that did not lose it. The original has not changed while it waited, so the new copy does the very same work. We cut a server's power in the middle of a run on two. It ended on the one that was left, after 62.2 s, with [the same checksum](docs/tests.md#when-a-server-dies); without Tributary, one server takes 59.1 s. The original's own server is not covered.
+A copy says every 300 ms that it lives. After 3 seconds of silence, the original has it started again from the same point, on a server that did not lose it. The original has not changed while it waited, so the new copy does the very same work. We cut a server's power in the middle of a run on two. It ended on the one that was left, after 62.2 s, with [the same checksum](docs/tests.md#when-a-server-dies); without Tributary, one server takes 59.1 s. The original's own server is not covered. If the program itself is ended in the middle, its copies notice within 30 seconds and have themselves removed.
 
 ## For judges
 
@@ -100,7 +100,7 @@ A copy says every 300 ms that it lives. After 3 seconds of silence, the original
 |---|---|
 | **What it does with virtax** | [What each part of virtax does here](#what-each-part-of-virtax-does-here), and the [host service](host/service.mjs): points, placement, private networks, `WhoIs` and the control API, in 160 lines |
 | **How hard the problem is** | [guest/tributary.c](guest/tributary.c), from `merge` on. [We attacked it](#we-attacked-it) is what makes it hard |
-| **How well it is built** | `test/merge.sh`, `test/holes.sh` and `test/lost.sh`: 172 checks in about two minutes, with no virtax. [docs/tests.md](docs/tests.md) has each rule and the date it was set, and the runs that failed |
+| **How well it is built** | `test/merge.sh`, `test/holes.sh` and `test/lost.sh`: 216 checks in about two minutes, with no virtax. [docs/tests.md](docs/tests.md) has each rule and the date it was set, and the runs that failed |
 | **virtax itself** | [What we ran into](docs/virtax-notes.md): what cost us time and may cost the next person the same |
 
 ## Where it helps, and where it does not
@@ -109,7 +109,9 @@ A copy says every 300 ms that it lives. After 3 seconds of silence, the original
 - Loops that take **some 8 seconds or more** on one server. About 4 go into the point, the start and the first touch of each page, so one of 5.9 s took 6.6 and 7.1.
 - A few long loops rather than many short ones. Each fork leaves the machine one more layer of memory, and a copy on another server takes [longer to wake](docs/tests.md#fourth-test-the-library-as-it-is-now) the more there are, until virtax merges them.
 - 19 MB written back were merged in 0.08 s. We have not timed a program that writes gigabytes.
-- A region written for one thread, or one where a thread waits for another. Those run at home.
+- Programs that are right with any number of threads, as OpenMP programs should be. One that counts on having four gets the answer of eight.
+- Regions written for one thread, or where one thread waits for another, run at home. So does all of a program with timers or threads of its own.
+- One such program to a machine. What else runs there is copied too: a copy stops it as soon as it wakes, but not before.
 - Not seen: atomics that read in one iteration what another writes. The [head of the library](guest/tributary.c) lists what else.
 
 ## Use it on a cluster of yours
@@ -131,7 +133,7 @@ A copy says every 300 ms that it lives. After 3 seconds of silence, the original
 
 | | Needs | What it shows |
 |---|---|---|
-| `test/merge.sh`, `test/holes.sh`, `test/lost.sh` | Linux, `clang`, `libomp-dev` | The merge, the 29 programs, and copies that die, with processes in place of machines. No virtax. About two minutes |
+| `test/merge.sh`, `test/holes.sh`, `test/lost.sh` | Linux, `clang`, `libomp-dev` | The merge, the 51 programs, and copies that die, with processes in place of machines. No virtax. About two minutes |
 | `./programs.sh` | An empty Ubuntu server with KVM and kernel 6.17 or later. It installs virtax, which has no uninstall | XSBench and [smallpt](https://www.kevinbeason.com/smallpt/), unchanged, on copies of a real machine: the same checksum, and the same picture byte for byte |
 | `./test.sh` | The same | 20 forks from inside a function call |
 | `./speed.sh`, `./crash.sh` | Two workers. [cloud/gcp.sh](cloud/gcp.sh) and [mac/](mac) make them | The times above, and the power cut |

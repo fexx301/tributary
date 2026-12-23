@@ -11,6 +11,8 @@ Notes from building Tributary on virtax 0.1.17 to 0.1.19, 23 December 2026. Most
 6. **`capture` answers before the memory is saved.** It answered here after 7 to 23 ms, and the machine runs on until the save begins. So a program that goes on when it hears of the point may be saved as one that has gone on: in our test every copy then took itself for the original, in 8 of 11 calls. We wait until a copy has woken, or the point is ready.
 7. **A copy on the machine's own worker need not wait for the whole point,** only for its boot disk. On a machine of 256 MiB the last of four copies was asked for 3 to 762 ms before the point was ready, 79 ms at the median of 11 calls. More should be saved the more memory there is; we have not timed that yet.
 
+8. **A point asked for as soon as a machine runs can be refused** with `disk-not-whole`: "the disk was let go by a move that did not finish, and its newest writes were never made whole in the pool". There was one worker, so no machine had been moved. We saw it once, and now ask again after 200 ms.
+
 One more, not virtax's: LLVM's libomp 21 stops at an assertion in `kmp_affinity.cpp` as it reads the processors of an x86-64 virtax machine. `KMP_AFFINITY=disabled` avoids it.
 
 And one that looked like a leak and is none: after 20 points of one machine, with every point removed, 2.4 to 3.2 GiB of the pool is in use. It is the machine's own layers. Remove the machine, and it is 0.
