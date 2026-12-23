@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# The merge without virtax: copies of the process stand in for copies of the machine. The same binaries run with the
+# program's own OpenMP alone and with tributary.so before it. Needs clang and libomp-dev.
+# race, equal and max change one number from several copies: they have to run at home, and be right.
+set -euo pipefail
+cd "$(dirname "$0")/.."; mkdir -p build/t; cc=${CC:-clang}
+$cc -O2 -Wall -fPIC -shared -o build/tributary.so guest/tributary.c -ldl -lpthread
+for p in test/*.c; do $cc -O2 -w -fopenmp "$p" -o "build/t/$(basename "$p" .c)" -lm; done
+one() { # one PROGRAM COPIES THREADS
+  local p=$1 want got err=build/t/$1.$2.$3 merged home rc=0; export OMP_NUM_THREADS=$3 TRIBUTARY_WORD=8
+  case $p in mandel|ints) TRIBUTARY_WORD=4;; esac # 4-byte numbers side by side
+  want=$(build/t/"$p"); [ "$p" = max ] && want="max 512 (want 512)" # plain OpenMP may itself race here
+  got=$(timeout 20 env LD_PRELOAD=build/tributary.so LD_BIND_NOW=1 TRIBUTARY=$2 TRIBUTARY_SERVICE=fork TRIBUTARY_STATS=1 TRIBUTARY_LIMIT=8 build/t/"$p" 2> "$err") || rc=$?
+  merged=$(grep -c ': merged' "$err" || true) home=$(grep -c 'ran here' "$err" || true)
+  case $p in race|equal) [ "$2" = 1 ] || [ "$home" = 1 ] || rc=home;; mandel|heap|ints) [ "$merged" = 1 ] || rc=merged;; nbody) [ "$merged" = 20 ] || rc=merged;; sums) [ "$merged" = 5 ] || rc=merged;; more) [ "$merged" -ge 3 ] && [ "$home" -ge 2 ] || rc=mixed;; esac
+  if [ "$rc" = 0 ] && [ "$want" = "$got" ]; then echo "ok   $p, $2 copies of $3 threads: $merged merged, $home at home"
+  else echo "FAIL $p, $2 copies of $3 threads ($rc): want [$want] got [$got]"; tail -4 "$err"; fi
+}
+for p in mandel nbody heap ints race equal max more sums; do for n in 1 2 3 7; do for t in 1 4; do one $p $n $t; done; done > build/t/$p.out 2>&1 & done; wait
+cat build/t/*.out; ! grep -q FAIL build/t/*.out

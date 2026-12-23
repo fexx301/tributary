@@ -1,0 +1,67 @@
+// What a program inside a virtax machine needs to fork that machine: used by fork.c and by tributary.c.
+#include <arpa/inet.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/socket.h>
+#include <sys/time.h>
+#include <time.h>
+#include <unistd.h>
+
+static const char *service; // the host service's address
+static char who[104];       // in a copy: its machine and the server it woke on
+
+static double now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
+
+static int dial(const struct sockaddr_in *to, int ms) {
+	int s = socket(AF_INET, SOCK_STREAM, 0);
+	struct timeval limit = {ms / 1000, ms % 1000 * 1000};
+	setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &limit, sizeof limit);
+	setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, &limit, sizeof limit);
+	if (!connect(s, (const struct sockaddr *)to, sizeof *to)) return s;
+	close(s);
+	return -1;
+}
+
+static int all(int s, void *at, size_t n, int sending) {
+	for (char *p = at; n;) {
+		ssize_t did = sending ? send(s, p, n, MSG_NOSIGNAL) : recv(s, p, n, 0);
+		if (did <= 0) return 0;
+		p += did; n -= did;
+	}
+	return 1;
+}
+
+// One short request to the host service. A copy wakes with a new address, so a connection of the original's is dead in
+// it: every wait is bounded, and the caller asks again. Answers the length of the body, or -1.
+static int ask(const char *path, char *body, size_t room) {
+	struct sockaddr_in to = {.sin_family = AF_INET, .sin_port = htons(80)};
+	inet_pton(AF_INET, service, &to.sin_addr);
+	static char text[4096];
+	int got = -1, have = 0, n = snprintf(text, sizeof text, "GET %s HTTP/1.0\r\n\r\n", path), s = dial(&to, 100);
+	if (s < 0) return -1;
+	if (all(s, text, n, 1)) {
+		while (have < (int)sizeof text - 1 && (n = recv(s, text + have, sizeof text - 1 - have, 0)) > 0) have += n;
+		text[have] = 0;
+		char *start = strstr(text, "\r\n\r\n");
+		if (n == 0 && start && !strncmp(text + 9, "200", 3)) got = snprintf(body, room, "%s", start + 4);
+	}
+	close(s);
+	return got;
+}
+
+static void until(const char *path, char *body, size_t room) { while (ask(path, body, room) < 0) usleep(3000); }
+
+// Returns in every copy with its number, from 0, and in the original with -1.
+static int machine_fork(int round, int copies) {
+	char path[128], body[160];
+	snprintf(path, sizeof path, "/fork?round=%d&copies=%d", round, copies);
+	until(path, body, sizeof body); // asking twice for one round makes one fork
+	snprintf(path, sizeof path, "/role?round=%d", round);
+	for (;; usleep(3000)) {
+		int number;
+		if (ask(path, body, sizeof body) < 0) continue;
+		if (!strcmp(body, "original")) return -1;
+		if (sscanf(body, "copy %d %103s", &number, who) == 2) return number;
+	}
+}
