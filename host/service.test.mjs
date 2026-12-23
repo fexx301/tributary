@@ -10,7 +10,7 @@ import { connect } from "virtax";
 import { control } from "virtax/testing";
 import { serve } from "./service.mjs";
 
-async function round({ spoil = false } = {}) {
+async function round({ spoil = {} } = {}) {
   const cluster = await control({});
   const client = await connect({ endpoint: "api.virtax.example", apiKey: "k" });
   const network = await client.network.create({ name: "n" });
@@ -20,22 +20,23 @@ async function round({ spoil = false } = {}) {
   });
   let caller = original;
   const lines = [];
-  const server = serve({ control: client, listen: "127.0.0.1", port: 0, log: (line) => lines.push(JSON.parse(line)), runtime: { whoIs: async () => caller } });
+  const server = serve({ control: client, listen: "127.0.0.1", port: 0, host: "here", log: (line) => lines.push(JSON.parse(line)), runtime: { whoIs: async () => caller } });
   await once(server, "listening");
   const ask = async (as, path) => { caller = as; return (await fetch(`http://127.0.0.1:${server.address().port}${path}`)).text(); };
   const until = async (as, path, want) => { for (let i = 0; i < 500; i++) { if ((await ask(as, path)) === want) return; await new Promise((r) => setTimeout(r, 10)); } assert.fail(`${path}: never ${want}; ${JSON.stringify(lines)}`); };
   await ask(original, "/fork?round=0&copies=3");
   await ask(original, "/fork?round=0&copies=3");
-  let machines = [];
-  for (let i = 0; i < 500 && machines.length < 3; i++) { machines = (await client.machine.list()).filter((m) => m.id !== original.id); await new Promise((r) => setTimeout(r, 10)); }
+  await until(original, "/role?round=0", "original");
+  const machines = (await client.machine.list()).filter((m) => m.id !== original.id);
   assert.equal(machines.length, 3, JSON.stringify(lines));
   assert.equal(await ask(machines[0], "/fork?round=1&copies=3"), "a copy forks nothing");
+  const said = [];
   for (const machine of machines) {
-    await until(machine, "/role?round=0", `copy ${machine.name.at(-1)}`);
-    await ask(machine, `/report?round=0&number=${machine.name.at(-1)}&secret=${spoil && machine === machines[1] ? "bb" : "aa"}&pid=7`);
+    const [, number, who] = (await ask(machine, "/role?round=0")).split(" ");
+    const where = machine.on === original.on ? "here" : "elsewhere";
+    said.push(`${number}_${who.replace("here", number === "1" && spoil.host ? (where === "here" ? "elsewhere" : "here") : where)}_${number === "1" && spoil.secret ? "bb" : "aa"}_7_5_6`);
   }
-  await until(original, "/role?round=0", "original");
-  await ask(original, "/report?round=0&number=-1&secret=aa&pid=7");
+  await ask(original, `/done?round=0&secret=aa&pid=7&returned=4&copies=${said.join(",")}&back=5&merged=6&wrong=${spoil.wrong ?? 0}`);
   await until(original, "/cleared?round=0", "yes");
   assert.equal((await client.machine.list()).length, 1);
   server.close(); await client.close(); await cluster.close();
@@ -44,11 +45,10 @@ async function round({ spoil = false } = {}) {
 
 test("a fork is made once, numbered, checked and cleared", async () => {
   const lines = await round();
-  assert.equal(lines.length, 1); assert.equal(lines[0].right, true);
+  assert.equal(lines.length, 1); assert.equal(lines[0].right, true, JSON.stringify(lines[0]));
 });
-test("a copy that lost its memory is not right", async () => {
-  assert.equal((await round({ spoil: true }))[0].right, false);
-});
+for (const [what, spoil] of [["lost its memory", { secret: true }], ["woke on another server than the cluster says", { host: true }], ["sent a wrong word", { wrong: 1 }]])
+  test(`not right: a copy ${what}`, async () => assert.equal((await round({ spoil }))[0].right, false));
 test("the worker is asked over its socket, with what the image holds", async () => {
   const at = mkdtempSync(join(tmpdir(), "tributary-"));
   try {
