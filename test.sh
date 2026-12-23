@@ -22,7 +22,7 @@ docker push -q localhost:5000/service:1; docker push -q localhost:5000/guest:1
 echo "== virtax $version"
 # a worker that has less than 20 GiB free holds its machines' writes back, and a machine then never finishes booting
 free=$(df -BG --output=avail /var/lib | tail -1 | tr -dc 0-9)
-[ $((free - pool)) -ge 21 ] || { echo "$free GiB free: a pool of $pool GiB leaves virtax less than the 20 GiB it keeps free"; exit 1; }
+[ $((free - pool)) -ge 21 ] || { echo "$free GiB free here: a worker keeps 20, and the pool may take $pool"; exit 1; }
 install -d -m 700 ~/.ssh; [ -f ~/.ssh/id_ed25519 ] || ssh-keygen -q -t ed25519 -N '' -f ~/.ssh/id_ed25519
 cat ~/.ssh/id_ed25519.pub >> ~/.ssh/authorized_keys; chmod 600 ~/.ssh/authorized_keys; chmod go-w ~
 sudo systemctl start ssh; ssh-keyscan -H "$addr" >> ~/.ssh/known_hosts 2>/dev/null
