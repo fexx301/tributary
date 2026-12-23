@@ -1,0 +1,18 @@
+{
+  "virtax": "0.1.19",
+  "kernel": "7.0.0-1020-azure",
+  "processor": "AMD EPYC 9V45 96-Core Processor",
+  "asked": 20,
+  "copies": 4,
+  "complete": 20,
+  "right": 20,
+  "one_original": true,
+  "within_limit": 20,
+  "limit_ms": 2000,
+  "back_ms": {
+    "min": 632,
+    "median": 708,
+    "max": 2000
+  },
+  "passed": true
+}
