@@ -12,6 +12,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq clang libomp-dev >/dev/null
       - run: ./test/merge.sh
-      - run: ./test/lost.sh
+      - if: always()
+        run: ./test/lost.sh
       - if: always()
         run: ./test/holes.sh

@@ -15,9 +15,9 @@ one() { # one PROGRAM COPIES
   local d want got rc=0 err=$here/build/h/$1.$2.err; d=$(mktemp -d); cd "$d"; cp "$here/build/h/plug.so" .
   want=$(timeout 40 "$here/build/h/$1" 2>/dev/null) || want="$want (rc $?)"
   got=$(timeout 40 env LD_PRELOAD="$here/build/tributary.so" LD_BIND_NOW=1 TRIBUTARY=$2 TRIBUTARY_SERVICE=fork TRIBUTARY_STATS=1 TRIBUTARY_LIMIT=15 "$here/build/h/$1" 2>"$err") || got="$got (rc $?)"
-  local how; how="$(grep -c ': merged' "$err" || true) merged, $(grep 'ran here' "$err" | sed 's/.*ran here: //; s/;.*//' | sort -u | paste -s -d, -)$(grep -o 'off: .*' "$err" | head -1)"
+  local how; how="$(grep -c ': merged' "$err" || true) merged, $(grep 'ran here' "$err" | sed 's/.*ran here: //; s/;.*//' | sort -u | paste -s -d, -)$(grep -o 'off: .*' "$err" | head -1)" || true
   [ "$want" = "$got" ] && echo "ok   $1, $2 copies: [$got] $how" || echo "WRONG $1, $2 copies: want [$want] got [$got] $how"
 }
 export OMP_NUM_THREADS=4
-for n in $(cd build/h; ls | grep -E '^[0-9][0-9]-[^.]*$'); do { export OMP_DYNAMIC=false; [[ $n = 16-* ]] && export OMP_NUM_THREADS=8; [[ $n = 22-* ]] && export OMP_DYNAMIC=true; (one "$n" 2); (one "$n" 3); } > "build/h/$n.out" 2>&1 & [ "$(jobs -r | wc -l)" -ge 6 ] && wait -n; done; wait
+for n in $(cd build/h; ls | grep -E '^[0-9][0-9]-[^.]*$'); do { export OMP_DYNAMIC=false; [[ $n = 16-* ]] && export OMP_NUM_THREADS=8; [[ $n = 22-* ]] && export OMP_DYNAMIC=true; (one "$n" 2); (one "$n" 3); } > "build/h/$n.out" 2>&1 & [ "$(jobs -r | wc -l)" -ge 6 ] && { wait -n || true; }; done; wait
 cat build/h/*.out; ! grep -q WRONG build/h/*.out
