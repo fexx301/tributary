@@ -19,6 +19,6 @@ for _ in $(seq "$pairs"); do
   run alone ""
   run two "LD_PRELOAD=/tributary.so LD_BIND_NOW=1 TRIBUTARY=2 TRIBUTARY_SERVICE=$service TRIBUTARY_STATS=1 TRIBUTARY_LIMIT=${LIMIT:-300}"
 done
-awk '{if ($1 == "alone") {if (!low || $2 < low) low = $2} else {t[++n] = $2; if (!/: merged/) home++}; sums[$3]} END {for (i = 1; i <= n; i++) for (j = i + 1; j <= n; j++) if (t[j] < t[i]) {x = t[i]; t[i] = t[j]; t[j] = x}
-  for (s in sums) c++; m = t[int((n + 1) / 2)]; ok = c == 1 && !home && low / m >= 1.5
-  printf "pictures: %s; two servers (median %.2f s) are %.2f times as fast as one (its fastest, %.2f s)\n%s\n", c == 1 ? "all the same" : "DIFFERENT", m, low / m, low, ok ? "PASSED" : "NOT PASSED"; exit !ok}' work/picture.txt
+awk '{if ($1 == "alone") {if (!low || $2 < low) low = $2} else {t[++n] = $2; if (!/: merged/) home++}; sums[$3]; if (NF < 3 || length($3) != 16) bad = 1} END {for (i = 1; i <= n; i++) for (j = i + 1; j <= n; j++) if (t[j] < t[i]) {x = t[i]; t[i] = t[j]; t[j] = x}
+  for (s in sums) c++; m = t[int((n + 1) / 2)]; same = (c == 1 && !bad); ok = (same && !home && m > 0 && low / m >= 1.5)
+  printf "pictures: %s; two servers (median %.2f s) are %.2f times as fast as one (its fastest, %.2f s)\n%s\n", (same ? "all the same" : "DIFFERENT"), m, (m > 0 ? low / m : 0), low, (ok ? "PASSED" : "NOT PASSED"); exit !ok}' work/picture.txt
