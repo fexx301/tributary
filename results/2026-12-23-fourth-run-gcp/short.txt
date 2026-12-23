@@ -1,0 +1,6 @@
+alone 5.953 93668 
+2 4.068 93668 region 0: merged; split 406 ms, heard all 4046 ms, merged in 3 ms, done 4052 ms; 38752 bytes sent, 2 pages
+3 4.015 93668 region 0: merged; split 414 ms, heard all 4000 ms, merged in 2 ms, done 4005 ms; 72336 bytes sent, 9 pages
+alone 6.047 93668 
+2 4.146 93668 region 0: merged; split 458 ms, heard all 4131 ms, merged in 3 ms, done 4136 ms; 48480 bytes sent, 6 pages
+3 4.366 93668 region 0: merged; split 418 ms, heard all 4355 ms, merged in 2 ms, done 4359 ms; 72720 bytes sent, 9 pages

@@ -1,0 +1,9 @@
+alone 59.44 4598ad2fb199c7e6 
+2 29.79 4598ad2fb199c7e6 region 0: merged; split 405 ms, heard all 29198 ms, merged in 75 ms, done 29273 ms; 19218944 bytes sent, 4694 pages
+3 20.75 4598ad2fb199c7e6 region 0: merged; split 157 ms, heard all 20397 ms, merged in 80 ms, done 20476 ms; 19380560 bytes sent, 4733 pages
+alone 59.00 4598ad2fb199c7e6 
+2 29.21 4598ad2fb199c7e6 region 0: merged; split 174 ms, heard all 28872 ms, merged in 74 ms, done 28946 ms; 19038624 bytes sent, 4650 pages
+3 20.57 4598ad2fb199c7e6 region 0: merged; split 143 ms, heard all 20219 ms, merged in 84 ms, done 20304 ms; 19432864 bytes sent, 4747 pages
+alone 59.01 4598ad2fb199c7e6 
+2 29.26 4598ad2fb199c7e6 region 0: merged; split 172 ms, heard all 28928 ms, merged in 81 ms, done 29009 ms; 19408704 bytes sent, 4740 pages
+3 20.79 4598ad2fb199c7e6 region 0: merged; split 168 ms, heard all 20440 ms, merged in 93 ms, done 20533 ms; 19471392 bytes sent, 4755 pages

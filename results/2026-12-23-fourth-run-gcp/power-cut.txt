@@ -1,0 +1,18 @@
+== without a cut
+Runtime:     58.196 seconds
+Verification checksum: 952131 (Valid)
+== power of worker-1 cut 8 s after its copy runs
+ID                        NAME                                                KIND  PHASE    CPUS  MEMORY  WORKER
+mch_27f33d7ca1bbdacabeb5  program                                             oci   running  8     4 GiB   worker-0
+mch_c0dc56acb83f0c0c6249  round-453172358-copy-0-of-mch_27f33d7ca1bbdacabeb5  oci   running  8     4 GiB   worker-0
+mch_f065e1a122258b5de43f  round-453172358-copy-2-of-mch_27f33d7ca1bbdacabeb5  oci   running  8     4 GiB   worker-2
+mch_67ed9b818da1a2d82ce8  round-453172358-copy-1-of-mch_27f33d7ca1bbdacabeb5  oci   running  8     4 GiB   worker-1
+cut at 42 s
+tributary: copy 1 is lost, 13890 ms after the call; started again
+tributary: region 0: merged; split 387 ms, heard all 35521 ms, merged in 3 ms, done 35526 ms; 75024 bytes sent, 9 pages
+Runtime:     35.537 seconds
+Verification checksum: 952131 (Valid)
+{"round":468864655,"right":true,"back_ms":4355,"merged_ms":4359,"returned_ms":418,"wrong_words":0,"elsewhere":2,"steps":{"point taken":11,"copy 0 asked for":118,"point ready":409,"copy 1 asked for":425,"copy 2 asked for":427,"copies placed":427},"original":"mch_111c188243a10e615d4c","on":"worker-0","copies":[{"copy":0,"id":"mch_1733f7eafee9383433f1","host":"tributary-w0","secret":"6fc93a3ec90f0ab1","pid":"28","back":4322,"merged":4331,"on":"worker-0"},{"copy":1,"id":"mch_e32569e53ca371a806a4","host":"tributary-w1","secret":"6fc93a3ec90f0ab1","pid":"28","back":4314,"merged":4327,"on":"worker-1"},{"copy":2,"id":"mch_7a024bc4216d27ad92ca","host":"tributary-w2","secret":"6fc93a3ec90f0ab1","pid":
+{"round":453172358,"again":1,"tried":1,"lost_on":["worker-1"],"on":"worker-2","ms":13910}
+{"round":453172358,"right":true,"back_ms":35521,"merged_ms":35526,"returned_ms":387,"wrong_words":0,"elsewhere":2,"steps":{"point taken":14,"copy 0 asked for":102,"point ready":371,"copy 1 asked for":394,"copy 2 asked for":395,"copies placed":395},"original":"mch_27f33d7ca1bbdacabeb5","on":"worker-0","copies":[{"copy":0,"id":"mch_c0dc56acb83f0c0c6249","host":"tributary-w0","secret":"6c0b7219ab4fc169","pid":"11","back":27933,"merged":27947,"on":"worker-0"},{"copy":1,"id":"mch_b60fc46e459345afbb6f","host":"tributary-w2","secret":"6c0b7219ab4fc169","pid":"11","back":35476,"merged":35479,"on":"worker-2"},{"copy":2,"id":"mch_f065e1a122258b5de43f","host":"tributary-w2","secret":"6c0b7219ab4fc169",
+PASSED

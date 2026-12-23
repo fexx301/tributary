@@ -26,27 +26,35 @@ A program that needs more processors than its server has two bad options. It can
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/timeline-dark.svg">
-  <img alt="Timeline of one run of XSBench: 32.6 seconds on two servers with Tributary, 57.3 seconds on one without" src="docs/assets/timeline-light.svg" width="100%">
+  <img alt="Timeline of one run of XSBench: 20.4 seconds on three servers with Tributary; without, 58.9 on the first of them and 44.1 on the fastest" src="docs/assets/timeline-light.svg" width="100%">
 </picture>
 
 The program is not rebuilt and not told:
 
 ```console
-$ TRIBUTARY=2 LD_PRELOAD=/tributary.so LD_BIND_NOW=1 ./XSBench -t 8 -m event -s large -G nuclide
-Runtime:     32.615 seconds                       # 57.342 without the first three words
+$ TRIBUTARY=3 LD_PRELOAD=/tributary.so LD_BIND_NOW=1 ./XSBench -t 8 -m event -s large -G nuclide
+Runtime:     20.376 seconds                       # 58.933 without the first three words
 Verification checksum: 952131 (Valid)
 ```
 
 <sub>Shortened: the path to its libraries is left out, and `KMP_AFFINITY=disabled`, which both runs had, since libomp 21 stops at an assertion of its own as it reads the processors of an x86-64 virtax machine.</sub>
 
-**1.74 times as fast on two servers as on one,** with everything counted: the point, the copies' start, their work, sending it back and the merge. That is the median of three runs against the fastest of three without. The [rule was committed before the servers existed](docs/tests.md#fourth-test-the-library-as-it-is-now).
+**2.2 times as fast on three servers as on the fastest of them,** with everything counted: the point, the copies' start, their work, sending it back and the merge. Against the server the program was on it is 2.9 times, but that was a slow one, so we do not count from there. It is 86% of all that the three can do together.
+
+| Unchanged program | One server | Two | Three |
+|---|---|---|---|
+| XSBench, neutron transport | 58.4 s; the fastest 44.1 s | 27.0 s | **20.4 s** |
+| smallpt, a picture, the same byte for byte | 59.0 s | 29.3 s | **20.8 s** |
+| XSBench, **the power of one server cut** in the middle | 58.2 s | | **35.5 s**, the same checksum |
+
+Medians of three, but for the power cut. The [rules were committed before the servers existed](docs/tests.md#sixth-test-the-same-with-a-pool-that-is-not-the-slowest-part), and the page has the runs that missed them too: with virtax's pool on one slow disk, three servers did little more than two.
 
 <p align="center"><img alt="A rendered room with a mirror ball and a glass ball" src="docs/assets/picture.png" width="480"></p>
-<p align="center"><sub>A picture by <a href="https://www.kevinbeason.com/smallpt/">smallpt</a>, unchanged, rendered on two servers: 1.75 times as fast as on one, and the same file, byte for byte.</sub></p>
+<p align="center"><sub>A picture by <a href="https://www.kevinbeason.com/smallpt/">smallpt</a>, unchanged, rendered on two servers: the same file as from one, byte for byte.</sub></p>
 
 - **It is right, or it does nothing.** What the library cannot vouch for runs where it was, as if Tributary were not there.
 - **It survives a server.** Cut one's power in the middle of the loop, and the answer is the same.
-- **Nothing in virtax is changed.** It is a [host service](host/service.mjs) of 160 lines and a [library](guest/tributary.c) to preload.
+- **Nothing in virtax is changed.** It is a [host service](host/service.mjs) of 190 lines and a [library](guest/tributary.c) to preload.
 
 Built for the [virtax holiday hackathon](https://virtax.dev/hackathon/). All of it was written from 23 December 2026 on; there is no earlier code.
 
@@ -92,13 +100,13 @@ Then we did it again, three times. Each time there was more: 27 programs that we
 
 ## A server dies in the middle
 
-A copy says every 300 ms that it lives. After 3 seconds of silence, the original has it started again from the same point, on a server that did not lose it. The original has not changed while it waited, so the new copy does the very same work. We cut a server's power in the middle of a run on two. It ended on the one that was left, after 62.2 s, with [the same checksum](docs/tests.md#when-a-server-dies); without Tributary, one server takes 59.1 s. The original's own server is not covered. If the program itself is ended in the middle, its copies notice within 30 seconds and have themselves removed.
+A copy says every 300 ms that it lives. After 3 seconds of silence, the original has it started again from the same point, on a server that did not lose it. The original has not changed while it waited, so the new copy does the very same work. We cut the power of one of three servers in the middle of a run. It ended after 35.5 s with [the same checksum](docs/tests.md#when-a-server-dies); without Tributary, the first server takes 58.2 s. The original's own server is not covered. If the program itself is ended in the middle, its copies notice within 30 seconds and have themselves removed.
 
 ## For judges
 
 | You look at | Where to see it |
 |---|---|
-| **What it does with virtax** | [What each part of virtax does here](#what-each-part-of-virtax-does-here), and the [host service](host/service.mjs): points, placement, private networks, `WhoIs` and the control API, in 160 lines |
+| **What it does with virtax** | [What each part of virtax does here](#what-each-part-of-virtax-does-here), and the [host service](host/service.mjs): points, placement, private networks, `WhoIs` and the control API, in 190 lines |
 | **How hard the problem is** | [guest/tributary.c](guest/tributary.c), from `merge` on. [We attacked it](#we-attacked-it) is what makes it hard |
 | **How well it is built** | `test/merge.sh`, `test/holes.sh` and `test/lost.sh`: 216 checks in about two minutes, with no virtax. [docs/tests.md](docs/tests.md) has each rule and the date it was set, and the runs that failed |
 | **virtax itself** | [What we ran into](docs/virtax-notes.md): what cost us time and may cost the next person the same |
@@ -106,9 +114,10 @@ A copy says every 300 ms that it lives. After 3 seconds of silence, the original
 ## Where it helps, and where it does not
 
 - Programs built with **Clang's** OpenMP. GCC's makes other calls, which Tributary does not take.
-- Loops that take **some 8 seconds or more** on one server. About 4 go into the point, the start and the first touch of each page, so one of 5.9 s took 6.6 and 7.1.
+- Loops that take **some 5 seconds or more** on one server. One of 6.0 s took 4.1 s on two, and no less on three.
+- **A fast pool.** Each copy on another server brings the machine's memory over from it. With the pool on one cloud disk of 165 MB/s, the same loop took 6.5 s on two servers and 12.2 s on three.
 - A few long loops rather than many short ones. Each fork leaves the machine one more layer of memory, and a copy on another server takes [longer to wake](docs/tests.md#fourth-test-the-library-as-it-is-now) the more there are, until virtax merges them.
-- 19 MB written back were merged in 0.08 s. We have not timed a program that writes gigabytes.
+- Loops that work more than they write. One that filled a gigabyte in 46.2 s took 35.3 s on two servers, and 38.5 s on three.
 - Programs that are right with any number of threads, as OpenMP programs should be. One that counts on having four gets the answer of eight.
 - Regions written for one thread, or where one thread waits for another, run at home. So does all of a program with timers or threads of its own.
 - One such program to a machine. What else runs there is copied too: a copy stops it as soon as it wakes, but not before.

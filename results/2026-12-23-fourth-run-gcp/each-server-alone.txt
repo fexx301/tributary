@@ -1,0 +1,6 @@
+worker-1 try 1: Runtime: 44.223 seconds Verification checksum: 952131 (Valid) 
+worker-2 try 1: Runtime: 58.449 seconds Verification checksum: 952131 (Valid) 
+worker-0 try 1: Runtime: 58.657 seconds Verification checksum: 952131 (Valid) 
+worker-1 try 2: Runtime: 44.082 seconds Verification checksum: 952131 (Valid) 
+worker-2 try 2: Runtime: 58.193 seconds Verification checksum: 952131 (Valid) 
+worker-0 try 2: Runtime: 58.660 seconds Verification checksum: 952131 (Valid) 

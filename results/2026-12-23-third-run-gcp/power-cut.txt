@@ -1,0 +1,18 @@
+== without a cut
+Runtime:     52.637 seconds
+Verification checksum: 952131 (Valid)
+== power of worker-1 cut 8 s after its copy runs
+ID                        NAME                                                KIND  PHASE    CPUS  MEMORY  WORKER
+mch_716624d8efc2cb23b51c  program                                             oci   running  8     4 GiB   worker-0
+mch_c6b24d098d011ada07da  round-524008147-copy-0-of-mch_716624d8efc2cb23b51c  oci   running  8     4 GiB   worker-0
+mch_b9ac2b63f153a4300dd4  round-524008147-copy-2-of-mch_716624d8efc2cb23b51c  oci   running  8     4 GiB   worker-2
+mch_d02caf6e3f83aefad030  round-524008147-copy-1-of-mch_716624d8efc2cb23b51c  oci   running  8     4 GiB   worker-1
+cut at 50 s
+tributary: copy 1 is lost, 21914 ms after the call; started again
+tributary: region 0: merged; split 558 ms, heard all 34166 ms, merged in 3 ms, done 34171 ms; 75408 bytes sent, 9 pages
+Runtime:     34.184 seconds
+Verification checksum: 952131 (Valid)
+{"round":524008147,"again":1,"tried":1,"lost_on":["worker-1"],"on":"worker-2","ms":21933}
+{"round":524008147,"right":true,"back_ms":34166,"merged_ms":34171,"returned_ms":558,"wrong_words":0,"elsewhere":2,"steps":{"point taken":133,"copy 0 asked for":238,"point ready":1431,"copy 2 asked for":1458,"copy 1 asked for":1459,"copies placed":1459},"original":"mch_716624d8efc2cb23b51c","on":"worker-0","copies":[{"copy":0,"id":"mch_c6b24d098d011ada07da","host":"tributary-w0","secret":"7ceeeb4d75debf95","pid":"11","back":24641,"merged":24654,"on":"worker-0"},{"copy":1,"id":"mch_29c32ca23cf53b63de13","host":"tributary-w2","secret":"7ceeeb4d75debf95","pid":"11","back":34127,"merged":34129,"on":"worker-2"},{"copy":2,"id":"mch_b9ac2b63f153a4300dd4","host":"tributary-w2","secret":"7ceeeb4d75deb
+{"round":524008147,"left":["mch_d02caf6e3f83aefad030"],"why":"on a worker that does not answer"}
+PASSED

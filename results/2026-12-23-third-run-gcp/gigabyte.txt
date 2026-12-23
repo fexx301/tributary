@@ -1,0 +1,9 @@
+alone 46.692 15088563623115955764 
+2 47.774 15088563623115955764 region 0: merged; split 9227 ms, heard all 44066 ms, merged in 3445 ms, done 47511 ms; 1084983232 bytes sent, 264890 pages
+3 65.197 15088563623115955764 region 0: merged; split 1456 ms, heard all 61183 ms, merged in 4067 ms, done 65249 ms; 1073767952 bytes sent, 262151 pages
+alone 75.127 15088563623115955764 
+2 51.044 15088563623115955764 region 0: merged; split 814 ms, heard all 49044 ms, merged in 1917 ms, done 50961 ms; 1080688672 bytes sent, 263841 pages
+3 64.732 15088563623115955764 region 0: merged; split 496 ms, heard all 63261 ms, merged in 1408 ms, done 64669 ms; 1073753120 bytes sent, 262148 pages
+alone 46.191 15088563623115955764 
+2 56.907 15088563623115955764 region 0: merged; split 893 ms, heard all 55206 ms, merged in 1694 ms, done 56900 ms; 1079196032 bytes sent, 263476 pages
+3 82.197 15088563623115955764 region 0: merged; split 543 ms, heard all 80798 ms, merged in 1332 ms, done 82129 ms; 1073761568 bytes sent, 262151 pages

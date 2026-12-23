@@ -114,11 +114,36 @@ Written on 23 December 2026, late in the evening and before its servers were mad
 - **A gigabyte:** [a program of ours](../test/gigabyte.c) that fills 1 GiB with numbers, each worked out in a thousand steps, so that nearly all it does has to be sent and merged. The checksum is the same in all. How fast it is we do not know, and will say.
 - **The power of one of three servers cut** in the middle of XSBench: the same checksum, merged, and the original never restarted.
 
+**Two passed on 23 December 2026, and one did not.** Virtax's pool was on the one cloud disk of the control server. [The records](../results/2026-12-23-third-run-gcp).
+
+| | One server | Two | Three | |
+|---|---|---|---|---|
+| XSBench | 47.8, 48.3, 51.1 s | 27.5, **29.3**, 31.6 s | 25.0, **28.7**, 28.9 s | 1.63 and 1.67 times. **Not passed:** three should be 2 |
+| The picture | 52.3, 52.5, 54.0 s | 28.8, **29.1**, 30.2 s | 21.1, **22.4**, 23.7 s | 1.80 and 2.33 times. Passed |
+| A gigabyte | 46.2, 46.7, 75.1 s | 47.8, **51.0**, 56.9 s | 64.7, **65.2**, 82.2 s | The same checksum, and slower |
+| One of three servers cut | 52.6 s | | 34.2 s | The same checksum. Passed |
+
 ## Sixth test: the same, with a pool that is not the slowest part
 
 Written on 23 December 2026, while the fifth test was still running and after its XSBench runs had missed the rule for three servers. All three copies ended together, so none had waited for another; but the control server's one disk, which holds the pool, was read at 165 MB/s all the while, which is the most that Google gives a disk of that size. Each copy on another server brings the machine's memory over from there.
 
 So the fifth test is run again with one change: the pool lies on two NVMe disks of the control server's own, and that server is an `n2-standard-4`. The rules are the fifth's. If XSBench misses them again, the pool was not the reason, and this page will say so.
+
+**All passed, in the night to 24 December 2026.** [The records](../results/2026-12-23-fourth-run-gcp).
+
+| | One server | Two | Three | |
+|---|---|---|---|---|
+| XSBench | 58.4, 58.8, 58.9 s | 26.9, **27.0**, 28.2 s | 20.0, **20.4**, 21.6 s | 2.16 and 2.87 times. Passed |
+| The picture | 59.0, 59.0, 59.4 s | 29.2, **29.3**, 29.8 s | 20.6, **20.8**, 20.8 s | 2.02 and 2.84 times. Passed |
+| A gigabyte | 46.2, 73.7, 75.9 s | 33.8, **35.3**, 36.2 s | 34.8, **38.5**, 43.3 s | 1.31 and 1.20 times, the same checksum |
+| One of three servers cut | 58.2 s | | 35.5 s | The same checksum. Passed |
+
+- **These numbers flatter us.** Two servers cannot be more than twice as fast as one, unless they are not alike. So the same XSBench was run alone on each server, twice: 58.7 s on the first, where the program lives, **44.1 s on the second**, 58.2 s on the third. All are `n2-standard-8` with a processor of the same name. Against the fastest, two servers are 1.63 times as fast and three 2.16 times. That is still within the rule, and it is what we count.
+- **What the servers can do together** is 25.2 s on two and 17.6 s on three, so Tributary reaches 93% and 86% of it.
+- **The other rows are against the first server only.** We did not run them on each. If the second is as much faster there, the picture is 1.5 and 2.1 times as fast, and the gigabyte no faster on two servers than on that one.
+- The third, fourth and fifth tests have the same gap: we had not looked whether the servers were alike.
+- **The gigabyte** gains little. A copy's first write to a page has to bring over what was there, all that was written comes back, and 1 GB is merged in 2 to 4 s. The program alone got slower too after the first points were taken of its machine.
+- **Short work pays now:** 6.0 s on one server, 4.1 s on two and 4.0 s on three. In the fifth test it was 5.3, 6.5 and 12.2 s.
 
 ## Never a wrong answer without a word
 
