@@ -1,0 +1,4 @@
+alone median 59.196 s of 58.840 59.196 59.598
+two median 36.025 s of 36.025 35.797 36.977
+checksums: all the same
+two servers (median) are 1.63 times as fast as one (its fastest, 58.840 s)

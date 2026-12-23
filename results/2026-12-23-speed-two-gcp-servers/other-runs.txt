@@ -1,0 +1,17 @@
+# one pair before the formal test
+alone 58.550 952131 
+two 36.420 952131 region 0: merged; split 3107 ms, heard all 36214 ms, done 36217 ms; 14400 bytes sent, 0 numbers of 4 bytes changed
+
+# a formal test stopped in its second pair: the second program's fork was taken for the first's (fixed in bbf6f26)
+alone 58.607 952131 
+two 35.819 952131 region 0: merged; split 2978 ms, heard all 35606 ms, done 35609 ms; 14400 bytes sent, 0 numbers of 4 bytes changed
+alone 58.838 952131 
+two   
+alone 59.037 952131 
+
+# 1.7 million lookups, a tenth of the default: too short to be worth it
+alone 6.021 6.024
+two 9.461 9.202
+
+# worker-0 itself, without virtax, right after the formal test
+bare 52.687 952131 (Valid)

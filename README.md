@@ -67,6 +67,20 @@ The pass rule, written before the servers were made:
 - three pairs, by turns; **the median with Tributary against the fastest run without it: at least 1.5 times as fast is a pass**;
 - the checksum is the same in every run.
 
+**Passed on 23 December 2026: 1.63 times as fast.** Two `n2-standard-8` servers in Google Cloud, machines nested in them, virtax 0.1.19, XSBench at its default large size. [The records](results/2026-12-23-speed-two-gcp-servers).
+
+| | Seconds | Checksum |
+|---|---|---|
+| One machine with all 8 processors of a server | 58.8, 59.2, 59.6 | 952131, valid |
+| Tributary, on two servers | 35.8, **36.0**, 37.0 | 952131, valid |
+| For comparison: the server itself, without virtax (one run) | 52.7 | 952131, valid |
+
+- Against the server without virtax, two servers are 1.46 times as fast.
+- **Short work is slower.** A tenth of the size takes 6.0 s on one server and 9.2 to 9.5 s on two. About 6 s go into the point (1.5 to 3 s), starting the copies, and their first touch of each page, so a region should take some 12 s or more on one server before this pays.
+- The copy on the other server ends 3 to 5 s after the one beside the original: it first brings the machine's memory over.
+- This is a kind case: XSBench reads a lot and writes almost nothing, 14 KB came back. A program that writes much has more to send and to merge, and we have not timed one.
+- A first formal run was stopped in its second pair by a fault of ours, since fixed: a second program on one machine was told its fork had already been made.
+
 ## What a point costs
 
 `./capture-cost.sh`, on GitHub's runners, 23 December 2026: random reads of 256 MiB. The first pass after a point takes 0.6 s longer in the original, and 1.7 to 1.9 s longer in a copy, as each page is touched again. After that the original reads 4 to 5 % slower than before, at the median.
