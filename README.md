@@ -6,14 +6,28 @@ virtax can fork a running machine onto another server in a fraction of a second.
 
 An unchanged program reaches a parallel loop. Tributary takes a point of its machine, starts a copy on each server, gives each a share of the loop, and puts what they wrote into the original's memory. The program goes on, and never learns that it was somewhere else.
 
-| XSBench, unchanged, default size | Seconds (three runs) |
-|---|---|
-| One machine with all 8 processors of a server | 58.8, 59.2, 59.6 |
-| Tributary on two such servers | 35.8, **36.0**, 37.0 |
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/timeline-dark.svg">
+  <img alt="Timeline of one run of XSBench: 36.0 seconds on two servers with Tributary, 58.8 seconds on one without" src="docs/assets/timeline-light.svg" width="100%">
+</picture>
 
-1.63 times as fast, with everything counted: the point, the copies' start, their work, sending it back and the merge. The checksum is valid each time. Google Cloud, virtax 0.1.19, 23 December 2026, on [an earlier version of the library](docs/tests.md#third-test-is-it-faster).
+The program is not rebuilt and not told:
 
-Built from nothing for the virtax holiday hackathon, from 23 December 2026.
+```console
+$ TRIBUTARY=2 LD_PRELOAD=/tributary.so LD_BIND_NOW=1 ./XSBench -t 8 -m event -s large -G nuclide
+Runtime:     36.025 seconds                       # 58.840 without the first three words
+Verification checksum: 952131 (Valid)
+```
+
+<sub>Shortened: the path to its libraries is left out, and `KMP_AFFINITY=disabled`, which both runs had, since libomp 21 stops at an assertion of its own as it reads the processors of an x86-64 virtax machine.</sub>
+
+**1.63 times as fast on two servers as on one,** with everything counted: the point, the copies' start, their work, sending it back and the merge. That is the median of three runs against the fastest of three without. The [rule was committed before the servers existed](docs/tests.md#third-test-is-it-faster), and the runs were made on 23 December 2026 with an earlier version of the library.
+
+- **It is right, or it does nothing.** What the library cannot vouch for runs where it was, as if Tributary were not there. [How](#it-is-right-or-it-runs-at-home)
+- **It survives a server.** Cut one's power in the middle of the loop, and the answer is the same. [How](#a-server-dies-in-the-middle)
+- **Nothing in virtax is changed.** It is a [host service](host/service.mjs) of 150 lines and a [library](guest/tributary.c) to preload.
+
+Made for the virtax holiday hackathon. All of it was written from 23 December 2026 on.
 
 ## What happens at a loop
 
@@ -55,7 +69,23 @@ Every test of ours passed on the first version. Then we set out to break it, and
 - Loops that read a lot and write less. After a point, the first write to each page costs the original a copy of it.
 - Not seen: atomics that read in one iteration what another writes. The [head of the library](guest/tributary.c) lists what else.
 
-## Run it
+## Use it on a cluster of yours
+
+1. Build the library where your program is built: `clang -O2 -fPIC -shared -o tributary.so guest/tributary.c -ldl -lpthread`, and put it in the machine's image.
+2. Add the host service to `cluster.toml` and run `virtax-install up`. Its image is `host/service.mjs`, `node_modules` and a `node` program; [lib.sh](lib.sh) builds it.
+
+   ```toml
+   [[cluster.host_services]]
+   name = "tributary"
+   at = "10.64.255.200"
+   image = "registry.example.com/tributary:1"
+   command = ["/node", "/var/lib/virtax/services/host/tributary/files/service.mjs"]
+   variables = { VIRTAX_API = "10.0.0.10", VIRTAX_API_KEY = { store = "sto_...", name = "key" } }
+   ```
+3. Give each `[[worker]]` `longest = 32`. A worker merges a machine's layers of memory past 8 unless told otherwise, and the next point then saves all of it again.
+4. Start the program with `TRIBUTARY=2 LD_PRELOAD=/tributary.so LD_BIND_NOW=1`. `TRIBUTARY_STATS=1` says of each region whether it was merged, or why it ran at home.
+
+## Check it yourself
 
 | | Needs | What it shows |
 |---|---|---|
