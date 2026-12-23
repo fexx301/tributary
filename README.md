@@ -69,7 +69,7 @@ The pass rule, written before the servers were made:
 
 ## What a point costs
 
-`./capture-cost.sh`, on GitHub's runners, 23 December 2026: random reads of 256 MiB. The first pass after a point takes 0.6 s longer in the original, and 1.7 to 1.9 s longer in a copy, as each page is touched again. After that the original is 1 to 5 % slower than before.
+`./capture-cost.sh`, on GitHub's runners, 23 December 2026: random reads of 256 MiB. The first pass after a point takes 0.6 s longer in the original, and 1.7 to 1.9 s longer in a copy, as each page is touched again. After that the original reads 4 to 5 % slower than before, at the median.
 
 ## Run it
 
