@@ -1,0 +1,17 @@
+== without a cut
+Runtime:     59.057 seconds
+Verification checksum: 952131 (Valid)
+== power of worker-1 cut 10 s after its copy runs
+ID                        NAME                                                KIND  PHASE    CPUS  MEMORY  WORKER
+mch_6081eadc6717f3ac48e5  program                                             oci   running  8     4 GiB   worker-0
+mch_ee3e5ee97dd8dc74cbf2  round-316877808-copy-0-of-mch_6081eadc6717f3ac48e5  oci   running  8     4 GiB   worker-0
+mch_6285fcee16442031685b  round-316877808-copy-1-of-mch_6081eadc6717f3ac48e5  oci   running  8     4 GiB   worker-1
+cut at 48 s
+tributary: copy 1 is lost, 19821 ms after the call; started again
+tributary: region 0: merged; split 625 ms, heard all 62181 ms, merged in 3 ms, done 62188 ms; 14336 bytes sent, 2 pages
+Runtime:     62.207 seconds
+Verification checksum: 952131 (Valid)
+{"round":303129573,"right":true,"back_ms":23123,"merged_ms":23205,"returned_ms":425,"wrong_words":0,"elsewhere":1,"steps":{"point taken":16,"copy 0 asked for":344,"point ready":418,"copy 1 asked for":445,"copies placed":445},"original":"mch_c3a687b81b1752b90ce1","on":"worker-0","copies":[{"copy":0,"id":"mch_d25a86c8d56bfc5b0b79","host":"tributary-w0","secret":"48458f9670d18314","pid":"80","back":22785,"merged":22936,"on":"worker-0"},{"copy":1,"id":"mch_5a6a1501131efb4766fe","host":"tributary-w1","secret":"48458f9670d18314","pid":"80","back":22531,"merged":22762,"on":"worker-1"}]}
+{"round":316877808,"again":1,"tried":1,"lost_on":["worker-1"],"on":"worker-0","ms":19853}
+{"round":316877808,"right":true,"back_ms":62181,"merged_ms":62188,"returned_ms":625,"wrong_words":0,"elsewhere":0,"steps":{"point taken":171,"copy 0 asked for":250,"point ready":1471,"copy 1 asked for":1493,"copies placed":1493},"original":"mch_6081eadc6717f3ac48e5","on":"worker-0","copies":[{"copy":0,"id":"mch_ee3e5ee97dd8dc74cbf2","host":"tributary-w0","secret":"4b8cafc218962b01","pid":"11","back":62156,"merged":62163,"on":"worker-0"},{"copy":1,"id":"mch_807a107c81a62c1760cd","host":"tributary-w0","secret":"4b8cafc218962b01","pid":"11","back":62124,"merged":62136,"on":"worker-0"}]}
+PASSED

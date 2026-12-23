@@ -26,20 +26,23 @@ A program that needs more processors than its server has two bad options. It can
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/timeline-dark.svg">
-  <img alt="Timeline of one run of XSBench: 36.0 seconds on two servers with Tributary, 58.8 seconds on one without" src="docs/assets/timeline-light.svg" width="100%">
+  <img alt="Timeline of one run of XSBench: 32.6 seconds on two servers with Tributary, 57.3 seconds on one without" src="docs/assets/timeline-light.svg" width="100%">
 </picture>
 
 The program is not rebuilt and not told:
 
 ```console
 $ TRIBUTARY=2 LD_PRELOAD=/tributary.so LD_BIND_NOW=1 ./XSBench -t 8 -m event -s large -G nuclide
-Runtime:     36.025 seconds                       # 58.840 without the first three words
+Runtime:     32.615 seconds                       # 57.342 without the first three words
 Verification checksum: 952131 (Valid)
 ```
 
 <sub>Shortened: the path to its libraries is left out, and `KMP_AFFINITY=disabled`, which both runs had, since libomp 21 stops at an assertion of its own as it reads the processors of an x86-64 virtax machine.</sub>
 
-**1.63 times as fast on two servers as on one,** with everything counted: the point, the copies' start, their work, sending it back and the merge. That is the median of three runs against the fastest of three without. The [rule was committed before the servers existed](docs/tests.md#third-test-is-it-faster), and the runs were made on 23 December 2026 with an earlier version of the library.
+**1.74 times as fast on two servers as on one,** with everything counted: the point, the copies' start, their work, sending it back and the merge. That is the median of three runs against the fastest of three without. The [rule was committed before the servers existed](docs/tests.md#fourth-test-the-library-as-it-is-now).
+
+<p align="center"><img alt="A rendered room with a mirror ball and a glass ball" src="docs/assets/picture.png" width="480"></p>
+<p align="center"><sub>A picture by <a href="https://www.kevinbeason.com/smallpt/">smallpt</a>, unchanged, rendered on two servers: 1.75 times as fast as on one, and the same file, byte for byte.</sub></p>
 
 - **It is right, or it does nothing.** What the library cannot vouch for runs where it was, as if Tributary were not there.
 - **It survives a server.** Cut one's power in the middle of the loop, and the answer is the same.
@@ -89,7 +92,7 @@ All 48 are right now. Two later readings found five more such programs, right no
 
 ## A server dies in the middle
 
-A copy says every 300 ms that it lives. After 3 seconds of silence, the original has it started again from the same point, on a server that did not lose it. The original has not changed while it waited, so the new copy does the very same work. We cut a worker's power in the middle of a run, and [the checksum was the same](docs/tests.md#when-a-server-dies). The original's own server is not covered.
+A copy says every 300 ms that it lives. After 3 seconds of silence, the original has it started again from the same point, on a server that did not lose it. The original has not changed while it waited, so the new copy does the very same work. We cut a server's power in the middle of a run on two. It ended on the one that was left, after 62.2 s, with [the same checksum](docs/tests.md#when-a-server-dies); without Tributary, one server takes 59.1 s. The original's own server is not covered.
 
 ## For judges
 
@@ -103,8 +106,9 @@ A copy says every 300 ms that it lives. After 3 seconds of silence, the original
 ## Where it helps, and where it does not
 
 - Programs built with **Clang's** OpenMP. GCC's makes other calls, which Tributary does not take.
-- Loops that take **some 12 seconds or more** on one server. A 6-second one got slower: about 6 seconds go into the point, the start and the first touch of each page.
-- Loops that read a lot and write less. After a point, the first write to each page costs the original a copy of it.
+- Loops that take **some 8 seconds or more** on one server. About 4 go into the point, the start and the first touch of each page, so one of 5.9 s took 6.6 and 7.1.
+- A few long loops rather than many short ones. Each fork leaves the machine one more layer of memory, and a copy on another server takes [longer to wake](docs/tests.md#fourth-test-the-library-as-it-is-now) the more there are, until virtax merges them.
+- 19 MB written back were merged in 0.08 s. We have not timed a program that writes gigabytes.
 - A region written for one thread, or one where a thread waits for another. Those run at home.
 - Not seen: atomics that read in one iteration what another writes. The [head of the library](guest/tributary.c) lists what else.
 
@@ -121,8 +125,7 @@ A copy says every 300 ms that it lives. After 3 seconds of silence, the original
    command = ["/node", "/var/lib/virtax/services/host/tributary/files/service.mjs"]
    variables = { VIRTAX_API = "10.0.0.10", VIRTAX_API_KEY = { store = "sto_...", name = "key" } }
    ```
-3. Give each `[[worker]]` `longest = 32`. A worker merges a machine's layers of memory past 8 unless told otherwise, and the next point then saves all of it again.
-4. Start the program with `TRIBUTARY=2 LD_PRELOAD=/tributary.so LD_BIND_NOW=1`. `TRIBUTARY_STATS=1` says of each region whether it was merged, or why it ran at home.
+3. Start the program with `TRIBUTARY=2 LD_PRELOAD=/tributary.so LD_BIND_NOW=1`. `TRIBUTARY_STATS=1` says of each region whether it was merged, or why it ran at home.
 
 ## Check it yourself
 

@@ -1,0 +1,4 @@
+alone 5.891 93668 
+two 6.580 93668 region 0: merged; split 708 ms, heard all 6552 ms, merged in 3 ms, done 6558 ms; 14176 bytes sent, 2 pages
+alone 5.922 93668 
+two 7.076 93668 region 0: merged; split 451 ms, heard all 7071 ms, merged in 2 ms, done 7075 ms; 14368 bytes sent, 2 pages

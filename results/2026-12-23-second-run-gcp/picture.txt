@@ -1,0 +1,8 @@
+alone 41.21 a7c23d07e481fd40 
+two 24.33 a7c23d07e481fd40 region 0: merged; split 1806 ms, heard all 23701 ms, merged in 72 ms, done 23773 ms; 19149824 bytes sent, 4679 pages
+alone 40.90 a7c23d07e481fd40 
+two 22.73 a7c23d07e481fd40 region 0: merged; split 329 ms, heard all 22417 ms, merged in 75 ms, done 22492 ms; 19215360 bytes sent, 4693 pages
+alone 40.69 a7c23d07e481fd40 
+two 23.23 a7c23d07e481fd40 region 0: merged; split 419 ms, heard all 22904 ms, merged in 79 ms, done 22983 ms; 19231744 bytes sent, 4699 pages
+pictures: all the same; two servers (median 23.23 s) are 1.75 times as fast as one (its fastest, 40.69 s)
+PASSED

@@ -26,7 +26,7 @@ The pass rule, written before the first run:
 - After 20 calls, with every copy, point and disk removed, 2.4 to 3.0 GiB of the pool stays in use, and still does 20 s later. An earlier run with a 4 GiB pool ran out after 8 and 15 calls.
 - One server, so this says nothing about speed, or about a copy on another server.
 
-**Since then** the slow calls are explained (the pool's space is not): a worker merges a machine's layers of memory once it has 8, and the next point saves all of it again. `longest = 32` in the cluster file puts that off. The first call was slow because the first point saves everything. A program now says at its start that it will fork, the host service takes a point then and gives it up, and the calls are timed from there on. That is a change to what the test measures, made after it had passed.
+**Since then** both are explained. The pool's space belongs to the original, whose memory is kept in a layer for each point: it was 3.2 GiB while the original was there and nothing after it was removed. As for the slow calls, a worker merges a machine's layers of memory once it has 8, and the next point saves all of it again. `longest = 32` in the cluster file puts that off. The first call was slow because the first point saves everything. A program now says at its start that it will fork, the host service takes a point then and gives it up, and the calls are timed from there on. That is a change to what the test measures, made after it had passed.
 
 ## Second test: do copies on another server send their work home?
 
@@ -90,6 +90,21 @@ Written on 23 December 2026, before the servers for it were made. They are of th
 - **Two servers, the calls alone:** the second test, by its own rule, which it did not pass on a laptop.
 - **A server's power cut,** in the middle of XSBench at its default size: the same checksum, merged, and the original never restarted.
 
+**Three passed on 23 December 2026, and one did not.** [The records](../results/2026-12-23-second-run-gcp).
+
+| | One server | Two servers | |
+|---|---|---|---|
+| XSBench | 56.8, 57.3, 57.8 s | 32.4, **32.6**, 34.0 s | **1.74 times as fast**, checksum 952131 in all. Passed |
+| The picture | 40.7, 40.9, 41.2 s | 22.7, **23.2**, 24.3 s | **1.75 times as fast**, the same picture in all. Passed |
+| A server's power cut 10 s into the copies' work | 59.1 s | 62.2 s | Checksum 952131, valid. Passed |
+| 20 calls, half of the copies elsewhere | | median 1.73 s, slowest 2.05 s | 20 of 20 right, 17 within 2 s. **Not passed** |
+
+- **Dealing out works.** In each XSBench run the two copies ended within 14 ms of each other. Before, the first had waited 2.6 to 5.2 s for the second.
+- **The picture took 41 s on one server, not a minute.** The samples were worked out from a run of 2.6 s, in which starting the program weighs more.
+- **Short work is still slower:** 5.9 s on one server, 6.6 and 7.1 s on two. It was 9.2 to 9.5 s before.
+- **The calls take longer the more there have been.** A copy beside the original was back after about 0.5 s in most calls. One on the other server took about 0.13 s longer with each call, that is with each layer of the original's memory, until the worker merged them. We had told it to merge at 32 layers, and then the 20th call took 3.7 s and 7 were within the limit. The row above is with virtax's own 8, which we have gone back to. Both runs were right in every call.
+- **A first run of the calls does not count.** The script took rounds of the programs before it for its own.
+
 ## Never a wrong answer without a word
 
 A region is merged only if the library can vouch for it. Everything else runs in the original, as if the library were not there.
@@ -115,7 +130,7 @@ What it still does not see is in the head of [guest/tributary.c](../guest/tribut
 
 A copy tells the original every 300 ms that it lives. When one falls silent for 3 seconds, the original has another started with the same number, from the same point, on a worker that did not lose it. Nothing in the original has changed while it waits, so the new copy does the very same work, and the first whole answer for a number counts.
 
-- **`./crash.sh`, a worker's power cut in the middle of the work** (23 December 2026, three virtual servers on a Mac, `sysrq b`): the copy there was given up 11.5 s after the call, started again on the other worker 0.4 s later, and XSBench printed the same checksum as without the cut. The original never restarted. [The run](../results/2026-12-23-power-cut/run.txt). It says nothing about speed: that setup runs copies several times slower than a real server.
+- **`./crash.sh`, a worker's power cut in the middle of the work** (23 December 2026, three virtual servers on a Mac, `sysrq b`): the copy there was given up 11.5 s after the call, started again on the other worker 0.4 s later, and XSBench printed the same checksum as without the cut. The original never restarted. [The run](../results/2026-12-23-power-cut/run.txt). It says nothing about speed: that setup runs copies several times slower than a real server. On two servers in Google Cloud the same cut cost 3 s against one server alone: [the fourth test](#fourth-test-the-library-as-it-is-now).
 - **`test/lost.sh`, copies of the process:** one killed, both killed, one killed and then its replacement, one frozen, one frozen and back after its replacement began. All end in the right checksum.
 - **Not covered:** the original's own server. If that dies, the program is gone, as it would be without Tributary.
 

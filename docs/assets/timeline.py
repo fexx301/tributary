@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Draws timeline-light.svg and timeline-dark.svg from a recorded run: the first pair of the formal speed test, to scale."""
+"""Draws timeline-light.svg and timeline-dark.svg from a recorded run: the second pair of the formal speed test, whose time on two servers is the median, to scale."""
 import json, pathlib
 here = pathlib.Path(__file__).parent
-run = here / "../../results/2026-12-23-speed-two-gcp-servers"
+run = here / "../../results/2026-12-23-second-run-gcp"
 rows = [line.split() for line in (run / "speed.txt").read_text().splitlines()]
-alone, two = float(rows[0][1]), float(rows[1][1])
-region = json.loads((run / "speed-regions.jsonl").read_text().splitlines()[0])
-placed = region["steps"]["copies placed"] / 1000
+alone, two = float(rows[2][1]), float(rows[3][1])
+region = json.loads((run / "speed-regions.jsonl").read_text().splitlines()[1])
+placed = region["steps"]["point ready"] / 1000
+asked = [region["steps"][f"copy {i} asked for"] / 1000 for i in (0, 1)]
 back = {c["copy"]: c["merged"] / 1000 for c in region["copies"]}
 W, L, S = 960, 150, 12.6  # width, left edge of the time axis, pixels a second
 x = lambda t: L + t * S
@@ -25,9 +26,9 @@ for name, ink, soft, line, paper, main, share, wait in (
     end = max(back.values())
     bar(0, placed, 56, main); bar(placed, end, 56, wait); bar(end, two, 56, main)
     text(x(placed) + 12, 76, "waits, unchanged: what every copy started from", 13, soft)
-    for copy, y, half in ((0, 112, "first"), (1, 168, "second")):
-        bar(placed, back[copy], y, share)
-        text(x(placed) + 12, y + 20, f"wakes inside the same call, runs the {half} half", 13, "#1b1206", 500)
+    for copy, y in ((0, 112), (1, 168)):
+        bar(asked[copy], back[copy], y, share)
+        text(x(placed) + 12, y + 20, "wakes inside the same call, is dealt piece after piece", 13, "#1b1206", 500)
         o.append(f'<path d="M{x(back[copy]):.1f} {y + 4}V{94}" stroke="{share}" stroke-width="2" fill="none"/><path d="M{x(back[copy]) - 5:.1f} 95l5 -8l5 8z" fill="{share}"/>')
     text(x(0) + 4, 50, "point", 12, main, 600)
     text(x(two) + 10, 76, f"merged, and on it goes: {two:.1f} s", 14, main, 600)

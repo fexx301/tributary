@@ -32,16 +32,17 @@ serve() { # serve REGISTRY API DIRECTORY: puts the host service, or its new imag
 }
 
 run() { # run REGISTRY ARCHITECTURE ELSEWHERE COMMAND...: the calls, and the pass rule. COMMAND runs on the original's worker
-  local registry=$1 architecture=$2 elsewhere=$3 log=/var/lib/virtax/services/host/tributary/log net credential boot machine; shift 3
+  local registry=$1 architecture=$2 elsewhere=$3 log=/var/lib/virtax/services/host/tributary/log net credential boot machine skip; shift 3
   echo "== $rounds rounds of machine_fork($copies)"
   net=$(vx network create --name tributary --json | jq -r .id)
   # virtax fetches a disk from a private address only for a registry it keeps a credential for; this one asks for none
   credential=$(printf none | vx registry-credential create "$registry" --username none --password-stdin --name here --json | jq -r .id)
   boot=$(vx disk from-image "$registry/guest:1" --architecture "$architecture" --credentials "$credential" --name guest --json | jq -r .id); vx disk wait "$boot"
+  skip=$("$@" sudo cat $log 2>/dev/null | wc -l) # what other programs did before is not this test's
   # shellcheck disable=SC2086
   machine=$(timeout 60 vx machine create "$boot" --name original ${ORIGINAL_ON:+--on $ORIGINAL_ON} --cpus 1 --memory 256M --net "eth0=$net" --wait --json -- /bin/fork "$service" "$rounds" "$copies" | jq -r .id)
   for _ in $(seq "${WAIT:-150}"); do
-    "$@" sudo cat $log > service.log
+    "$@" sudo cat $log | tail -n +$((skip + 1)) > service.log
     [ "$(grep -c '"failed"' service.log || true)" -ge 3 ] && break
     [ "$(grep -c '"right"' service.log || true)" -ge "$rounds" ] && break; sleep 1
   done
