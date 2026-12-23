@@ -453,6 +453,7 @@ static Page *page_of(uint32_t *at) {
 static const char *merge(Copy *all_of, size_t *changed, size_t *sent) {
 	static char said[80];
 	const char *why = NULL;
+	double t0 = now(), t1, t2;
 	Chunk fresh[MOST] = {{0}}; char *fresh_from[MOST];
 	for (int i = 0; i < copies && !why; i++) {
 		char *p = all_of[i].data, *new_from = ARENA + (i + 1) * PART + UP(used[i + 1]);
@@ -478,14 +479,17 @@ static const char *merge(Copy *all_of, size_t *changed, size_t *sent) {
 			p += c.size;
 		}
 	}
+	t1 = now();
 	if (!why) for (int i = 0; i < copies; i++) {
 		if (fresh[i].size) memcpy(fresh[i].at, fresh_from[i], fresh[i].size);
 		if (all_of[i].hello.used > used[i + 1]) used[i + 1] = all_of[i].hello.used;
 	}
+	t2 = now();
 	for (int i = 0; i < 1 << 14; i++) for (Page *p = table[i], *next; p; p = next) {
 		if (!why) for (int w = 0; w < HALVES; w++) if (p->owner[w]) p->at[w] = p->half[w];
 		next = p->next; __libc_free(p); table[i] = NULL;
 	}
+	note("merge: compare %.0f ms, new %.0f ms, apply %.0f ms\n", t1 - t0, t2 - t1, now() - t2);
 	return why;
 }
 
