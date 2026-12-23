@@ -21,12 +21,13 @@
 // threads of its own, thread-local variables or shared mappings is left alone from the start.
 //
 // Not seen: atomics that read in one iteration what another writes, where the outcome depends on it, other than by both
-// changing the same word; a number of more than 8 bytes changed by atomics; and what a region writes into memory that a
+// changing the same word, and one that ends with the value it began with; a number of more than 8 bytes changed by atomics; and what a region writes into memory that a
 // function of libc allocated for itself, other than malloc's family, strdup, asprintf and getline. A sum of floating-point
 // numbers is folded in the order of the copies, which may round differently from libomp's order, as that may from run to run.
 //
 // A copy says every 300 ms that it lives. One that stops, with its machine, its server or the network, is started again
-// elsewhere: the original has not changed, so the new one does the very same. The first whole answer for a number counts.
+// elsewhere: the original has not changed and deals it the same iterations, so the new one does the very same. The first
+// whole answer for a number counts.
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <errno.h>

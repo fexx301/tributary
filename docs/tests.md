@@ -77,6 +77,7 @@ The pass rule, written before the servers were made:
 
 - Against the server without virtax, two servers are 1.46 times as fast.
 - **Short work is slower.** A tenth of the size takes 6.0 s on one server and 9.2 to 9.5 s on two. About 6 s go into the point (1.5 to 3 s), starting the copies, and their first touch of each page, so a region should take some 12 s or more on one server before this pays.
+- **The second copy ended 2.6 to 5.2 s after the first,** which then had nothing to do. These runs gave each copy half of the loop. The library has since come to deal out a loop like this one, piece by piece, and to start the copy beside the original without waiting for the pool. Neither is in the times above.
 - The copy on the other server ends 3 to 5 s after the one beside the original: it first brings the machine's memory over.
 - This is a kind case: XSBench reads a lot and writes almost nothing, 14 KB came back. A program that writes much has more to send and to merge, and we have not timed one.
 - A first formal run was stopped in its second pair by a fault of ours, since fixed: a second program on one machine was told its fork had already been made.
@@ -90,7 +91,15 @@ A region is merged only if the library can vouch for it. Everything else runs in
 - **A filter.** A copy works under seccomp. A system call that is not part of a computation, such as one that reads a file or sends a packet, ends its answer.
 - **Refused as they are met:** barriers, critical sections and locks, single and master parts, tasks, ordered loops, regions inside regions, `rand`, and asking for the thread's number. A program with threads of its own, thread-local variables or shared mappings is left alone from the start.
 
-An adversarial reading of the first version found 24 small programs for [test/holes/](../test/holes). That version got 39 of 48 runs of them wrong or crashed, though it passed every test there was. Now all 48 are right, 90 runs of the other programs too, and `test/holes.sh` keeps it so.
+An adversarial reading of the first version found 24 small programs for [test/holes/](../test/holes). That version got 39 of 48 runs of them wrong or crashed, though it passed every test there was. After it was rewritten all 48 were right, 84 runs of the other programs too, and `test/holes.sh` keeps it so. (This page said 90 runs for a while. Six were left over from an earlier build on the same server, and were counted again.)
+
+Two more readings the same day found more:
+
+- **Wrong without a word:** pages emptied with `madvise` in a region, `malloc_usable_size`, a reduction that depends on what an earlier loop found, and a region for one thread that goes on from its last iteration. They are programs 25 to 28. Program 29 checks that memory freed between regions is given back.
+- **A program that hung for good:** if the fork failed, or the host service was started again in the middle of one, the original waited for ever. Every wait has an end now, and the work is done at home.
+- **Machines left behind:** a copy started again just as the lost one answered after all. `host/service.test.mjs` has both cases.
+
+There are now 108 merge runs, 58 of the 29 programs, and 6 with copies that die.
 
 What it still does not see is in the head of [guest/tributary.c](../guest/tributary.c): mainly atomics that read in one iteration what another writes. A sum of floating-point numbers may round differently, as it may from one plain OpenMP run to the next.
 
@@ -105,3 +114,15 @@ A copy tells the original every 300 ms that it lives. When one falls silent for 
 ## What a point costs
 
 `./capture-cost.sh`, on GitHub's runners, 23 December 2026: random reads of 256 MiB. The first pass after a point takes 0.6 s longer in the original, and 1.7 to 1.9 s longer in a copy, as each page is touched again. After that the original reads 4 to 5 % slower than before, at the median.
+
+## Who does how much
+
+A loop with a `dynamic` or a `guided` schedule is dealt out by the original: a quarter of what is left at a time, for two copies, and less towards the end. What each number was given is kept, so a copy that takes a lost one's place is given the same again.
+
+Two copies of a process, with two threads each, run 800 iterations that sleep for a fixed time, so no processor's speed is in it. Two runs each, on 23 December 2026:
+
+| | Halves, as before | Dealt out | Shared perfectly |
+|---|---|---|---|
+| All iterations alike | 2.13, 2.11 s | 2.13, 2.11 s | 2.0 s |
+| One copy stands still for 1 s | 3.12, 3.11 s | 2.63, 2.61 s | 2.5 s |
+| The second half takes four times as long | 3.30, 3.29 s | 2.11, 2.09 s | 2.0 s |

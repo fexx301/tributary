@@ -43,7 +43,7 @@ Verification checksum: 952131 (Valid)
 
 - **It is right, or it does nothing.** What the library cannot vouch for runs where it was, as if Tributary were not there.
 - **It survives a server.** Cut one's power in the middle of the loop, and the answer is the same.
-- **Nothing in virtax is changed.** It is a [host service](host/service.mjs) of 150 lines and a [library](guest/tributary.c) to preload.
+- **Nothing in virtax is changed.** It is a [host service](host/service.mjs) of 160 lines and a [library](guest/tributary.c) to preload.
 
 Built for the [virtax holiday hackathon](https://virtax.dev/hackathon/). All of it was written from 23 December 2026 on; there is no earlier code.
 
@@ -51,7 +51,7 @@ Built for the [virtax holiday hackathon](https://virtax.dev/hackathon/). All of 
 
 1. The program calls `__kmpc_fork_call`, as every program built with Clang's OpenMP does. [tributary.so](guest/tributary.c), preloaded, takes the call and asks the host service for copies.
 2. The [host service](host/service.mjs) learns from its worker who is asking, takes a point, and starts one machine from it on each worker. No machine holds a key, and none can fork another.
-3. Each copy wakes inside the same call and learns its number from its own name. It runs its share of the iterations with the program's own OpenMP, on all its processors.
+3. Each copy wakes inside the same call and learns its number from its own name. It runs its share of the iterations with the program's own OpenMP, on all its processors. A `dynamic` or `guided` loop is dealt out by the original, piece by piece, so the copy that woke first does more.
 4. It sends the pages it wrote straight to the original, whose address it still has in memory.
 5. The original has been waiting, so its memory is exactly what every copy started from. It takes each page from the copy that wrote it, folds the reductions, and returns from the call.
 
@@ -85,7 +85,7 @@ The first version passed every test we had. Then we set out to get a wrong answe
 | [Has each thread count itself in a reduction](test/holes/08-work-of-each-thread-in-a-reduction.c) | 1004 | 1009 |
 | [Reads a shared file inside the loop](test/holes/04-reads-a-shared-file.c) | 499500 | 125250 |
 
-All 48 are right now, and they run at every change to the library. What it still does not see is under [where it does not help](#where-it-helps-and-where-it-does-not).
+All 48 are right now. Two later readings found five more such programs, right now too, and all 29 run at every change to the library. What it still does not see is under [where it does not help](#where-it-helps-and-where-it-does-not).
 
 ## A server dies in the middle
 
@@ -95,9 +95,9 @@ A copy says every 300 ms that it lives. After 3 seconds of silence, the original
 
 | You look at | Where to see it |
 |---|---|
-| **What it does with virtax** | [What each part of virtax does here](#what-each-part-of-virtax-does-here), and the [host service](host/service.mjs): points, placement, private networks, `WhoIs` and the control API, in 150 lines |
+| **What it does with virtax** | [What each part of virtax does here](#what-each-part-of-virtax-does-here), and the [host service](host/service.mjs): points, placement, private networks, `WhoIs` and the control API, in 160 lines |
 | **How hard the problem is** | [guest/tributary.c](guest/tributary.c), from `merge` on. [We attacked it](#we-attacked-it) is what makes it hard |
-| **How well it is built** | `test/merge.sh`, `test/holes.sh` and `test/lost.sh`: 144 checks in about a minute, with no virtax. [docs/tests.md](docs/tests.md) has each rule and the date it was set, and the runs that failed |
+| **How well it is built** | `test/merge.sh`, `test/holes.sh` and `test/lost.sh`: 172 checks in about two minutes, with no virtax. [docs/tests.md](docs/tests.md) has each rule and the date it was set, and the runs that failed |
 | **virtax itself** | [What we ran into](docs/virtax-notes.md): five things that cost us time and may cost the next person the same |
 
 ## Where it helps, and where it does not
@@ -105,6 +105,7 @@ A copy says every 300 ms that it lives. After 3 seconds of silence, the original
 - Programs built with **Clang's** OpenMP. GCC's makes other calls, which Tributary does not take.
 - Loops that take **some 12 seconds or more** on one server. A 6-second one got slower: about 6 seconds go into the point, the start and the first touch of each page.
 - Loops that read a lot and write less. After a point, the first write to each page costs the original a copy of it.
+- A region written for one thread, or one where a thread waits for another. Those run at home.
 - Not seen: atomics that read in one iteration what another writes. The [head of the library](guest/tributary.c) lists what else.
 
 ## Use it on a cluster of yours
@@ -127,7 +128,7 @@ A copy says every 300 ms that it lives. After 3 seconds of silence, the original
 
 | | Needs | What it shows |
 |---|---|---|
-| `test/merge.sh`, `test/holes.sh`, `test/lost.sh` | Linux, `clang`, `libomp-dev` | The merge, the 24 programs, and copies that die, with processes in place of machines. No virtax. About a minute |
+| `test/merge.sh`, `test/holes.sh`, `test/lost.sh` | Linux, `clang`, `libomp-dev` | The merge, the 29 programs, and copies that die, with processes in place of machines. No virtax. About two minutes |
 | `./programs.sh` | An empty Ubuntu server with KVM and kernel 6.17 or later. It installs virtax, which has no uninstall | XSBench and [smallpt](https://www.kevinbeason.com/smallpt/), unchanged, on copies of a real machine: the same checksum, and the same picture byte for byte |
 | `./test.sh` | The same | 20 forks from inside a function call |
 | `./speed.sh`, `./crash.sh` | Two workers. [cloud/gcp.sh](cloud/gcp.sh) and [mac/](mac) make them | The times above, and the power cut |
