@@ -15,7 +15,9 @@ echo '{"insecure-registries":["10.20.0.201:5000"]}' | sudo tee /etc/docker/daemo
 echo "== pool"; sh ~/pool.sh
 echo "== virtax $version"
 grep -qF "$(cut -d' ' -f2 ~/.ssh/id_ed25519.pub)" ~/.ssh/authorized_keys || cat ~/.ssh/id_ed25519.pub >> ~/.ssh/authorized_keys
-ssh-keyscan $me 10.20.0.202 10.20.0.203 > ~/.ssh/known_hosts 2>/dev/null
+workers=${WORKERS:-2}
+# shellcheck disable=SC2046
+ssh-keyscan $me $(for i in $(seq "$workers"); do echo "10.20.0.20$((i + 1))"; done) > ~/.ssh/known_hosts 2>/dev/null
 for f in virtax-install-linux-$arch vx-linux-$arch.tar.gz SHA256SUMS; do curl -fsSLO "$base/releases/$version/$f"; done
 grep -E " (virtax-install-linux-$arch|vx-linux-$arch.tar.gz)\$" SHA256SUMS | sha256sum -c --quiet
 install -m 755 virtax-install-linux-$arch virtax-install; tar -xzf vx-linux-$arch.tar.gz; sudo install -m 755 "$(find . -name vx -type f | head -1)" /usr/local/bin/vx
@@ -37,7 +39,7 @@ name = "ctl-0"
 ssh = "ubuntu@$me"
 at = "$me"
 TOML
-for i in 0 1; do cat >> cluster.toml <<TOML
+for i in $(seq 0 $((workers - 1))); do cat >> cluster.toml <<TOML
 [[worker]]
 name = "worker-$i"
 ssh = "ubuntu@10.20.0.20$((i + 2))"

@@ -105,6 +105,15 @@ Written on 23 December 2026, before the servers for it were made. They are of th
 - **The calls take longer the more there have been.** A copy beside the original was back after about 0.5 s in most calls. One on the other server took about 0.13 s longer with each call, that is with each layer of the original's memory, until the worker merged them. We had told it to merge at 32 layers, and then the 20th call took 3.7 s and 7 were within the limit. The row above is with virtax's own 8, which we have gone back to. Both runs were right in every call.
 - **A first run of the calls does not count.** The script took rounds of the programs before it for its own.
 
+## Fifth test: three servers, and a gigabyte
+
+Written on 23 December 2026, late in the evening and before its servers were made. The library has changed much since the fourth test, so that is timed again; and "every server" had only ever been two. Three workers of the same kind, and the same storage. All by turns, each number a median of three against the fastest of three on one server.
+
+- **XSBench** on two servers at least 1.5 times as fast, on three at least 2 times. Every checksum the same.
+- **The picture** on two servers at least 1.5 times as fast, on three at least 2 times. The same picture in all, byte for byte.
+- **A gigabyte:** [a program of ours](../test/gigabyte.c) that fills 1 GiB with numbers, each worked out in a thousand steps, so that nearly all it does has to be sent and merged. The checksum is the same in all. How fast it is we do not know, and will say.
+- **The power of one of three servers cut** in the middle of XSBench: the same checksum, merged, and the original never restarted.
+
 ## Never a wrong answer without a word
 
 A region is merged only if the library can vouch for it. Everything else runs in the original, as if the library were not there.

@@ -14,7 +14,7 @@ bench() { timeout "${LIMIT:-300}" vx machine exec "$machine" --no-terminal -- en
 mkdir -p work; up() { vx machine exec "$machine" --no-terminal -- cat /proc/uptime | cut -d. -f1; }
 echo "== without a cut"; bench | tee work/crash-alone.txt; before=$(up); start=$SECONDS
 echo "== power of worker-1 cut $after s after its copy runs"
-bench LD_PRELOAD=/tributary.so LD_BIND_NOW=1 TRIBUTARY=2 "TRIBUTARY_SERVICE=$service" TRIBUTARY_STATS=1 "TRIBUTARY_LIMIT=${LIMIT:-300}" > work/crash-cut.txt & run=$!
+bench LD_PRELOAD=/tributary.so LD_BIND_NOW=1 "TRIBUTARY=${COPIES:-2}" "TRIBUTARY_SERVICE=$service" TRIBUTARY_STATS=1 "TRIBUTARY_LIMIT=${LIMIT:-300}" > work/crash-cut.txt & run=$!
 for _ in $(seq 120); do vx machine list --json | jq -e '.machines[] | select((.name | test("-copy-")) and .on == "worker-1" and .phase == "running")' >/dev/null && break; sleep 0.5; done
 sleep "$after"; vx machine list | cut -c1-120; ssh -n -o ConnectTimeout=5 "ubuntu@${SECOND:-10.20.0.203}" 'sudo sh -c "echo 1 > /proc/sys/kernel/sysrq; echo b > /proc/sysrq-trigger"' >/dev/null 2>&1 || true; echo "cut at $((SECONDS - start)) s"
 wait $run; cat work/crash-cut.txt
