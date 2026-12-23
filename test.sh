@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 version=${VIRTAX_VERSION:-0.1.19} rounds=${ROUNDS:-20} copies=${COPIES:-4} limit_ms=${LIMIT_MS:-2000}
-pool=${POOL_GIB:-4}
+pool=${POOL_GIB:-16}
 base=https://storage.googleapis.com/virtax-releases service=10.64.255.200 out=$PWD/work
 mkdir -p "$out"
 read -r card addr < <(ip -j route get 1.1.1.1 | jq -r '.[0] | "\(.dev) \(.prefsrc)"')
@@ -58,6 +58,7 @@ trap 'code=$?; [ $code = 0 ] || { echo "== the host service said"; sudo tail -n 
 up=; for _ in $(seq 60); do curl -s -m 2 -o /dev/null "http://$service/" && { up=1; break; }; sleep 1; done
 [ -n "$up" ] || { echo "the host service does not answer"; exit 1; }
 
+echo "== the pool before"; vx cluster pool
 echo "== $rounds rounds of machine_fork($copies)"
 net=$(vx network create --name tributary --json | jq -r .id)
 # virtax fetches a disk from a private address only for a registry it keeps a credential for; this one asks for none
@@ -71,6 +72,7 @@ done
 sleep 2
 sudo cat $log > service.log; timeout 20 vx machine logs "$machine" > original.log 2>&1 || true
 grep '"right"' service.log > rounds.jsonl || true
+echo "== the pool after the last round, and 20 s later"; vx cluster pool; sleep 20; vx cluster pool
 jq -r '"round \(.round): right \(.right), all back in \(.back_ms) ms, each \(.each_ms), \(.steps)"' rounds.jsonl
 grep -v '"right"' service.log | tail -20 || true
 cat original.log
