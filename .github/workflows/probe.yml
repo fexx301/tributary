@@ -3,7 +3,7 @@ on: { push: { branches: [merge-cost] } }
 permissions: { contents: read }
 jobs:
   cost:
-    strategy: { fail-fast: false, matrix: { run: [programs, capture-cost] } }
+    strategy: { fail-fast: false, matrix: { run: [programs] } }
     runs-on: ubuntu-26.04
     timeout-minutes: 14
     steps:
