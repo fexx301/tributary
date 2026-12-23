@@ -560,24 +560,21 @@ static void rehearse(Fork *real, void *loc, int n, Micro *f, void **a) { // on o
 
 static int copy_here(int i) { snprintf(who, sizeof who, "mch_local%d@here", i); return i; }
 
-static int split(void) { // -1 in the original, else this copy's number
+static int split(double limit) { // this copy's number, or in the original -1; -2 if no copies can be had, and -3 if they could not answer
 	struct sockaddr_in any = {.sin_family = AF_INET, .sin_port = htons(port)};
 	int one = 1;
 	if (door < 0) {
-		socklen_t size = sizeof original;
-		struct sockaddr_in out = {.sin_family = AF_INET, .sin_port = htons(80)};
-		inet_pton(AF_INET, local ? "127.0.0.1" : service, &out.sin_addr);
-		int probe = socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0);
-		if (connect(probe, (void *)&out, sizeof out) || getsockname(probe, (void *)&original, &size)) return -2;
-		close(probe);
+		socklen_t size = sizeof any;
+		if (local) { original.sin_family = AF_INET; original.sin_addr.s_addr = htonl(INADDR_LOOPBACK); } else original = own_address();
+		if (!original.sin_family) return -3;
 		door = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0);
 		setsockopt(door, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
 		if (local) any.sin_port = 0;
-		if (bind(door, (void *)&any, sizeof any) || listen(door, MOST)) { close(door); door = -1; return -2; }
-		size = sizeof any; getsockname(door, (void *)&any, &size);
+		if (bind(door, (void *)&any, sizeof any) || listen(door, 64)) { close(door); door = -1; return -3; }
+		getsockname(door, (void *)&any, &size);
 		original.sin_port = any.sin_port;
 	}
-	if (!local) return machine_fork(round_number, copies);
+	if (!local) return machine_fork(round_number, copies, limit);
 	for (int i = 0; i < copies; i++) if (!fork()) return copy_here(i);
 	return -1;
 }
@@ -616,7 +613,8 @@ __attribute__((noinline)) void __kmpc_fork_call(void *loc, int32_t n, Micro *f, 
 	if (!random || fread(&secret, sizeof secret, 1, random) != 1) abort();
 	fclose(random);
 	round_number = secret >> 34; // not a count: a second program on this machine would begin at 0 again, and be told that fork was made
-	number = split();
+	double limit = 1e3 * (getenv("TRIBUTARY_LIMIT") ? atoi(getenv("TRIBUTARY_LIMIT")) : 900), lost = getenv("TRIBUTARY_LOST") ? atoi(getenv("TRIBUTARY_LOST")) : 3000;
+	number = split(limit);
 as_a_copy:
 	if (number >= 0) {
 		hang_up(door);
@@ -633,16 +631,16 @@ as_a_copy:
 		call(real, loc, n, f, a);
 		tell(NULL);
 	}
-	const char *why = number == -2 ? "no way to listen for the copies" : NULL;
+	const char *why = number == -2 ? "no copies could be had" : number == -3 ? "no way to listen for the copies" : NULL;
 	double split_at = now() - called;
 	Copy *c = __libc_calloc(copies, sizeof *c);
-	double limit = now() + 1e3 * (getenv("TRIBUTARY_LIMIT") ? atoi(getenv("TRIBUTARY_LIMIT")) : 900), lost = getenv("TRIBUTARY_LOST") ? atoi(getenv("TRIBUTARY_LOST")) : 3000;
 	for (int i = 0; i < copies; i++) c[i].pulse = c[i].socket = -1, c[i].started = now();
+	double checked = now();
 	for (int here = 0, again = 0; !why && here < copies;) {
 		struct pollfd wait[MOST + 1] = {{.fd = door, .events = POLLIN}};
 		for (int i = 0; i < copies; i++) wait[i + 1] = (struct pollfd){.fd = c[i].pulse, .events = POLLIN};
 		poll(wait, copies + 1, 200);
-		if (now() > limit) { why = "the copies did not answer in time"; break; }
+		if (now() - called > limit) { why = "the copies did not answer in time"; break; }
 		for (int i = 0; i < copies; i++) if (c[i].pulse >= 0 && wait[i + 1].revents) {
 			char some[64];
 			if (recv(c[i].pulse, some, sizeof some, MSG_DONTWAIT) > 0) c[i].last = now();
@@ -667,6 +665,14 @@ as_a_copy:
 			}
 		}
 		here = 0;
+		int silent = 0;
+		for (int i = 0; i < copies; i++) silent += c[i].state == WAITED_FOR && !c[i].last && !c[i].tries;
+		if (silent && !local && now() - checked > 1000) { // it went on as soon as its point was taken: the copies may yet turn out not to come
+			char text[64], body[160];
+			checked = now();
+			snprintf(text, sizeof text, "/role?round=%d", round_number);
+			if (ask(text, body, sizeof body) >= 0 && !strcmp(body, "failed")) { why = "no copies could be had"; break; }
+		}
 		for (int i = 0; i < copies; i++) {
 			int state = __atomic_load_n(&c[i].state, __ATOMIC_ACQUIRE);
 			if (state == HERE) { here++; continue; }
@@ -681,7 +687,7 @@ as_a_copy:
 			else {
 				char text[96], body[64];
 				snprintf(text, sizeof text, "/again?round=%d&number=%d&try=%d", round_number, i, c[i].tries);
-				until(text, body, sizeof body);
+				until(text, body, sizeof body, 10000);
 			}
 		}
 	}
@@ -705,11 +711,11 @@ as_a_copy:
 		at += wrote;
 	}
 	note("region %d: %s%s; split %.0f ms, heard all %.0f ms, merged in %.0f ms, done %.0f ms; %zu bytes sent, %zu pages\n", regions, why ? "ran here: " : "merged", why ? why : "", split_at, heard_at, merging, done, sent, pages);
-	if (!local && number != -2) {
+	if (!local && number != -3) {
 		char text[3900], body[64];
 		int at = snprintf(text, sizeof text, "/done?round=%d&secret=%016llx&pid=%d&returned=%.0f&back=%.0f&merged=%.0f&wrong=0&copies=", round_number, (unsigned long long)secret, getpid(), split_at, heard_at, done);
 		for (int i = 0; i < copies; i++) if (c[i].state == HERE) at += snprintf(text + at, sizeof text - at, "%d_%s_%016llx_%d_%.0f_%.0f,", i, c[i].hello.who, (unsigned long long)c[i].hello.secret, c[i].hello.pid, c[i].back - called, c[i].merged - called);
-		until(text, body, sizeof body);
+		until(text, body, sizeof body, 10000); // a service that is gone holds nothing up
 	}
 	for (int i = 0; i < copies; i++) drop(&c[i]);
 	if (local) while (waitpid(-1, NULL, WNOHANG) > 0);

@@ -30,18 +30,16 @@ int main(int argc, char **argv) {
 	uint64_t *secret = malloc(sizeof *secret), *work = malloc(WORDS * sizeof *work);
 	if (!random || !secret || !work) return 1;
 
-	struct sockaddr_in out = {.sin_family = AF_INET, .sin_port = htons(80)};
-	socklen_t size = sizeof original;
-	inet_pton(AF_INET, service, &out.sin_addr);
-	int probe = socket(AF_INET, SOCK_DGRAM, 0), door = socket(AF_INET, SOCK_STREAM, 0);
-	if (connect(probe, (void *)&out, sizeof out) || getsockname(probe, (void *)&original, &size)) return 1;
+	int door = socket(AF_INET, SOCK_STREAM, 0);
+	original = own_address();
+	if (!original.sin_family) return 1;
 	original.sin_port = htons(PORT);
 	setsockopt(door, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
 	struct sockaddr_in any = {.sin_family = AF_INET, .sin_port = htons(PORT)};
 	if (bind(door, (void *)&any, sizeof any) || listen(door, MOST)) return 1;
 
 	char ready[16]; // as tributary.so does, it says at its start that it will fork, so that the machine's memory is saved once already
-	do { until("/soon", ready, sizeof ready); usleep(20000); } while (strcmp(ready, "yes"));
+	do { if (!until("/soon", ready, sizeof ready, 60000)) return 1; usleep(20000); } while (strcmp(ready, "yes"));
 
 	for (int round = 0; round < rounds; round++) {
 		static char path[4000];
@@ -50,7 +48,8 @@ int main(int argc, char **argv) {
 		if (fread(secret, sizeof *secret, 1, random) != 1) return 1;
 		memset(work, 0, WORDS * sizeof *work);
 		double called = now();
-		int number = machine_fork(round, copies);
+		int number = machine_fork(round, copies, 30000);
+		if (number == -2) { puts("no copies"); return 1; }
 
 		if (number >= 0) { // a copy: say hello, do the share, send it
 			share(number, copies, &from, &words);
@@ -95,9 +94,9 @@ int main(int argc, char **argv) {
 		size_t wrong = 0;
 		for (size_t i = 0; i < WORDS; i++) wrong += work[i] != mix(*secret + i);
 		snprintf(path + n, sizeof path - n, "&back=%.0f&merged=%.0f&wrong=%zu", back, merged, wrong);
-		until(path, body, sizeof body);
+		until(path, body, sizeof body, 10000);
 		snprintf(path, sizeof path, "/cleared?round=%d", round);
-		do { until(path, body, sizeof body); usleep(3000); } while (strcmp(body, "yes"));
+		do { if (!until(path, body, sizeof body, 60000)) return 1; usleep(3000); } while (strcmp(body, "yes"));
 	}
 	puts("the original made every call and is still here");
 	for (;;) pause();

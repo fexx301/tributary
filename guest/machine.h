@@ -66,18 +66,41 @@ static int ask(const char *path, char *body, size_t room) {
 	return got;
 }
 
-static void until(const char *path, char *body, size_t room) { while (ask(path, body, room) < 0) usleep(3000); }
+// Asks until it is answered, or has not been for ms.
+static int until(const char *path, char *body, size_t room, double ms) {
+	for (double from = now(); ask(path, body, room) < 0; usleep(3000)) if (now() - from > ms) return 0;
+	return 1;
+}
 
-// Returns in every copy with its number, from 0, and in the original with -1.
-static int machine_fork(int round, int copies) {
+static struct sockaddr_in own_address(void) { // the one this machine has now. A copy has another than its original
+	struct sockaddr_in own = {0}, to = {.sin_family = AF_INET, .sin_port = htons(80)};
+	socklen_t size = sizeof own;
+	int s = socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0);
+	inet_pton(AF_INET, service, &to.sin_addr);
+	if (s < 0 || connect(s, (void *)&to, sizeof to) || getsockname(s, (void *)&own, &size)) own.sin_family = 0;
+	if (s >= 0) close(s);
+	return own;
+}
+
+// Returns in every copy with its number, from 0, and in the original with -1; or with -2, in the original alone, when no
+// copies can be had: the fork failed, took longer than ms, or the service has not answered for 10 s.
+static int machine_fork(int round, int copies, double ms) {
 	char path[128], body[160];
-	snprintf(path, sizeof path, "/fork?round=%d&copies=%d", round, copies);
-	until(path, body, sizeof body); // asking twice for one round makes one fork
-	snprintf(path, sizeof path, "/role?round=%d", round);
-	for (;; usleep(3000)) {
+	const double called = now();
+	const struct sockaddr_in own = own_address();
+	int asked = 0; // for one round any number of times makes one fork
+	for (double heard = called;; usleep(3000)) {
 		int number;
-		if (ask(path, body, sizeof body) < 0) continue;
-		if (!strcmp(body, "original")) return -1;
-		if (sscanf(body, "copy %d %103s", &number, who) == 2) return number;
+		if (asked) snprintf(path, sizeof path, "/role?round=%d", round);
+		else snprintf(path, sizeof path, "/fork?round=%d&copies=%d", round, copies);
+		if (ask(path, body, sizeof body) >= 0) {
+			heard = now();
+			if (!asked) asked = !strcmp(body, "yes");
+			else if (!strcmp(body, "original")) return -1;
+			else if (!strcmp(body, "failed")) return -2;
+			else if (sscanf(body, "copy %d %103s", &number, who) == 2) return number;
+		}
+		// A copy that gave up would go on as a second original, so only the one that still has its address may.
+		if ((now() - heard > 10000 || now() - called > ms) && own.sin_family && own_address().sin_addr.s_addr == own.sin_addr.s_addr) return -2;
 	}
 }

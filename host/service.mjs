@@ -8,23 +8,30 @@ const COPY = /^round-(\d+)-copy-(\d+)(?:-try-\d+)?-of-(mch_\w+)$/;
 
 export function serve({ runtime, control, listen, port = 80, log = console.log, host = hostname() }) {
   const rounds = new Map(); // `${original's id} ${round}` -> what is known of that fork
-  const early = new Map(); // a machine's id -> whether its early point is done with
+  const early = new Map(); // a machine's id -> its early point: taken, once that is settled, and over
 
+  // Workers that can take a copy, the original's own first.
+  async function usable(client, first) {
+    const nodes = (await client.node.list()).filter((node) => node.kind === "worker" && (node.health ?? "alive") === "alive" && (node.membership ?? "serving") === "serving" && node.placement !== "excluded");
+    const names = nodes.map((node) => node.name).sort(), from = Math.max(0, names.indexOf(first));
+    return [...names.slice(from), ...names.slice(0, from)];
+  }
+
+  // The original's worker can start copies as soon as the point's disk is there; any other once all of it is in the pool.
   async function fork(round) {
     const client = await control;
     const { original, wanted, number } = round;
     const at = (what) => (round.steps[what] = Math.round(performance.now() - round.asked));
-    const { network } = await client.machine.net(original, "eth0");
-    round.on = (await client.machine.get(original)).on;
-    // The copies go round the workers, the original's own first.
-    const workers = (await client.node.list()).filter((node) => node.kind === "worker").map((node) => node.name).sort();
-    const from = Math.max(0, workers.indexOf(round.on));
-    round.point = await client.machine.capture(original, { name: `round ${number}` }, { wait: true });
-    at("point ready");
-    round.network = network;
-    await Promise.all(Array.from({ length: wanted }, (_, copy) => place(round, copy, 0, workers.length ? workers[(from + copy) % workers.length] : undefined)));
+    await early.get(original)?.taken;
+    await [...rounds.values()].filter((other) => other.original === original && other.finishing).at(-2)?.finishing; // so the copies of finished rounds do not pile up
+    const [{ network }, { on }] = await Promise.all([client.machine.net(original, "eth0"), client.machine.get(original)]);
+    const workers = await usable(client, on);
+    Object.assign(round, { network, on });
+    round.point = await client.machine.capture(original, { name: `round ${number}` });
+    at("point taken");
+    round.ready = client.waitForReady(round.point).then(() => at("point ready"));
+    await Promise.all([round.ready, ...Array.from({ length: wanted }, (_, copy) => place(round, copy, 0, workers.length ? workers[copy % workers.length] : undefined))]);
     at("copies placed");
-    round.placed = true;
   }
 
   // A program says at its start that it will fork. The first point of a machine saves all of its memory, a later one what
@@ -39,12 +46,19 @@ export function serve({ runtime, control, listen, port = 80, log = console.log, 
   async function place(round, copy, tried, on) {
     const client = await control;
     const { number, original, point, network } = round;
+    await (on === round.on ? client.waitForReady(await client.disk.get(point.disks.boot)) : round.ready);
     const disk = await client.disk.copy(point.disks.boot, {}, { wait: true });
-    const machine = await client.machine.create({
-      name: `round-${number}-copy-${copy}${tried ? `-try-${tried}` : ""}-of-${original}`, from: await client.image.point(point, { disk }),
-      devices: [client.machine.device.net({ name: "eth0", network })], ...(on && { on }),
-    });
-    round.made.push({ id: machine.id, copy, on, tried });
+    try {
+      const machine = await client.machine.create({
+        name: `round-${number}-copy-${copy}${tried ? `-try-${tried}` : ""}-of-${original}`, from: { kind: point.kind, point: point.id, disk: disk.id },
+        devices: [client.machine.device.net({ name: "eth0", network })], ...(on && { on }),
+      });
+      round.made.push({ id: machine.id, copy, on, tried });
+      round.steps[`copy ${copy} asked for`] ??= Math.round(performance.now() - round.asked);
+    } catch (error) {
+      await client.disk.remove(disk).catch(() => {});
+      throw error;
+    }
   }
 
   // The original has not heard from a copy. Another takes its number, from the same point, on a worker that has not lost
@@ -52,8 +66,7 @@ export function serve({ runtime, control, listen, port = 80, log = console.log, 
   async function again(round, copy, tried) {
     const client = await control;
     const lost = new Set(round.made.filter((made) => made.copy === copy).map((made) => made.on));
-    const workers = (await client.node.list()).filter((node) => node.kind === "worker" && node.health === "alive").map((node) => node.name).sort();
-    const on = workers.find((name) => !lost.has(name) && name !== round.on) ?? round.on;
+    const on = (await usable(client, round.on)).find((name) => !lost.has(name) && name !== round.on) ?? round.on;
     await place(round, copy, tried, on);
     log(JSON.stringify({ round: round.number, again: copy, tried, lost_on: [...lost], on, ms: Math.round(performance.now() - round.asked) }));
   }
@@ -66,6 +79,7 @@ export function serve({ runtime, control, listen, port = 80, log = console.log, 
 
   async function finish(round, asked) {
     const client = await control;
+    await Promise.allSettled(round.work); // a copy still being started would otherwise be left behind
     const { number, original, wanted, steps, made, on } = round;
     const secret = asked.get("secret"), pid = asked.get("pid");
     const copies = (asked.get("copies") ?? "").split(",").filter(Boolean).map((text) => {
@@ -83,7 +97,7 @@ export function serve({ runtime, control, listen, port = 80, log = console.log, 
       returned_ms: Number(asked.get("returned")), wrong_words: Number(asked.get("wrong")), elsewhere: copies.filter((c) => c.on !== on).length, steps, original, on, copies }));
     const left = (await Promise.allSettled(made.map(({ id }) => clearOne(client, id)))).flatMap((done, i) => done.status === "rejected" ? [made[i].id] : []);
     if (left.length) log(JSON.stringify({ round: number, left, why: "on a worker that does not answer" }));
-    await client.point.remove(round.point);
+    if (round.point) await client.point.remove(round.point);
     round.cleared = true;
   }
 
@@ -97,34 +111,37 @@ export function serve({ runtime, control, listen, port = 80, log = console.log, 
       const caller = await runtime.whoIs((request.socket.remoteAddress ?? "").replace(/^::ffff:/, ""));
       if (!caller) return say("not a machine here", 403);
       const [, of, copy] = COPY.exec(caller.name ?? "") ?? [];
-      if (copy !== undefined) return url.pathname === "/role" && Number(of) === number ? say(`copy ${copy} ${caller.id}@${host}`) : say("a copy forks nothing", 409);
+      if (copy !== undefined) { // it may wake in the original's request for the very fork that made it
+        if (Number(of) !== number || !["/role", "/fork"].includes(url.pathname)) return say("a copy forks nothing", 409);
+        return say(url.pathname === "/fork" ? "yes" : `copy ${copy} ${caller.id}@${host}`);
+      }
+      if (url.pathname !== "/soon" && !Number.isInteger(number)) return say("no such round", 400);
       const round = rounds.get(`${caller.id} ${number}`);
       if (url.pathname === "/soon") {
-        if (!early.has(caller.id)) { early.set(caller.id, false); soon(caller.id).catch(failed("early point")).finally(() => early.set(caller.id, true)); }
-        return say(early.get(caller.id) ? "yes" : "no");
+        if (!early.has(caller.id)) { const one = {}; early.set(caller.id, one); one.taken = soon(caller.id).catch(failed("early point")).finally(() => (one.over = true)); }
+        return say(early.get(caller.id).over ? "yes" : "no");
       }
       if (url.pathname === "/fork") {
         if (!round) {
           const wanted = Number(url.searchParams.get("copies"));
           if (!(Number.isInteger(wanted) && wanted >= 1 && wanted <= 16)) return say("1 to 16 copies", 400);
-          const made = { number, wanted, original: caller.id, asked, steps: {}, made: [] };
-          rounds.set(`${caller.id} ${number}`, made);
-          fork(made).catch(failed("fork"));
+          const made = { number, wanted, original: caller.id, asked, steps: {}, made: [], tries: new Set() };
+          rounds.set(`${caller.id} ${number}`, made); // for good: a request that comes late must not fork again
+          made.work = [fork(made).catch((error) => { made.failed = true; failed("fork")(error); })];
         }
         return say("yes");
       }
-      if (!round) return say("not known yet", 404);
-      if (url.pathname === "/role") return say(round.placed ? "original" : "wait");
+      if (!round) return say("failed"); // from before this service started: the original does the work itself
+      if (url.pathname === "/role") return say(round.failed ? "failed" : round.point ? "original" : "wait");
       if (url.pathname === "/again") {
         const tried = Number(url.searchParams.get("try")), copy = Number(url.searchParams.get("number"));
-        if (!round.placed || !(copy >= 0 && copy < round.wanted)) return say("no such copy", 400);
+        if (!round.point || !Number.isInteger(tried) || !(Number.isInteger(copy) && copy >= 0 && copy < round.wanted)) return say("no such copy", 400);
         const key = `${copy} ${tried}`; // asked twice, done once
-        if (!(round.tries ??= new Set()).has(key)) { round.tries.add(key); again(round, copy, tried).catch(failed("again")); }
+        if (!round.finishing && !round.tries.has(key)) { round.tries.add(key); round.work.push(again(round, copy, tried).catch(failed("again"))); }
         return say("yes");
       }
       if (url.pathname === "/done") {
-        if (!round.done) finish(round, url.searchParams).catch(failed("finish"));
-        round.done = true;
+        round.finishing ??= finish(round, url.searchParams).catch(failed("finish"));
         return say("thanks");
       }
       if (url.pathname === "/cleared") return say(round.cleared ? "yes" : "no");

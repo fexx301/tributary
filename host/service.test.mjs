@@ -18,9 +18,11 @@ async function round({ spoil = {} } = {}) {
     name: "original", from: await client.image.oci("docker.io/library/busybox:1.37"),
     devices: [client.machine.device.net({ name: "eth0", network })],
   });
+  const disks = (await client.disk.list()).length;
   let caller = original;
   const lines = [];
   const server = serve({ control: client, listen: "127.0.0.1", port: 0, host: "here", log: (line) => lines.push(JSON.parse(line)), runtime: { whoIs: async () => caller } });
+  server.unref();
   await once(server, "listening");
   const ask = async (as, path) => { caller = as; return (await fetch(`http://127.0.0.1:${server.address().port}${path}`)).text(); };
   const until = async (as, path, want) => { for (let i = 0; i < 500; i++) { if ((await ask(as, path)) === want) return; await new Promise((r) => setTimeout(r, 10)); } assert.fail(`${path}: never ${want}; ${JSON.stringify(lines)}`); };
@@ -30,18 +32,18 @@ async function round({ spoil = {} } = {}) {
   await ask(original, "/fork?round=0&copies=3");
   await ask(original, "/fork?round=0&copies=3");
   await until(original, "/role?round=0", "original");
-  const machines = (await client.machine.list()).filter((m) => m.id !== original.id);
-  assert.equal(machines.length, 3, JSON.stringify(lines));
+  const copies = async (n) => { let all = []; for (let i = 0; i < 300 && all.length < n; i++) { all = (await client.machine.list()).filter((m) => m.id !== original.id); await new Promise((r) => setTimeout(r, 10)); } assert.equal(all.length, n, JSON.stringify(lines)); return all; };
+  const machines = await copies(3);
+  assert.equal(await ask(machines[0], "/fork?round=0&copies=3"), "yes"); // one that woke in the original's request
   assert.equal(await ask(machines[0], "/fork?round=1&copies=3"), "a copy forks nothing");
   if (spoil.lose) { // copy 1 is lost: another takes its number, on another worker, once however often it is asked for
     await ask(original, "/again?round=0&number=1&try=1");
     await ask(original, "/again?round=0&number=1&try=1");
-    let more = [];
-    for (let i = 0; i < 300 && more.length < 4; i++) { more = (await client.machine.list()).filter((m) => m.id !== original.id); await new Promise((r) => setTimeout(r, 10)); }
-    assert.equal(more.length, 4, JSON.stringify(lines));
+    const more = await copies(4);
     const late = machines.findIndex((m) => m.name.startsWith("round-0-copy-1-of"));
     machines[late] = more.find((m) => m.name.startsWith("round-0-copy-1-try-1-of"));
   }
+  if (spoil.late) await ask(original, "/again?round=0&number=1&try=1"); // and the first one answers after all, before the second is made
   const said = [];
   for (const machine of machines) {
     const [, number, who] = (await ask(machine, "/role?round=0")).split(" ");
@@ -50,7 +52,10 @@ async function round({ spoil = {} } = {}) {
   }
   await ask(original, `/done?round=0&secret=aa&pid=7&returned=4&copies=${said.join(",")}&back=5&merged=6&wrong=${spoil.wrong ?? 0}`);
   await until(original, "/cleared?round=0", "yes");
+  await ask(original, "/again?round=0&number=1&try=2"); // too late: nothing is made any more
+  await new Promise((r) => setTimeout(r, 50));
   assert.equal((await client.machine.list()).length, 1); // the lost one too
+  assert.equal((await client.disk.list()).length, disks);
   server.close(); await client.close(); await cluster.close();
   return lines;
 }
@@ -64,6 +69,30 @@ test("a lost copy is started again, once, and its answer counts", async () => {
   const lines = await round({ spoil: { lose: true } });
   assert.equal(lines.filter((line) => line.again === 1).length, 1);
   assert.equal(lines.find((line) => "right" in line).right, true, JSON.stringify(lines));
+});
+test("a copy that is started again as the region ends is cleared too", async () => {
+  assert.equal((await round({ spoil: { late: true } })).find((line) => "right" in line).right, true);
+});
+for (const what of ["capture", "create"]) test(`a fork that fails at ${what} is told to the original, and nothing is left of it`, async () => {
+  const cluster = await control({});
+  const client = await connect({ endpoint: "api.virtax.example", apiKey: "k" });
+  const network = await client.network.create({ name: "n" });
+  const original = await client.machine.create({ name: "original", from: await client.image.oci("docker.io/library/busybox:1.37"), devices: [client.machine.device.net({ name: "eth0", network })] });
+  const disks = (await client.disk.list()).length;
+  const machine = new Proxy(client.machine, { get: (of, name) => name === what ? async () => { throw new Error("no room"); } : typeof of[name] === "function" ? of[name].bind(of) : of[name] });
+  const broken = new Proxy(client, { get: (of, name) => name === "machine" ? machine : typeof of[name] === "function" ? of[name].bind(of) : of[name] });
+  const server = serve({ control: broken, listen: "127.0.0.1", port: 0, log: () => {}, runtime: { whoIs: async () => original } });
+  server.unref();
+  await once(server, "listening");
+  const ask = async (path) => (await fetch(`http://127.0.0.1:${server.address().port}${path}`)).text();
+  const until = async (path, want) => { for (let i = 0; i < 500; i++) { if ((await ask(path)) === want) return; await new Promise((r) => setTimeout(r, 10)); } assert.fail(`${path}: never ${want}`); };
+  assert.equal(await ask("/role?round=5"), "failed"); // a round this service knows nothing of
+  await ask("/fork?round=0&copies=2");
+  await until("/role?round=0", "failed");
+  await ask("/done?round=0&copies=");
+  await until("/cleared?round=0", "yes");
+  assert.deepEqual([(await client.machine.list()).length, (await client.point.list()).length, (await client.disk.list()).length], [1, 0, disks]);
+  server.close(); await client.close(); await cluster.close();
 });
 for (const [what, spoil] of [["lost its memory", { secret: true }], ["woke on another server than the cluster says", { host: true }], ["sent a wrong word", { wrong: 1 }]])
   test(`not right: a copy ${what}`, async () => assert.equal((await round({ spoil })).find((line) => "right" in line).right, false));
