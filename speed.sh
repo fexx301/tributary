@@ -42,4 +42,4 @@ for _ in $(seq "$pairs"); do
 done
 ask "sudo cat /var/lib/virtax/services/host/tributary/log" | grep '"right"' | tail -n "$pairs" | jq -c '{round, steps, copies: [.copies[] | {copy, host, back, merged}]}' | tee work/speed-regions.jsonl
 awk '{t[$1]=t[$1]" "$2; sums[$3]=1} END {for (n in t) {k=split(t[n],v," "); for(i=1;i<=k;i++) for(j=i+1;j<=k;j++) if (v[j]+0<v[i]+0) {x=v[i];v[i]=v[j];v[j]=x}; m[n]=v[int((k+1)/2)]; print n, "median", m[n], "s of" t[n]}
-  c=0; for (s in sums) c++; print "checksums:", c==1 ? "all the same" : "DIFFERENT"; if (m["two"]>0) printf "two servers are %.2f times as fast as one\n", m["alone"]/m["two"]}' work/speed.txt | tee work/speed-summary.txt
+  c=0; for (s in sums) c++; print "checksums:", c==1 ? "all the same" : "DIFFERENT"; split(t["alone"],v," "); low=v[1]; for (i in v) if (v[i]+0<low+0) low=v[i]; if (m["two"]>0) printf "two servers (median) are %.2f times as fast as one (its fastest, %s s)\n", low/m["two"], low}' work/speed.txt | tee work/speed-summary.txt

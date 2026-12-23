@@ -1,7 +1,7 @@
 #!/bin/sh
 # Runs on ctl, after each start of it: serves pool.img to the workers over NVMe/TCP. virtax wants 64 GiB for each worker.
 set -e
-mkdir -p ~/v; cd ~/v; truncate -s 300G pool.img; sudo modprobe nvmet-tcp
+mkdir -p ~/v; cd ~/v; truncate -s 300G pool.img; sudo modprobe nvmet-tcp 2>/dev/null || { sudo apt-get update -qq; sudo apt-get install -y -qq "linux-modules-extra-$(uname -r)" >/dev/null; sudo modprobe nvmet-tcp; }
 n=nqn.2026-12.tributary:pool; c=/sys/kernel/config/nvmet; [ -d $c/subsystems/$n ] && exit 0
 sudo sh -ec "mkdir -p $c/subsystems/$n/namespaces/1 $c/ports/1; echo 1 > $c/subsystems/$n/attr_allow_any_host
 cd $c/subsystems/$n/namespaces/1; echo -n $HOME/v/pool.img > device_path; echo 5f0c1c9e8a7b4c1d9e2f3a4b5c6d7e8f > device_nguid; echo 1 > enable

@@ -56,6 +56,21 @@ The servers were three virtual ones on one Mac laptop, with two ways round fault
 
 The same program on one server, on GitHub's runners: 20 of 20 right on both, but only one of the two within the limit ([records](results/2026-12-23-one-server-with-work)).
 
+## Third test: is it faster?
+
+[tributary.so](guest/tributary.c) runs the parallel loops of an unchanged program, built with Clang's OpenMP, on copies of its machine. Two Google Cloud servers of 8 processors each run [XSBench](https://github.com/ANL-CESAR/XSBench), a neutron transport benchmark, unchanged, by turns on one machine with all of a server's processors, and through Tributary on two copies of that machine, one on each server.
+
+The pass rule, written before the servers were made:
+
+- the time is the one XSBench prints for its parallel region. With Tributary that holds everything: the capture, the copies' start, their work, sending it back and the merge;
+- the work is sized so that one server needs about a minute; the benchmark's default size is reported as well;
+- three pairs, by turns; **the median with Tributary against the fastest run without it: at least 1.5 times as fast is a pass**;
+- the checksum is the same in every run.
+
+## What a point costs
+
+`./capture-cost.sh`, on GitHub's runners, 23 December 2026: random reads of 256 MiB. The first pass after a point takes 0.6 s longer in the original, and 1.7 to 1.9 s longer in a copy, as each page is touched again. After that the original is 1 to 5 % slower than before.
+
 ## Run it
 
 `./test.sh` is the first test: it installs virtax on an empty Ubuntu server (use one you can wipe) and runs it. GitHub runs it on its own runners on each push.

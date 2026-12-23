@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Runs on ctl: a shared pool over NVMe/TCP, a registry, and virtax on two workers. Then ~/v/env has the way in.
+# Runs on ctl, whether the servers are on a Mac or in Google Cloud: a shared pool over NVMe/TCP, a registry, and virtax on two workers. Then ~/v/env has the way in.
 set -euo pipefail
 version=${VIRTAX_VERSION:-0.1.19}; base=https://storage.googleapis.com/virtax-releases; me=10.20.0.201
 nqn=nqn.2026-12.tributary:pool nguid=5f0c1c9e8a7b4c1d9e2f3a4b5c6d7e8f # as in pool.sh
+arch=$(uname -m); case $arch in aarch64) node_arch=arm64;; x86_64) node_arch=x64;; esac
 mkdir -p ~/v && cd ~/v
 echo "== tools"
-sudo apt-get update -qq; sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq docker.io jq gcc libc6-dev >/dev/null
-node=$(curl -fsSL https://nodejs.org/dist/latest-v24.x/SHASUMS256.txt | awk '/linux-arm64.tar.gz$/{print}'); file=${node##* }
+sudo apt-get update -qq; sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq docker.io jq gcc libc6-dev clang libomp-dev git >/dev/null
+node=$(curl -fsSL https://nodejs.org/dist/latest-v24.x/SHASUMS256.txt | grep "linux-$node_arch.tar.gz\$"); file=${node##* }
 [ -f "$file" ] || curl -fsSLO "https://nodejs.org/dist/latest-v24.x/$file"; echo "$node" | sha256sum -c --quiet
 sudo tar -xzf "$file" -C /usr/local --strip-components=1
 sudo docker run -d --restart always -p $me:5000:5000 --name registry registry:2 >/dev/null 2>&1 || true
@@ -15,9 +16,9 @@ echo "== pool"; sh ~/pool.sh
 echo "== virtax $version"
 grep -qF "$(cut -d' ' -f2 ~/.ssh/id_ed25519.pub)" ~/.ssh/authorized_keys || cat ~/.ssh/id_ed25519.pub >> ~/.ssh/authorized_keys
 ssh-keyscan $me 10.20.0.202 10.20.0.203 > ~/.ssh/known_hosts 2>/dev/null
-for f in virtax-install-linux-aarch64 vx-linux-aarch64.tar.gz SHA256SUMS; do curl -fsSLO "$base/releases/$version/$f"; done
-grep -E ' (virtax-install-linux-aarch64|vx-linux-aarch64.tar.gz)$' SHA256SUMS | sha256sum -c --quiet
-install -m 755 virtax-install-linux-aarch64 virtax-install; tar -xzf vx-linux-aarch64.tar.gz; sudo install -m 755 "$(find . -name vx -type f | head -1)" /usr/local/bin/vx
+for f in virtax-install-linux-$arch vx-linux-$arch.tar.gz SHA256SUMS; do curl -fsSLO "$base/releases/$version/$f"; done
+grep -E " (virtax-install-linux-$arch|vx-linux-$arch.tar.gz)\$" SHA256SUMS | sha256sum -c --quiet
+install -m 755 virtax-install-linux-$arch virtax-install; tar -xzf vx-linux-$arch.tar.gz; sudo install -m 755 "$(find . -name vx -type f | head -1)" /usr/local/bin/vx
 cat > cluster.toml <<TOML
 [release]
 url = "$base"
@@ -25,7 +26,7 @@ version = "$version"
 [cluster]
 name_servers = ["1.1.1.1", "8.8.8.8"]
 [cluster.worker]
-outside = "enp0s1"
+outside = "$(ssh -n ubuntu@10.20.0.202 ip -j route get 1.1.1.1 | jq -r '.[0].dev')"
 [cluster.worker.storage.target]
 paths = ["$me:4420"]
 subsystem = "$nqn"
