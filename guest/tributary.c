@@ -438,58 +438,78 @@ static void drop(Copy *c) {
 	if (c->data && c->data != MAP_FAILED) syscall(SYS_munmap, c->data, size_of(&c->hello) + PAGE);
 }
 
-enum { HALVES = PAGE / 4 };
-typedef struct Page { uint32_t *at; uint8_t owner[HALVES]; uint32_t half[HALVES]; struct Page *next; } Page;
-static Page *table[1 << 14];
+// What a copy sent of one page. A page that one copy sent is taken as it is: what that copy did not write there is what the
+// original has. A page from several is looked at 4 bytes at a time, and each number taken from the one copy that changed it.
+enum { HALVES = PAGE / 4, BUCKETS = 1 << 14 };
+typedef struct Piece { uint32_t *page; char *from; uint16_t first, halves; uint8_t copy, shared; struct Piece *next; } Piece;
+static Piece *bucket[BUCKETS];
 
-static Page *page_of(uint32_t *at) {
-	Page **slot = &table[((uintptr_t)at / PAGE * 0x9e3779b97f4a7c15) >> 50];
-	for (Page *p = *slot; p; p = p->next) if (p->at == at) return p;
-	Page *p = __libc_calloc(1, sizeof *p);
-	p->at = at; p->next = *slot;
-	return *slot = p;
+static const char *settle(Piece *first, int write) { // one page that several copies sent: whether they agree, and then what they make of it
+	static char said[80];
+	static uint8_t owner[HALVES]; static uint32_t value[HALVES];
+	memset(owner, 0, sizeof owner);
+	for (Piece *p = first; p; p = p->next) if (p->page == first->page) for (int w = 0; w < p->halves; w++) {
+		int half = p->first + w; uint32_t new; memcpy(&new, p->from + 4 * w, 4);
+		if (new == first->page[half]) continue;
+		int other = owner[half] ? owner[half] : word == 8 ? owner[half ^ 1] : 0;
+		if (other && other != p->copy + 1) { snprintf(said, sizeof said, "copies %d and %d both changed the word at %p", other - 1, p->copy, (void *)(first->page + half)); return said; }
+		owner[half] = p->copy + 1; value[half] = new;
+	}
+	if (write) for (int w = 0; w < HALVES; w++) if (owner[w]) first->page[w] = value[w];
+	return NULL;
 }
 
-static const char *merge(Copy *all_of, size_t *changed, size_t *sent) {
-	static char said[80];
+typedef struct { Piece *from, *to; pthread_t thread; } Batch;
+static void *lay(void *of) { // the first write to each page after a point costs the machine a fault, so several processors share them
+	Batch *b = of;
+	for (Piece *p = b->from; p < b->to; p++) if (!p->shared) memcpy(p->page + p->first, p->from, 4 * p->halves);
+	return NULL;
+}
+
+static const char *merge(Copy *all_of, size_t *pages, size_t *sent) {
 	const char *why = NULL;
-	double t0 = now(), t1, t2;
-	Chunk fresh[MOST] = {{0}}; char *fresh_from[MOST];
-	for (int i = 0; i < copies && !why; i++) {
-		char *p = all_of[i].data, *new_from = ARENA + (i + 1) * PART + UP(used[i + 1]);
-		*sent += all_of[i].hello.bytes;
-		for (uint64_t k = 0; k < all_of[i].hello.chunks - (all_of[i].hello.reductions > 0) && !why; k++) {
+	size_t most = 0, n = 0;
+	for (int i = 0; i < copies; i++) *sent += all_of[i].hello.bytes, most += all_of[i].hello.bytes / PAGE + 2 * all_of[i].hello.chunks + 2;
+	Piece *piece = __libc_malloc(most * sizeof *piece);
+	if (!piece) return "no memory to merge in";
+	for (int i = 0; i < copies; i++) {
+		char *p = all_of[i].data;
+		for (uint64_t k = 0; k < all_of[i].hello.chunks - (all_of[i].hello.reductions > 0); k++) {
 			Chunk c; memcpy(&c, p, sizeof c); p += sizeof c;
-			if (c.at == new_from) fresh[i] = c, fresh_from[i] = p; // what it allocated: at addresses no other has used
-			else for (char *at = c.at, *end = c.at + c.size, *next; at < end && !why; at = next) {
-				uint32_t *base = (uint32_t *)((uintptr_t)at & ~(uintptr_t)(PAGE - 1)), *new = (uint32_t *)(p + (at - c.at)), *here = (uint32_t *)at;
+			for (char *at = c.at, *end = c.at + c.size, *next; at < end; at = next) {
+				uint32_t *base = (uint32_t *)((uintptr_t)at & ~(uintptr_t)(PAGE - 1));
 				next = (char *)base + PAGE < end ? (char *)base + PAGE : end;
-				size_t n = (next - at) / 4;
-				if (!memcmp(here, new, next - at)) continue;
-				Page *of = page_of(base);
-				int first = here - base;
-				for (size_t w = 0; w < n; w++) {
-					uint32_t value; memcpy(&value, new + w, 4);
-					if (value == here[w]) continue;
-					int half = first + w, other = of->owner[half] ? of->owner[half] : word == 8 ? of->owner[half ^ 1] : 0;
-					if (other && other != i + 1) { snprintf(said, sizeof said, "copies %d and %d both changed the word at %p", other - 1, i, (void *)(here + w)); why = said; break; }
-					of->owner[half] = i + 1; of->half[half] = value; ++*changed;
-				}
+				Piece **slot = &bucket[((uintptr_t)base / PAGE * 0x9e3779b97f4a7c15) >> 50];
+				Piece *new = &piece[n++];
+				*new = (Piece){base, p + (at - c.at), (uint32_t *)at - base, (next - at) / 4, i, 0, *slot};
+				for (Piece *q = *slot; q; q = q->next) if (q->page == base) new->shared = q->shared = 1;
+				*slot = new;
 			}
 			p += c.size;
 		}
 	}
-	t1 = now();
-	if (!why) for (int i = 0; i < copies; i++) {
-		if (fresh[i].size) memcpy(fresh[i].at, fresh_from[i], fresh[i].size);
-		if (all_of[i].hello.used > used[i + 1]) used[i + 1] = all_of[i].hello.used;
+	for (size_t i = n; i-- > 0 && !why;) if (piece[i].shared) { // the last sent comes first in its bucket, and has all others of its page after it
+		int seen = 0;
+		for (Piece *q = bucket[((uintptr_t)piece[i].page / PAGE * 0x9e3779b97f4a7c15) >> 50]; q != &piece[i]; q = q->next) seen |= q->page == piece[i].page;
+		if (!seen) { piece[i].shared = 2; why = settle(&piece[i], 0); }
 	}
-	t2 = now();
-	for (int i = 0; i < 1 << 14; i++) for (Page *p = table[i], *next; p; p = next) {
-		if (!why) for (int w = 0; w < HALVES; w++) if (p->owner[w]) p->at[w] = p->half[w];
-		next = p->next; __libc_free(p); table[i] = NULL;
+	if (!why) {
+		for (size_t i = 0; i < n; i++) if (piece[i].shared == 2) settle(&piece[i], 1);
+		Batch batch[8];
+		long hands = sysconf(_SC_NPROCESSORS_ONLN);
+		if (hands > 8) hands = 8;
+		if (hands > (long)(n / 128) + 1) hands = n / 128 + 1;
+		for (long h = 0; h < hands; h++) {
+			batch[h] = (Batch){piece + n * h / hands, piece + n * (h + 1) / hands, 0};
+			if (h && pthread_create(&batch[h].thread, NULL, lay, &batch[h])) batch[h].thread = 0, lay(&batch[h]);
+		}
+		lay(&batch[0]);
+		for (long h = 1; h < hands; h++) if (batch[h].thread) pthread_join(batch[h].thread, NULL);
+		for (int i = 0; i < copies; i++) if (all_of[i].hello.used > used[i + 1]) used[i + 1] = all_of[i].hello.used;
 	}
-	note("merge: compare %.0f ms, new %.0f ms, apply %.0f ms\n", t1 - t0, t2 - t1, now() - t2);
+	*pages = n;
+	memset(bucket, 0, sizeof bucket);
+	__libc_free(piece);
 	return why;
 }
 
@@ -667,9 +687,11 @@ as_a_copy:
 	}
 	for (int i = 0; i < copies; i++) if (c[i].thread) { pthread_join(c[i].thread, NULL); c[i].thread = 0; }
 	double heard_at = now() - called;
-	size_t changed = 0, sent = 0;
+	size_t pages = 0, sent = 0;
 	for (int i = 0; i < copies && !why; i++) if (c[i].hello.reductions != c[0].hello.reductions) why = "copies that reduced different things";
-	if (!why) why = merge(c, &changed, &sent);
+	double merging = now();
+	if (!why) why = merge(c, &pages, &sent);
+	merging = now() - merging;
 	if (!why) {
 		heard = c;
 		if (c[0].hello.reductions) { if (!fold_them(real, loc, n, f, a)) { fprintf(stderr, "tributary: no memory for a reduction\n"); abort(); } }
@@ -682,7 +704,7 @@ as_a_copy:
 		if (wrote <= 0) break;
 		at += wrote;
 	}
-	note("region %d: %s%s; split %.0f ms, heard all %.0f ms, done %.0f ms; %zu bytes sent, %zu numbers of 4 bytes changed\n", regions, why ? "ran here: " : "merged", why ? why : "", split_at, heard_at, done, sent, changed);
+	note("region %d: %s%s; split %.0f ms, heard all %.0f ms, merged in %.0f ms, done %.0f ms; %zu bytes sent, %zu pages\n", regions, why ? "ran here: " : "merged", why ? why : "", split_at, heard_at, merging, done, sent, pages);
 	if (!local && number != -2) {
 		char text[3900], body[64];
 		int at = snprintf(text, sizeof text, "/done?round=%d&secret=%016llx&pid=%d&returned=%.0f&back=%.0f&merged=%.0f&wrong=0&copies=", round_number, (unsigned long long)secret, getpid(), split_at, heard_at, done);
