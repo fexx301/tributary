@@ -77,8 +77,7 @@ The pass rule, written before the servers were made:
 
 - Against the server without virtax, two servers are 1.46 times as fast.
 - **Short work is slower.** A tenth of the size takes 6.0 s on one server and 9.2 to 9.5 s on two. About 6 s go into the point (1.5 to 3 s), starting the copies, and their first touch of each page, so a region should take some 12 s or more on one server before this pays.
-- **The second copy ended 2.6 to 5.2 s after the first,** which then had nothing to do. These runs gave each copy half of the loop. The library has since come to deal out a loop like this one, piece by piece, and to start the copy beside the original without waiting for the pool. Neither is in the times above.
-- The copy on the other server ends 3 to 5 s after the one beside the original: it first brings the machine's memory over.
+- **The copy on the other server ended 2.6 to 5.2 s after the one beside the original,** which then had nothing to do. It first has to bring the machine's memory over. These runs gave each copy half of the loop. The library has since come to deal out a loop like this one, piece by piece, and to start the copy beside the original without waiting for the pool. Neither is in the times above.
 - This is a kind case: XSBench reads a lot and writes almost nothing, 14 KB came back. A program that writes much has more to send and to merge, and we have not timed one.
 - A first formal run was stopped in its second pair by a fault of ours, since fixed: a second program on one machine was told its fork had already been made.
 

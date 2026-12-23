@@ -1,12 +1,15 @@
 # What we ran into in virtax
 
-Notes from building Tributary on virtax 0.1.17 to 0.1.19, 23 December 2026. The first four are ours to live with, and written down for the next person. The last may be worth a fix.
+Notes from building Tributary on virtax 0.1.17 to 0.1.19, 23 December 2026. Most are ours to live with, and written down for the next person. The Mac one may be worth a fix.
 
 1. **A worker with less than 20 GiB of disk free never finishes booting a machine.** It holds every write back, and says so only in the storage server's log: `the disk's writes wait for room`. `vx machine get` says that init did not answer. GitHub's runners start with 12 to 13 GiB free.
 2. **Every seventh point or so of one machine takes as long as the first.** A worker merges a machine's layers of memory past `longest`, 8 unless given, and the next point saves all of the merged memory. `longest = 32`, on each `[[worker]]`, puts that off. In our tests the slow calls went from 1.4 s back to 0.2 s.
 3. **The first write to each page after a point costs about 40 us on a nested host,** as the page is copied. Writing 19 MB back into the original took 0.8 s of a merge of 1.0 s. Taking whole pages, on both processors, brought the merge to 0.07 s.
 4. **The TypeScript SDK reads its `.proto` files as it runs.** A bundler leaves them out, and the first call fails with ENOENT.
 5. **On a Mac's nested KVM, a machine crashes two seconds into its boot:** `cannot run a processor: Function not implemented`. The guest does cache maintenance by address on virtax's boot files, which are a read-only memory slot. That faults with the write bit set, and KVM has no syndrome to emulate it with. [mac/cmo](../mac/cmo) skips the instruction, as KVM does outside every slot. We have not seen it on ARM servers, and have not tried.
+
+6. **`capture` answers before the memory is saved.** It answered here after 7 to 23 ms, and the machine runs on until the save begins. So a program that goes on when it hears of the point may be saved as one that has gone on: in our test every copy then took itself for the original, in 8 of 11 calls. We wait until a copy has woken, or the point is ready.
+7. **A copy on the machine's own worker need not wait for the whole point,** only for its boot disk. On a machine of 256 MiB the last of four copies was asked for 3 to 762 ms before the point was ready, 79 ms at the median of 11 calls. More should be saved the more memory there is; we have not timed that yet.
 
 One more, not virtax's: LLVM's libomp 21 stops at an assertion in `kmp_affinity.cpp` as it reads the processors of an x86-64 virtax machine. `KMP_AFFINITY=disabled` avoids it.
 

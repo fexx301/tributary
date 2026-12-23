@@ -98,7 +98,7 @@ A copy says every 300 ms that it lives. After 3 seconds of silence, the original
 | **What it does with virtax** | [What each part of virtax does here](#what-each-part-of-virtax-does-here), and the [host service](host/service.mjs): points, placement, private networks, `WhoIs` and the control API, in 160 lines |
 | **How hard the problem is** | [guest/tributary.c](guest/tributary.c), from `merge` on. [We attacked it](#we-attacked-it) is what makes it hard |
 | **How well it is built** | `test/merge.sh`, `test/holes.sh` and `test/lost.sh`: 172 checks in about two minutes, with no virtax. [docs/tests.md](docs/tests.md) has each rule and the date it was set, and the runs that failed |
-| **virtax itself** | [What we ran into](docs/virtax-notes.md): five things that cost us time and may cost the next person the same |
+| **virtax itself** | [What we ran into](docs/virtax-notes.md): what cost us time and may cost the next person the same |
 
 ## Where it helps, and where it does not
 
