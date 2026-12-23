@@ -12,7 +12,7 @@ sudo tar -xzf "$file" -C /usr/local --strip-components=1
 sudo docker run -d --restart always -p $me:5000:5000 --name registry registry:2 >/dev/null 2>&1 || true
 echo '{"insecure-registries":["10.20.0.201:5000"]}' | sudo tee /etc/docker/daemon.json >/dev/null; sudo systemctl restart docker
 echo "== pool"
-c=/sys/kernel/config/nvmet; truncate -s 40G pool.img; sudo modprobe nvmet-tcp
+c=/sys/kernel/config/nvmet; truncate -s 300G pool.img; sudo modprobe nvmet-tcp
 [ -d $c/subsystems/$nqn ] || sudo bash -ec "mkdir -p $c/subsystems/$nqn/namespaces/1 $c/ports/1; echo 1 > $c/subsystems/$nqn/attr_allow_any_host
 cd $c/subsystems/$nqn/namespaces/1; echo -n $PWD/pool.img > device_path; echo $nguid > device_nguid; echo 1 > enable
 cd $c/ports/1; echo tcp > addr_trtype; echo ipv4 > addr_adrfam; echo $me > addr_traddr; echo 4420 > addr_trsvcid; ln -s $c/subsystems/$nqn $c/ports/1/subsystems/$nqn"

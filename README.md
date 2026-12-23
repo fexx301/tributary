@@ -28,4 +28,22 @@ The pass rule, written before the first run:
 - After 20 calls, with every copy, point and disk removed, 2.4 to 3.0 GiB of the pool stays in use, and still does 20 s later. An earlier run with a 4 GiB pool ran out after 8 and 15 calls.
 - One server, so this says nothing about speed, or about a copy on another server.
 
-`./test.sh` installs virtax on an empty Ubuntu server (use one you can wipe) and runs it. GitHub runs it on its own runners on each push.
+## Second test: do copies on another server send their work home?
+
+The same program on two workers. The original runs on the first, and `machine_fork(4)` puts two copies beside it and two on the other worker. Each copy does a quarter of 16 MiB of work and sends it straight to the original, whose address it still has in memory.
+
+The pass rule, written before the first run:
+
+- 20 calls in a row, by one machine, every one complete, and the original never restarted;
+- in each, two of the four copies wake on the other worker. The cluster and the worker itself must both say so;
+- every copy still has the original's random value from just before the call;
+- the original, checking all 2,097,152 words after the merge, finds none wrong;
+- all four are back within 2 seconds of the call.
+
+It makes no claim about speed.
+
+## Run it
+
+`./test.sh` is the first test: it installs virtax on an empty Ubuntu server (use one you can wipe) and runs it. GitHub runs it on its own runners on each push.
+
+The second runs on three Linux servers on one Mac (M3 or later): [mac/](mac) has the launcher, the disks and the cluster, and `./two.sh`, run on the control server, makes the calls.
