@@ -1,0 +1,107 @@
+# The tests, in the order they were made
+
+Each pass rule was written and committed before its first run. Failures are kept.
+
+## First test: can a program fork its own machine?
+
+A C program inside a [virtax](https://virtax.dev) machine calls `machine_fork(4)`. A host service learns who is calling from the worker, captures the machine, and starts four machines from the point. The call returns in all four, each with its own number, and in the original.
+
+The pass rule, written before the first run:
+
+- 20 calls in a row, by one machine, and every one of them complete;
+- in each, four different machines return from the call, numbered 0 to 3;
+- each still holds the random value the program put on its heap just before the call, and never sent anywhere;
+- the original returns from the call as well, and is never restarted;
+- all four are back within 2 seconds of the call.
+
+**Passed on 23 December 2026**, on virtax 0.1.19, on two of GitHub's runners (2 processors, machines nested in a virtual server). [The records](../results/2026-12-23-one-server).
+
+| | Ubuntu 24.04 | Ubuntu 26.04 |
+|---|---|---|
+| Calls complete and right | 20 of 20 | 20 of 20 |
+| All four copies back: median | 0.71 s | 0.77 s |
+| All four copies back: slowest | 2.00 s | 1.16 s |
+
+- The slowest call sits on the limit. Calls 0, 8 and 15 are slow on both runners, and all of that is the wait for the point to be ready. We have not found out why.
+- After 20 calls, with every copy, point and disk removed, 2.4 to 3.0 GiB of the pool stays in use, and still does 20 s later. An earlier run with a 4 GiB pool ran out after 8 and 15 calls.
+- One server, so this says nothing about speed, or about a copy on another server.
+
+**Since then** the slow calls are explained (the pool's space is not): a worker merges a machine's layers of memory once it has 8, and the next point saves all of it again. `longest = 32` in the cluster file puts that off. The first call was slow because the first point saves everything. A program now says at its start that it will fork, the host service takes a point then and gives it up, and the calls are timed from there on. That is a change to what the test measures, made after it had passed.
+
+## Second test: do copies on another server send their work home?
+
+The same program on two workers. The original runs on the first, and `machine_fork(4)` puts two copies beside it and two on the other worker. Each copy does a quarter of 16 MiB of work and sends it straight to the original, whose address it still has in memory.
+
+The pass rule, written before the first run:
+
+- 20 calls in a row, by one machine, every one complete, and the original never restarted;
+- in each, two of the four copies wake on the other worker. The cluster and the worker itself must both say so;
+- every copy still has the original's random value from just before the call;
+- the original, checking all 2,097,152 words after the merge, finds none wrong;
+- all four are back within 2 seconds of the call.
+
+It makes no claim about speed.
+
+**Not passed, on time alone (23 December 2026).** [The records](../results/2026-12-23-two-servers). Everything but the time limit held, in 20 calls of 20:
+
+| | |
+|---|---|
+| Calls complete and right | 20 of 20 |
+| Copies that woke on the other worker | 40 of 80, two in each call |
+| Wrong words after the merge | 0 |
+| All four copies back: median (slowest) | **3.13 s (3.42 s), over the 2 s limit in every call** |
+| All work merged: median | 3.37 s |
+
+The servers were three virtual ones on one Mac laptop, with two ways round faults of that setup, which a server of its own should not need: [mac/worker.sh](../mac/worker.sh) says what they are. One of them makes every interrupt slower. The copies are placed 0.2 s after the call; the rest is their waking up and answering. The original also takes the copies one after the other, so each one waits for the ones before it.
+
+The same program on one server, on GitHub's runners: 20 of 20 right on both, but only one of the two within the limit ([records](../results/2026-12-23-one-server-with-work)).
+
+## Third test: is it faster?
+
+[tributary.so](../guest/tributary.c) runs the parallel loops of an unchanged program, built with Clang's OpenMP, on copies of its machine. Two Google Cloud servers of 8 processors each run [XSBench](https://github.com/ANL-CESAR/XSBench), a neutron transport benchmark, unchanged, by turns on one machine with all of a server's processors, and through Tributary on two copies of that machine, one on each server.
+
+The pass rule, written before the servers were made:
+
+- the time is the one XSBench prints for its parallel region. With Tributary that holds everything: the capture, the copies' start, their work, sending it back and the merge;
+- the work is sized so that one server needs about a minute; the benchmark's default size is reported as well;
+- three pairs, by turns; **the median with Tributary against the fastest run without it: at least 1.5 times as fast is a pass**;
+- the checksum is the same in every run.
+
+**Passed on 23 December 2026: 1.63 times as fast.** Two `n2-standard-8` servers in Google Cloud, machines nested in them, virtax 0.1.19, XSBench at its default large size. [The records](../results/2026-12-23-speed-two-gcp-servers).
+
+| | Seconds | Checksum |
+|---|---|---|
+| One machine with all 8 processors of a server | 58.8, 59.2, 59.6 | 952131, valid |
+| Tributary, on two servers | 35.8, **36.0**, 37.0 | 952131, valid |
+| For comparison: the server itself, without virtax (one run) | 52.7 | 952131, valid |
+
+- Against the server without virtax, two servers are 1.46 times as fast.
+- **Short work is slower.** A tenth of the size takes 6.0 s on one server and 9.2 to 9.5 s on two. About 6 s go into the point (1.5 to 3 s), starting the copies, and their first touch of each page, so a region should take some 12 s or more on one server before this pays.
+- The copy on the other server ends 3 to 5 s after the one beside the original: it first brings the machine's memory over.
+- This is a kind case: XSBench reads a lot and writes almost nothing, 14 KB came back. A program that writes much has more to send and to merge, and we have not timed one.
+- A first formal run was stopped in its second pair by a fault of ours, since fixed: a second program on one machine was told its fork had already been made.
+
+## Never a wrong answer without a word
+
+A region is merged only if the library can vouch for it. Everything else runs in the original, as if the library were not there.
+
+- **The merge.** The original has not changed while it waited, so it is what every copy started from. If two copies changed the same 8 bytes, nothing is applied.
+- **A rehearsal.** Each copy first runs its region on one thread with no iterations. If that writes anything, the region does work outside its loops, and is refused.
+- **A filter.** A copy works under seccomp. A system call that is not part of a computation, such as one that reads a file or sends a packet, ends its answer.
+- **Refused as they are met:** barriers, critical sections and locks, single and master parts, tasks, ordered loops, regions inside regions, `rand`, and asking for the thread's number. A program with threads of its own, thread-local variables or shared mappings is left alone from the start.
+
+An adversarial reading of the first version found 24 small programs for [test/holes/](../test/holes). That version got 39 of 48 runs of them wrong or crashed, though it passed every test there was. Now all 48 are right, 90 runs of the other programs too, and `test/holes.sh` keeps it so.
+
+What it still does not see is in the head of [guest/tributary.c](../guest/tributary.c): mainly atomics that read in one iteration what another writes. A sum of floating-point numbers may round differently, as it may from one plain OpenMP run to the next.
+
+## When a server dies
+
+A copy tells the original every 300 ms that it lives. When one falls silent for 3 seconds, the original has another started with the same number, from the same point, on a worker that did not lose it. Nothing in the original has changed while it waits, so the new copy does the very same work, and the first whole answer for a number counts.
+
+- **`./crash.sh`, a worker's power cut in the middle of the work** (23 December 2026, three virtual servers on a Mac, `sysrq b`): the copy there was given up 11.5 s after the call, started again on the other worker 0.4 s later, and XSBench printed the same checksum as without the cut. The original never restarted. [The run](../results/2026-12-23-power-cut/run.txt). It says nothing about speed: that setup runs copies several times slower than a real server.
+- **`test/lost.sh`, copies of the process:** one killed, both killed, one killed and then its replacement, one frozen, one frozen and back after its replacement began. All end in the right checksum.
+- **Not covered:** the original's own server. If that dies, the program is gone, as it would be without Tributary.
+
+## What a point costs
+
+`./capture-cost.sh`, on GitHub's runners, 23 December 2026: random reads of 256 MiB. The first pass after a point takes 0.6 s longer in the original, and 1.7 to 1.9 s longer in a copy, as each page is touched again. After that the original reads 4 to 5 % slower than before, at the median.
