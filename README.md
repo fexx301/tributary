@@ -28,6 +28,8 @@ The pass rule, written before the first run:
 - After 20 calls, with every copy, point and disk removed, 2.4 to 3.0 GiB of the pool stays in use, and still does 20 s later. An earlier run with a 4 GiB pool ran out after 8 and 15 calls.
 - One server, so this says nothing about speed, or about a copy on another server.
 
+**Since then** the slow calls are explained (the pool's space is not): a worker merges a machine's layers of memory once it has 8, and the next point saves all of it again. `longest = 32` in the cluster file puts that off. The first call was slow because the first point saves everything. A program now says at its start that it will fork, the host service takes a point then and gives it up, and the calls are timed from there on. That is a change to what the test measures, made after it had passed.
+
 ## Second test: do copies on another server send their work home?
 
 The same program on two workers. The original runs on the first, and `machine_fork(4)` puts two copies beside it and two on the other worker. Each copy does a quarter of 16 MiB of work and sends it straight to the original, whose address it still has in memory.
@@ -80,6 +82,19 @@ The pass rule, written before the servers were made:
 - The copy on the other server ends 3 to 5 s after the one beside the original: it first brings the machine's memory over.
 - This is a kind case: XSBench reads a lot and writes almost nothing, 14 KB came back. A program that writes much has more to send and to merge, and we have not timed one.
 - A first formal run was stopped in its second pair by a fault of ours, since fixed: a second program on one machine was told its fork had already been made.
+
+## Never a wrong answer without a word
+
+A region is merged only if the library can vouch for it. Everything else runs in the original, as if the library were not there.
+
+- **The merge.** The original has not changed while it waited, so it is what every copy started from. If two copies changed the same 8 bytes, nothing is applied.
+- **A rehearsal.** Each copy first runs its region on one thread with no iterations. If that writes anything, the region does work outside its loops, and is refused.
+- **A filter.** A copy works under seccomp. A system call that is not part of a computation, such as one that reads a file or sends a packet, ends its answer.
+- **Refused as they are met:** barriers, critical sections and locks, single and master parts, tasks, ordered loops, regions inside regions, `rand`, and asking for the thread's number. A program with threads of its own, thread-local variables or shared mappings is left alone from the start.
+
+An adversarial reading of the first version found 24 small programs for [test/holes/](test/holes). That version got 39 of 48 runs of them wrong or crashed, though it passed every test there was. Now all 48 are right, 90 runs of the other programs too, and `test/holes.sh` keeps it so.
+
+What it still does not see is in the head of [guest/tributary.c](guest/tributary.c): mainly atomics that read in one iteration what another writes. A sum of floating-point numbers may round differently, as it may from one plain OpenMP run to the next.
 
 ## When a server dies
 

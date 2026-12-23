@@ -40,6 +40,9 @@ int main(int argc, char **argv) {
 	struct sockaddr_in any = {.sin_family = AF_INET, .sin_port = htons(PORT)};
 	if (bind(door, (void *)&any, sizeof any) || listen(door, MOST)) return 1;
 
+	char ready[16]; // as tributary.so does, it says at its start that it will fork, so that the machine's memory is saved once already
+	do { until("/soon", ready, sizeof ready); usleep(20000); } while (strcmp(ready, "yes"));
+
 	for (int round = 0; round < rounds; round++) {
 		static char path[4000];
 		char body[160];

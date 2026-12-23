@@ -24,6 +24,9 @@ async function round({ spoil = {} } = {}) {
   await once(server, "listening");
   const ask = async (as, path) => { caller = as; return (await fetch(`http://127.0.0.1:${server.address().port}${path}`)).text(); };
   const until = async (as, path, want) => { for (let i = 0; i < 500; i++) { if ((await ask(as, path)) === want) return; await new Promise((r) => setTimeout(r, 10)); } assert.fail(`${path}: never ${want}; ${JSON.stringify(lines)}`); };
+  assert.equal(await ask(original, "/soon"), "no");
+  await until(original, "/soon", "yes");
+  assert.equal((await client.point.list()).length, 0); // taken once, and given up
   await ask(original, "/fork?round=0&copies=3");
   await ask(original, "/fork?round=0&copies=3");
   await until(original, "/role?round=0", "original");
@@ -54,7 +57,8 @@ async function round({ spoil = {} } = {}) {
 
 test("a fork is made once, numbered, checked and cleared", async () => {
   const lines = await round();
-  assert.equal(lines.length, 1); assert.equal(lines[0].right, true, JSON.stringify(lines[0]));
+  assert.equal(lines.filter((line) => line.early).length, 1);
+  assert.equal(lines.find((line) => "right" in line).right, true, JSON.stringify(lines));
 });
 test("a lost copy is started again, once, and its answer counts", async () => {
   const lines = await round({ spoil: { lose: true } });
@@ -62,7 +66,7 @@ test("a lost copy is started again, once, and its answer counts", async () => {
   assert.equal(lines.find((line) => "right" in line).right, true, JSON.stringify(lines));
 });
 for (const [what, spoil] of [["lost its memory", { secret: true }], ["woke on another server than the cluster says", { host: true }], ["sent a wrong word", { wrong: 1 }]])
-  test(`not right: a copy ${what}`, async () => assert.equal((await round({ spoil }))[0].right, false));
+  test(`not right: a copy ${what}`, async () => assert.equal((await round({ spoil })).find((line) => "right" in line).right, false));
 test("the worker is asked over its socket, with what the image holds", async () => {
   const at = mkdtempSync(join(tmpdir(), "tributary-"));
   try {

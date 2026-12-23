@@ -1,45 +1,63 @@
 // Runs the parallel loops of a program built with Clang's OpenMP on copies of its machine, and merges what they wrote.
 // LD_PRELOAD it beside the program's own libomp, which still runs each copy's share on all of that copy's processors.
+// Set LD_BIND_NOW=1 too: a function linked at its first call would look like something the region wrote.
 //
 //   TRIBUTARY=2                     copies to make of the machine
 //   TRIBUTARY_SERVICE=10.64.255.200 the host service. "fork" makes copies of the process instead, to test the merge
 //   TRIBUTARY_WORD=4                two copies may change the two halves of 8 bytes: only for a program that changes no
 //                                   8-byte number from several threads. Without it, 4-byte numbers side by side can collide
 //   TRIBUTARY_LOST=3000             ms without a sign of life after which a copy is started again, from the same point
+//   TRIBUTARY_LIMIT=900             seconds after which the original stops waiting and runs the region itself
 //   TRIBUTARY_STATS=1               a line for each region on standard error
 //
 // The original waits while the copies run, so its memory is what they all started from. Each copy sends the pages it wrote.
 // The original finds the 8-byte words each one changed. If no word was changed by two, all of it is applied; else nothing
-// is, and the region runs here as if this library were not there. Whatever the library cannot vouch for goes the same way.
+// is, and the region runs here as if this library were not there.
 //
-// Not seen, and so not merged: what a region writes into memory that libc allocated inside a function of its own other than
-// malloc's family and strdup (getline's buffer, for one), and into libc's own state (rand). Shared writable mappings turn
-// the library off.
+// The rule for everything else: what the library cannot vouch for runs at home. A copy first rehearses its region on one
+// thread with no iterations, and answers only if that wrote nothing: so all a region does is in its loops. It works under a
+// filter that lets through the system calls of a computation and no other, so no file, socket or process is touched. Locks,
+// barriers, single and master parts, tasks, regions in regions and the like are refused as they are met, and a program with
+// threads of its own, thread-local variables or shared mappings is left alone from the start.
+//
+// Not seen: atomics that read in one iteration what another writes, where the outcome depends on it, other than by both
+// changing the same word; a number of more than 8 bytes changed by atomics; and what a region writes into memory that a
+// function of libc allocated for itself, other than malloc's family, strdup, asprintf and getline. A sum of floating-point
+// numbers is folded in the order of the copies, which may round differently from libomp's order, as that may from run to run.
 //
 // A copy says every 300 ms that it lives. One that stops, with its machine, its server or the network, is started again
 // elsewhere: the original has not changed, so the new one does the very same. The first whole answer for a number counts.
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <errno.h>
-#include <poll.h>
-#include <link.h>
-#include <pthread.h>
 #include <fcntl.h>
+#include <limits.h>
+#include <link.h>
+#include <linux/audit.h>
+#include <linux/filter.h>
+#include <linux/seccomp.h>
+#include <malloc.h>
+#include <poll.h>
+#include <pthread.h>
 #include <signal.h>
 #include <stdarg.h>
+#include <stddef.h>
 #include <stdlib.h>
 #include <sys/mman.h>
-#include <sys/syscall.h>
+#include <sys/prctl.h>
+#include <sys/shm.h>
 #include <sys/wait.h>
+#include <ucontext.h>
 #include "machine.h"
 
-enum { MOST = 16, PORT = 7001, PAGE = 4096, REDUCTIONS = 64, IMAGES = 64, MAPS = 256 };
+enum { MOST = 16, PORT = 7001, PAGE = 4096, REDUCTIONS = 64, IMAGES = 64, MAPS = 256, EARLY = 64 };
 #define ARENA ((char *)0x200000000000) // the program's own allocations: part 0 is the original's, part n+1 copy n's
 #define PART (64ul << 30)
+#define UP(n) (((n) + PAGE - 1) & ~(size_t)(PAGE - 1))
 
 typedef void Micro(int32_t *, int32_t *, ...);
 typedef struct { uint32_t number, pid, refused, reductions, alive; uint64_t secret, chunks, bytes, used, said; char who[104], why[64]; } Hello;
-typedef struct { char *at; size_t size; } Chunk; // then its bytes
+typedef struct { char *at; size_t size; } Chunk; // then its bytes. The last one is the stack at the reduction, if there was one
 enum { WAITED_FOR, SENDING, HERE, BROKE_OFF };
 typedef struct {
 	Hello hello; char *data; char *values[REDUCTIONS]; double back, merged; int socket; pthread_t thread;
@@ -47,22 +65,29 @@ typedef struct {
 	int pulse, tries;      // the connection it says it lives on, or -1; how often it was started
 	double started, last;  // when it was asked for, and the last sign of life
 } Copy;
+typedef struct { char *from, *to; } Range;
 
 static int copies, local, stats, port = PORT, word = 8;
-static int number = -1, in_region, phantom; // number: in a copy, its own
+static const char *off;                 // why the library leaves this program alone, once it does
+static int number = -1, in_region, phantom, rehearsing; // number: in a copy, its own
 static volatile int looped;
 static char *frame, *stack_top;         // the program's frames on the main thread's stack
-static struct { char *from, *to; } image[IMAGES], runtime[8], map[MAPS]; // written data of the program and its libraries; the code of what runs it; what it mapped
-static int images, runtimes, maps, too_many;
-static size_t used[MOST + 1];
+static Range image[IMAGES], runtime[8], cxx, map[MAPS]; // written data of the program and its libraries; the code of what runs it; of libstdc++; what the program mapped
+static int images, runtimes, maps;
+static unsigned long long loaded;       // how many objects the loader had loaded by then
+static char *early[EARLY]; static int earlies, started; // who allocated before this library started
+static size_t used[MOST + 1], used_before[MOST + 1];
 static int part;
 static pthread_mutex_t arena_lock = PTHREAD_MUTEX_INITIALIZER;
 static struct sockaddr_in original;
 static int door = -1, regions, round_number; // round_number: names a fork to the host service, new for each region of each program
 static Copy *heard;                     // in the original, while it folds a reduction
+static int pushed, bound;               // a num_threads or proc_bind clause the program gave for its next region
 
 #define REAL(name) ({ static __typeof__(&name) real; if (!real) real = (__typeof__(&name))dlsym(RTLD_NEXT, #name); real; })
 #define note(...) do { if (stats) fprintf(stderr, "tributary: " __VA_ARGS__); } while (0)
+
+static _Noreturn void tell(const char *refused);
 
 /* The program's memory. Everything that code of the program, of libstdc++ and of any other library allocates is merged.
    What libc, libomp and this library keep for themselves is not: it differs between copies by right. */
@@ -70,86 +95,154 @@ static Copy *heard;                     // in the original, while it folds a red
 extern void *__libc_malloc(size_t); extern void __libc_free(void *); extern void *__libc_calloc(size_t, size_t);
 extern void *__libc_realloc(void *, size_t); extern void *__libc_memalign(size_t, size_t);
 
+// Who calls is told by the return address, so none of these may be inlined into this file's own functions.
+#pragma clang attribute push(__attribute__((noinline)), apply_to = function)
+
 static int mine(void *p) { return (char *)p >= ARENA && (char *)p < ARENA + PART * (MOST + 1); }
 
 static void *take(size_t size, size_t align) { // shortcut: never reuses what is freed; a program that frees a lot needs a real allocator
 	pthread_mutex_lock(&arena_lock);
 	char *at = (char *)(((uintptr_t)ARENA + part * PART + used[part] + 16 + align - 1) & ~(align - 1));
-	used[part] = at + size - (ARENA + part * PART);
+	if (size > PART || (size_t)(at - (ARENA + part * PART)) + size > PART) at = NULL; else used[part] = at + size - (ARENA + part * PART);
 	pthread_mutex_unlock(&arena_lock);
-	if (used[part] > PART) { errno = ENOMEM; return NULL; }
+	if (!at) { errno = ENOMEM; return NULL; }
 	((size_t *)at)[-1] = size;
 	return at;
 }
-static int runs_it(char *caller) { for (int i = 0; i < runtimes; i++) if (caller >= runtime[i].from && caller < runtime[i].to) return 1; return 0; }
-#define PROGRAMS() (copies && !runs_it(__builtin_return_address(0)))
+static int within(const char *at, const Range *r, int n) { for (int i = 0; i < n; i++) if (at >= r[i].from && at < r[i].to) return 1; return 0; }
+static int is_programs(char *caller) {
+	if (!started && earlies < EARLY) early[earlies++] = caller;
+	return copies && !within(caller, runtime, runtimes);
+}
+#define PROGRAMS() is_programs(__builtin_return_address(0))
 void *malloc(size_t n) { return PROGRAMS() ? take(n, 16) : __libc_malloc(n); }
 void *calloc(size_t a, size_t b) { size_t n; if (!PROGRAMS()) return __libc_calloc(a, b); if (__builtin_mul_overflow(a, b, &n)) { errno = ENOMEM; return NULL; } return take(n, 16); }
 void free(void *p) { if (!mine(p)) __libc_free(p); }
-void *realloc(void *p, size_t n) {
-	if (p ? !mine(p) : !PROGRAMS()) return __libc_realloc(p, n);
-	void *to = take(n, 16);
-	if (p && to) { size_t had = ((size_t *)p)[-1]; memcpy(to, p, had < n ? had : n); }
-	return to;
-}
-void *memalign(size_t a, size_t n) { return PROGRAMS() ? take(n, a < 16 ? 16 : a) : __libc_memalign(a, n); }
-void *aligned_alloc(size_t a, size_t n) { return PROGRAMS() ? take(n, a < 16 ? 16 : a) : __libc_memalign(a, n); }
-int posix_memalign(void **to, size_t a, size_t n) { *to = PROGRAMS() ? take(n, a < 16 ? 16 : a) : __libc_memalign(a, n); return *to ? 0 : ENOMEM; }
-
+static void *grow(void *p, size_t n) { void *to = take(n, 16); if (p && to) { size_t had = ((size_t *)p)[-1]; memcpy(to, p, had < n ? had : n); } return to; }
+void *realloc(void *p, size_t n) { return (p ? !mine(p) : !PROGRAMS()) ? __libc_realloc(p, n) : grow(p, n); }
+void *reallocarray(void *p, size_t a, size_t b) { size_t n; if (__builtin_mul_overflow(a, b, &n)) { errno = ENOMEM; return NULL; } return (p ? !mine(p) : !PROGRAMS()) ? __libc_realloc(p, n) : grow(p, n); }
+#define ALIGNED(a, n) (PROGRAMS() ? take(n, (a) < 16 ? 16 : (a)) : __libc_memalign(a, n))
+void *memalign(size_t a, size_t n) { return ALIGNED(a, n); }
+void *aligned_alloc(size_t a, size_t n) { return ALIGNED(a, n); }
+void *valloc(size_t n) { return ALIGNED(PAGE, n); }
+void *pvalloc(size_t n) { return ALIGNED(PAGE, UP(n)); }
+int posix_memalign(void **to, size_t a, size_t n) { *to = ALIGNED(a, n); return *to ? 0 : ENOMEM; }
 char *strdup(const char *from) { size_t n = strlen(from) + 1; char *to = PROGRAMS() ? take(n, 16) : __libc_malloc(n); return to ? memcpy(to, from, n) : NULL; }
 char *strndup(const char *from, size_t most) { size_t n = strnlen(from, most); char *to = PROGRAMS() ? take(n + 1, 16) : __libc_malloc(n + 1); if (to) { memcpy(to, from, n); to[n] = 0; } return to; }
 
-static void forget(char *from, char *to) { // shortcut: a part unmapped out of the middle of a mapping forgets the rest above it too
-	for (int i = 0; i < maps; i++) if (map[i].from < to && map[i].to > from) { if (map[i].from < from) map[i].to = from; else map[i--] = map[--maps]; }
+static int print_new(char **to, const char *format, va_list given, int programs) {
+	va_list again; va_copy(again, given);
+	int n = vsnprintf(NULL, 0, format, again);
+	va_end(again);
+	*to = n < 0 ? NULL : programs ? take(n + 1, 16) : __libc_malloc(n + 1);
+	return *to ? vsnprintf(*to, n + 1, format, given) : -1;
+}
+int vasprintf(char **to, const char *format, va_list given) { return print_new(to, format, given, PROGRAMS()); }
+int __vasprintf_chk(char **to, int flag, const char *format, va_list given) { return print_new(to, format, given, PROGRAMS()); }
+int asprintf(char **to, const char *format, ...) { va_list v; va_start(v, format); int n = print_new(to, format, v, PROGRAMS()); va_end(v); return n; }
+int __asprintf_chk(char **to, int flag, const char *format, ...) { va_list v; va_start(v, format); int n = print_new(to, format, v, PROGRAMS()); va_end(v); return n; }
+static ssize_t line_of(char **line, size_t *room, int end, FILE *f, int programs) {
+	size_t n = 0; int c;
+	if (!line || !room) { errno = EINVAL; return -1; }
+	if (!*line) *room = 0;
+	flockfile(f);
+	while ((c = getc_unlocked(f)) != EOF) {
+		if (n + 2 > *room) {
+			size_t more = *room < 60 ? 120 : *room * 2;
+			char *to = *line && !mine(*line) ? __libc_realloc(*line, more) : programs || mine(*line) ? grow(*line, more) : __libc_malloc(more);
+			if (!to) { funlockfile(f); return -1; }
+			*line = to; *room = more;
+		}
+		(*line)[n++] = c;
+		if (c == end) break;
+	}
+	funlockfile(f);
+	if (!n) return -1;
+	(*line)[n] = 0;
+	return n;
+}
+ssize_t getdelim(char **line, size_t *room, int end, FILE *f) { return line_of(line, room, end, f, PROGRAMS()); }
+ssize_t __getdelim(char **line, size_t *room, int end, FILE *f) { return line_of(line, room, end, f, PROGRAMS()); }
+ssize_t getline(char **line, size_t *room, FILE *f) { return line_of(line, room, '\n', f, PROGRAMS()); }
+
+static void add_map(char *from, char *to) { if (from >= to) return; if (maps == MAPS) off = "more mappings than it follows"; else map[maps++] = (Range){from, to}; }
+static void forget(char *from, char *to) {
+	for (int i = 0; i < maps; i++) if (map[i].from < to && map[i].to > from) {
+		Range was = map[i];
+		map[i--] = map[--maps];
+		add_map(was.from, from < was.from ? was.from : from);
+		add_map(to > was.to ? was.to : to, was.to);
+	}
 }
 void *mmap(void *at, size_t size, int prot, int flags, int f, off_t offset) {
+	int programs = PROGRAMS();
+	if (programs && number >= 0) tell("memory mapped inside a region");
 	void *got = (void *)syscall(SYS_mmap, at, size, prot, flags, f, offset);
-	if (got != MAP_FAILED && PROGRAMS()) {
+	if (got != MAP_FAILED && programs) {
 		pthread_mutex_lock(&arena_lock);
-		char *to = (char *)got + ((size + PAGE - 1) & ~(size_t)(PAGE - 1));
-		forget(got, to);
-		if (prot & PROT_WRITE) { if (maps == MAPS || (flags & MAP_SHARED)) too_many = 1; else { map[maps].from = got; map[maps++].to = to; } }
+		forget(got, (char *)got + UP(size));
+		if ((prot & PROT_WRITE) && (flags & MAP_TYPE) != MAP_PRIVATE) off = "it shares mapped memory";
+		else if (prot & PROT_WRITE) add_map(got, (char *)got + UP(size));
 		pthread_mutex_unlock(&arena_lock);
 	}
 	return got;
 }
 void *mmap64(void *, size_t, int, int, int, off_t) __attribute__((alias("mmap")));
 int munmap(void *at, size_t size) {
-	if (PROGRAMS()) { pthread_mutex_lock(&arena_lock); forget(at, (char *)at + ((size + PAGE - 1) & ~(size_t)(PAGE - 1))); pthread_mutex_unlock(&arena_lock); }
+	if (PROGRAMS()) {
+		if (number >= 0) tell("memory unmapped inside a region");
+		pthread_mutex_lock(&arena_lock); forget(at, (char *)at + UP(size)); pthread_mutex_unlock(&arena_lock);
+	}
 	return syscall(SYS_munmap, at, size);
 }
+int mprotect(void *at, size_t size, int prot) {
+	if (PROGRAMS()) {
+		if (number >= 0) tell("memory protected inside a region");
+		if ((prot & PROT_WRITE) && !(within(at, map, maps) || within(at, image, images) || mine(at))) {
+			pthread_mutex_lock(&arena_lock); forget(at, (char *)at + UP(size)); add_map(at, (char *)at + UP(size)); pthread_mutex_unlock(&arena_lock);
+		} else if (size > PAGE) off = "it changes the protection of its memory"; // shortcut: the range may be watched in part only
+	}
+	return syscall(SYS_mprotect, at, size, prot);
+}
+
+/* What the program is made of, and what in it the library cannot follow. */
 
 static int look(struct dl_phdr_info *info, size_t size, void *unused) { // each object that is loaded, the program first
 	static const char *const those[] = {"libc.so", "ld-linux", "libomp", "tributary.so", "libgcc_s", "libpthread", "libdl", "linux-vdso", "loader"};
 	const char *name = strrchr(info->dlpi_name, '/');
 	name = name ? name + 1 : info->dlpi_name;
-	int is_runtime = 0;
+	int is_runtime = 0, is_cxx = !strncmp(name, "libstdc++", 9);
+	loaded = info->dlpi_adds;
 	if (*info->dlpi_name) for (size_t i = 0; i < sizeof those / sizeof *those; i++) is_runtime |= !strncmp(name, those[i], strlen(those[i]));
 	uintptr_t fixed = 0;
 	for (int i = 0; i < info->dlpi_phnum; i++) if (info->dlpi_phdr[i].p_type == PT_GNU_RELRO) fixed = info->dlpi_addr + info->dlpi_phdr[i].p_vaddr + info->dlpi_phdr[i].p_memsz;
 	for (int i = 0; i < info->dlpi_phnum; i++) {
 		const ElfW(Phdr) *p = &info->dlpi_phdr[i];
 		uintptr_t from = info->dlpi_addr + p->p_vaddr, to = from + p->p_memsz;
+		if (p->p_type == PT_TLS && p->p_memsz && !is_runtime && !is_cxx) off = "it has thread-local variables";
 		if (p->p_type != PT_LOAD) continue;
 		if (is_runtime) {
 			if (!(p->p_flags & PF_X)) continue;
-			if (runtimes == 8) too_many = 1; else { runtime[runtimes].from = (char *)from; runtime[runtimes++].to = (char *)to; }
+			if (runtimes == 8) off = "it is run by more than the library knows"; else runtime[runtimes++] = (Range){(char *)from, (char *)to};
 			continue;
 		}
+		if (is_cxx && (p->p_flags & PF_X)) cxx = (Range){(char *)from, (char *)to};
 		if (!(p->p_flags & PF_W)) continue;
 		if (from < fixed && fixed <= to) from = fixed; // read-only once it is linked
-		from &= ~(uintptr_t)(PAGE - 1); to = (to + PAGE - 1) & ~(uintptr_t)(PAGE - 1);
+		from &= ~(uintptr_t)(PAGE - 1); to = UP(to);
 		if (from >= to) continue;
-		if (images == IMAGES) too_many = 1; else { image[images].from = (char *)from; image[images++].to = (char *)to; }
+		if (images == IMAGES) off = "it has more libraries than it follows"; else image[images++] = (Range){(char *)from, (char *)to};
 	}
 	return 0;
 }
+static int count_loaded(struct dl_phdr_info *info, size_t size, void *to) { *(unsigned long long *)to = info->dlpi_adds; return 1; }
 
 extern void *__libc_stack_end;
 
 __attribute__((constructor)) static void start(void) {
 	const char *n = getenv("TRIBUTARY"), *at = getenv("TRIBUTARY_SERVICE");
-	int wanted = n ? atoi(n) : 0;
+	int wanted = n ? atoi(n) : 0, by_cxx = 0;
+	started = 1;
 	if (wanted < 1 || wanted > MOST) return;
 	stats = getenv("TRIBUTARY_STATS") != NULL;
 	service = at ? at : "10.64.255.200";
@@ -157,16 +250,22 @@ __attribute__((constructor)) static void start(void) {
 	if (getenv("TRIBUTARY_WORD") && atoi(getenv("TRIBUTARY_WORD")) == 4) word = 4;
 	stack_top = __libc_stack_end;
 	dl_iterate_phdr(look, NULL);
-	if (mmap(ARENA, PART * (MOST + 1), PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0) != ARENA) { fprintf(stderr, "tributary: off: no room for its arena\n"); return; }
+	// Constructors of the program's libraries run before this one. libstdc++ allocates once for itself; more is for one of them.
+	for (int i = 0; i < earlies; i++) if (!within(early[i], runtime, runtimes) && !(within(early[i], &cxx, 1) && !by_cxx++)) off = "a library of its allocated before this one started";
+	if (earlies == EARLY) off = "a library of its allocated before this one started";
+	if (sysconf(_SC_PAGESIZE) != PAGE) off = "pages are not of 4 KiB here";
+	if ((void *)syscall(SYS_mmap, ARENA, PART * (MOST + 1), PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0) != ARENA) { fprintf(stderr, "tributary: off: no room for its arena\n"); return; }
 	setenv("KMP_FORCE_REDUCTION", "tree", 1); // one thread of a copy then ends up with all of that copy's values
 	copies = wanted; // from here on, what the program allocates is in the arena
+	char body[16];
+	if (!local && !off) ask("/soon", body, sizeof body); // has the machine's memory saved once now, so that the first region's point holds only what changed since
 }
 
 /* In a copy: which pages were written. */
 
-enum { TRACKED = IMAGES + MAPS + 1 };
+enum { TRACKED = IMAGES + MAPS + MOST + 1 };
 static uint8_t *written[TRACKED]; // a byte for each page of each tracked range
-static struct { char *from, *to; } tracked[TRACKED];
+static Range tracked[TRACKED];
 static int tracking;
 static struct sigaction before;
 
@@ -175,51 +274,83 @@ static void fault(int sig, siginfo_t *info, void *context) {
 	for (int i = 0; i < tracking; i++) if (at >= tracked[i].from && at < tracked[i].to) {
 		char *page = (char *)((uintptr_t)at & ~(uintptr_t)(PAGE - 1));
 		written[i][(page - tracked[i].from) / PAGE] = 1;
-		if (!mprotect(page, PAGE, PROT_READ | PROT_WRITE)) return;
+		if (!sys(SYS_mprotect, (long)page, PAGE, PROT_READ | PROT_WRITE, 0, 0, 0)) return;
 	}
-	sigaction(SIGSEGV, &before, NULL); // the program's own fault: let it have it
+	if (number >= 0) tell("a fault inside a region"); // the program's own: let it happen at home
+	sigaction(SIGSEGV, &before, NULL);
 }
 
 static void track(void) {
 	struct sigaction now = {.sa_sigaction = fault, .sa_flags = SA_SIGINFO | SA_NODEFER};
 	sigaction(SIGSEGV, &now, &before);
-	for (int i = 0; i < images; i++) tracked[i].from = image[i].from, tracked[i].to = image[i].to;
-	for (int i = 0; i < maps; i++) tracked[images + i].from = map[i].from, tracked[images + i].to = map[i].to;
-	tracking = images + maps;
-	if (used[0]) { tracked[tracking].from = ARENA; tracked[tracking++].to = ARENA + ((used[0] + PAGE - 1) & ~(size_t)(PAGE - 1)); }
+	for (int i = 0; i < images; i++) tracked[tracking++] = image[i];
+	for (int i = 0; i < maps; i++) tracked[tracking++] = map[i];
+	for (int i = 0; i <= MOST; i++) if ((used_before[i] = used[i])) tracked[tracking++] = (Range){ARENA + i * PART, ARENA + i * PART + UP(used[i])}; // what earlier copies allocated is anyone's to write now
 	for (int i = 0; i < tracking; i++) {
 		written[i] = __libc_calloc((tracked[i].to - tracked[i].from) / PAGE, 1);
-		mprotect(tracked[i].from, tracked[i].to - tracked[i].from, PROT_READ);
+		if (!written[i] || syscall(SYS_mprotect, tracked[i].from, tracked[i].to - tracked[i].from, PROT_READ)) tell("memory it cannot watch");
 	}
 }
 
-/* What a copy writes. Its standard error is passed on by the original. Anything else would be lost or done twice. */
+/* In a copy: what it says, and that it does nothing else. */
 
 static int said_out = -1, said_err = -1;
-static uint64_t wrote_before;
+static uint64_t files_before;
+extern FILE *_IO_list_all;
 
-static uint64_t wrote(void) { // bytes this process has written with write() and its like; what goes to sockets with send() is not in it
-	char text[512] = "";
-	int f = open("/proc/self/io", O_RDONLY | O_CLOEXEC);
-	if (f < 0) return 0;
-	ssize_t n = read(f, text, sizeof text - 1);
-	close(f);
-	char *at = n > 0 ? strstr(text, "wchar: ") : NULL;
-	return at ? strtoull(at + 7, NULL, 10) : 0;
+static uint64_t files(void) { // changes when an open FILE is read, written or opened, buffered or not
+	uint64_t h = 0;
+	for (FILE *f = _IO_list_all; f; f = f->_chain) if (f->_fileno != 1 && f->_fileno != 2)
+		h = (h ^ (uintptr_t)f ^ (uintptr_t)f->_IO_read_ptr << 7 ^ (uintptr_t)f->_IO_write_ptr << 13 ^ (uint64_t)f->_flags << 40) * 0x9e3779b97f4a7c15;
+	return h;
+}
+
+static void trapped(int sig, siginfo_t *info, void *context) {
+	static char text[64];
+	snprintf(text, sizeof text, "system call %d inside a region", info->si_syscall);
+	tell(text);
+}
+
+static int shut_in(void) { // the calls a computation makes, and libomp and malloc for it, and no other: else SIGSYS. This library's own are let through
+	static const int let[] = {SYS_futex, SYS_sched_yield, SYS_nanosleep, SYS_clock_nanosleep, SYS_clock_gettime, SYS_clock_getres, SYS_gettimeofday, SYS_getpid, SYS_gettid,
+		SYS_sched_getaffinity, SYS_sched_setaffinity, SYS_getcpu, SYS_mmap, SYS_munmap, SYS_mprotect, SYS_madvise, SYS_mremap, SYS_brk, SYS_rt_sigprocmask, SYS_rt_sigreturn, SYS_sigaltstack,
+		SYS_clone, SYS_clone3, SYS_set_robust_list, SYS_rseq, SYS_exit, SYS_prlimit64, SYS_restart_syscall, SYS_membarrier};
+	static const int let_out[] = {SYS_write, SYS_writev, SYS_lseek, SYS_fstat, SYS_newfstatat, SYS_ioctl}; // to standard output and error, which are kept
+	enum { N = sizeof let / sizeof *let, M = sizeof let_out / sizeof *let_out };
+	struct sock_filter f[2 * N + 2 * M + 20]; int n = 0;
+	Range own = {0};
+	for (int i = 0; i < runtimes; i++) if (within((char *)shut_in, &runtime[i], 1)) own = runtime[i];
+	uint64_t from = (uintptr_t)own.from, to = (uintptr_t)own.to;
+	if (!from || from >> 32 != to >> 32) return 0;
+#define DO(...) f[n++] = (struct sock_filter)__VA_ARGS__
+#define LOAD(field) DO(BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, field)))
+#define PASS DO(BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW))
+#define STOP DO(BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_TRAP))
+	f[n++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, instruction_pointer) + 4);
+	DO(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, from >> 32, 0, 4));
+	LOAD(instruction_pointer);
+	DO(BPF_JUMP(BPF_JMP | BPF_JGE | BPF_K, (uint32_t)from, 0, 2));
+	DO(BPF_JUMP(BPF_JMP | BPF_JGE | BPF_K, (uint32_t)to, 1, 0));
+	PASS;
+	LOAD(nr);
+	for (int i = 0; i < N; i++) { DO(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, let[i], 0, 1)); PASS; }
+	for (int i = 0; i < M; i++) DO(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, let_out[i], M - i, 0));
+	STOP;
+	LOAD(args[0]);
+	DO(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, 1, 1, 0));
+	DO(BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, 2, 0, 1));
+	PASS;
+	STOP;
+	struct sock_fprog program = {n, f};
+	struct sigaction act = {.sa_sigaction = trapped, .sa_flags = SA_SIGINFO | SA_NODEFER};
+	sigaction(SIGSYS, &act, NULL);
+	return !prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) && !syscall(SYS_seccomp, SECCOMP_SET_MODE_FILTER, SECCOMP_FILTER_FLAG_TSYNC, &program);
 }
 
 static void listen_in(void) {
 	said_out = memfd_create("out", MFD_CLOEXEC); said_err = memfd_create("err", MFD_CLOEXEC);
-	dup2(said_out, 1); dup2(said_err, 2);
-	wrote_before = wrote();
-}
-
-static const char *wrote_what(void) { // why this copy's answer cannot count, if it cannot
-	fflush(NULL);
-	off_t out = lseek(said_out, 0, SEEK_END), err = lseek(said_err, 0, SEEK_END);
-	if (out > 0) return "it writes to standard output inside a region";
-	if (wrote() > wrote_before + (err > 0 ? err : 0)) return "it writes to a file inside a region";
-	return NULL;
+	if (said_out < 0 || said_err < 0 || dup2(said_out, 1) < 0 || dup2(said_err, 2) < 0) tell("no way to keep what it says");
+	files_before = files();
 }
 
 /* From a copy to the original. */
@@ -228,8 +359,8 @@ static uint64_t secret;
 
 static void *live(void *unused) {
 	Hello hello = {.number = number, .pid = getpid(), .secret = secret, .alive = 1};
-	for (int s;; close(s), usleep(50000)) {
-		while ((s = dial(&original, 2000)) < 0) { if (local && getppid() == 1) _exit(0); usleep(50000); }
+	for (int s;; hang_up(s), usleep(50000)) {
+		while ((s = dial(&original, 2000)) < 0) { if (local && sys(SYS_getppid, 0, 0, 0, 0, 0, 0) == 1) sys(SYS_exit_group, 0, 0, 0, 0, 0, 0); usleep(50000); }
 		if (all(s, &hello, sizeof hello, 1)) while (all(s, "l", 1, 1)) usleep(300000);
 	}
 	return unused;
@@ -241,60 +372,77 @@ static int put(int s, void *at, size_t size) { Chunk c = {at, size}; return all(
 
 static _Noreturn void tell(const char *refused) { // sends what this copy did, or why it did not, and ends it
 	static pthread_mutex_t once = PTHREAD_MUTEX_INITIALIZER;
+	static __thread int telling;
+	if (telling++) sys(SYS_exit_group, 1, 0, 0, 0, 0, 0); // it went wrong in here: the original hears nothing, and in the end runs the region itself
 	pthread_mutex_lock(&once);
-	if (!refused) refused = wrote_what();
+	if (!refused) {
+		if (files() != files_before) refused = "a file used inside a region";
+		else {
+			fflush(stdout); fflush(stderr);
+			if (sys(SYS_lseek, said_out, 0, SEEK_END, 0, 0, 0) > 0) refused = "standard output written inside a region";
+		}
+	}
 	Hello hello = {.number = number, .pid = getpid(), .refused = refused != NULL, .reductions = reductions, .secret = secret};
 	snprintf(hello.who, sizeof hello.who, "%s", who);
 	snprintf(hello.why, sizeof hello.why, "%s", refused ? refused : "");
-	char *mine_from = ARENA + part * PART;
-	size_t tail = (used[part] + 7) & ~7ul, frames = (stack_top - frame) & ~7ul;
+	char *new_from = ARENA + part * PART + UP(used_before[part]), *new_to = ARENA + part * PART + ((used[part] + 7) & ~7ul);
+	size_t frames = (stack_top - frame) & ~7ul, new = new_to > new_from ? new_to - new_from : 0;
 #define EACH(run) for (int i = 0; i < tracking; i++) for (char *p = tracked[i].from; p < tracked[i].to;) { char *q = p; while (q < tracked[i].to && written[i][(q - tracked[i].from) / PAGE]) q += PAGE; if (q > p) run; p = q > p ? q : p + PAGE; }
-	if (!refused) {
-		hello.used = tail;
-		EACH((hello.chunks++, hello.bytes += q - p))
-		hello.chunks += 1 + (tail > 0) + (reduction != NULL);
-		hello.bytes += frames + tail + reduction_size;
-	}
-	off_t said = lseek(said_err, 0, SEEK_END);
+	off_t said = 0;
 	char *text = NULL;
-	if (!refused && said > 0 && (text = mmap(NULL, said, PROT_READ, MAP_SHARED, said_err, 0)) != MAP_FAILED) hello.said = said;
-	for (int s;; close(s), usleep(20000)) {
-		while ((s = dial(&original, 20000)) < 0) { if (local && getppid() == 1) _exit(0); usleep(3000); }
+	if (!refused) {
+		hello.used = (used[part] + 7) & ~7ul;
+		EACH((hello.chunks++, hello.bytes += q - p))
+		hello.chunks += 1 + (new > 0) + (reduction != NULL);
+		hello.bytes += frames + new + reduction_size;
+		said = sys(SYS_lseek, said_err, 0, SEEK_END, 0, 0, 0);
+		if (said > 0 && (long)(text = (char *)sys(SYS_mmap, 0, said, PROT_READ, MAP_SHARED, said_err, 0)) > 0) hello.said = said;
+	}
+	for (int s;; hang_up(s), usleep(20000)) {
+		while ((s = dial(&original, 20000)) < 0) { if (local && sys(SYS_getppid, 0, 0, 0, 0, 0, 0) == 1) sys(SYS_exit_group, 0, 0, 0, 0, 0, 0); usleep(3000); }
 		char heard;
 		int ok = all(s, &hello, sizeof hello, 1) && all(s, values, sizeof values, 1);
 		if (!refused) {
 			EACH(ok = ok && put(s, p, q - p))
-			ok = ok && put(s, frame, frames) && (!tail || put(s, mine_from, tail));
+			ok = ok && put(s, frame, frames) && (!new || put(s, new_from, new));
 			Chunk c = {reduction_at, reduction_size};
 			if (reduction) ok = ok && all(s, &c, sizeof c, 1) && all(s, reduction, reduction_size, 1);
 			if (hello.said) ok = ok && all(s, text, hello.said, 1);
 		}
 		if (ok && all(s, &heard, 1, 0)) break;
 	}
-	if (local) _exit(0);
-	for (;;) pause();
+	if (local) sys(SYS_exit_group, 0, 0, 0, 0, 0, 0);
+	for (;;) usleep(1000000);
 }
 
 /* In the original: the merge. */
 
-static void *hear(void *of) { // one copy's connection, each on a thread of its own
+static size_t size_of(const Hello *h) { return h->bytes + h->chunks * sizeof(Chunk) + h->said; } // what it said comes last
+
+static void *hear(void *of) { // one copy's answer, each on a thread of its own
 	Copy *c = of;
 	int state = BROKE_OFF;
 	if (!all(c->socket, c->values, sizeof c->values, 0)) goto end;
-	size_t size = c->hello.bytes + c->hello.chunks * sizeof(Chunk) + c->hello.said; // what it said comes last
-	c->data = mmap(NULL, size + PAGE, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
-	if (c->data == MAP_FAILED || !all(c->socket, c->data, size, 0) || !all(c->socket, "k", 1, 1)) goto end;
+	c->data = (char *)syscall(SYS_mmap, NULL, size_of(&c->hello) + PAGE, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
+	if (c->data == MAP_FAILED || !all(c->socket, c->data, size_of(&c->hello), 0) || !all(c->socket, "k", 1, 1)) goto end;
 	c->merged = now();
 	state = HERE;
 end:
 	__atomic_store_n(&c->state, state, __ATOMIC_RELEASE);
 	return NULL;
 }
+static void drop(Copy *c) {
+	if (c->thread) pthread_join(c->thread, NULL);
+	if (c->socket >= 0) hang_up(c->socket);
+	if (c->pulse >= 0) hang_up(c->pulse);
+	if (c->data && c->data != MAP_FAILED) syscall(SYS_munmap, c->data, size_of(&c->hello) + PAGE);
+}
 
-typedef struct Page { uint32_t *at; uint8_t owner[PAGE / 4]; uint32_t half[PAGE / 4]; struct Page *next; } Page;
+enum { HALVES = PAGE / 4 };
+typedef struct Page { uint32_t *at; uint8_t owner[HALVES]; uint32_t half[HALVES]; struct Page *next; } Page;
 static Page *table[1 << 14];
 
-static Page *page(uint32_t *at) {
+static Page *page_of(uint32_t *at) {
 	Page **slot = &table[((uintptr_t)at / PAGE * 0x9e3779b97f4a7c15) >> 50];
 	for (Page *p = *slot; p; p = p->next) if (p->at == at) return p;
 	Page *p = __libc_calloc(1, sizeof *p);
@@ -302,47 +450,40 @@ static Page *page(uint32_t *at) {
 	return *slot = p;
 }
 
-static void *translate(Copy *c, char *at) { // where the original holds what was at `at` in the copy, as it was at its reduction
-	void *found = NULL;
-	char *p = c->data;
-	for (uint64_t i = 0; i < c->hello.chunks; i++) {
-		Chunk k; memcpy(&k, p, sizeof k); p += sizeof k;
-		if (at >= k.at && at < k.at + k.size) found = p + (at - k.at);
-		p += k.size;
-	}
-	return found;
-}
-
 static const char *merge(Copy *all_of, size_t *changed, size_t *sent) {
+	static char said[80];
 	const char *why = NULL;
+	Chunk fresh[MOST] = {{0}}; char *fresh_from[MOST];
 	for (int i = 0; i < copies && !why; i++) {
-		char *p = all_of[i].data, *part_from = ARENA + (i + 1) * PART;
+		char *p = all_of[i].data, *new_from = ARENA + (i + 1) * PART + UP(used[i + 1]);
 		*sent += all_of[i].hello.bytes;
-		for (uint64_t k = 0; k < all_of[i].hello.chunks && !why; k++) {
+		for (uint64_t k = 0; k < all_of[i].hello.chunks - (all_of[i].hello.reductions > 0) && !why; k++) {
 			Chunk c; memcpy(&c, p, sizeof c); p += sizeof c;
-			int below = c.at < frame && c.at + c.size <= frame && c.at + (64 << 20) > frame; // a copy's own frames, sent for its reduction
-			if (!below && c.at != part_from) for (size_t w = 0; w < c.size; w += 4) {
-				uint32_t new; memcpy(&new, p + w, 4);
-				uint32_t *here = (uint32_t *)(c.at + w);
-				if (new == *here) continue;
-				Page *of = page((uint32_t *)((uintptr_t)here & ~(uintptr_t)(PAGE - 1)));
-				int half = here - of->at, other = of->owner[half] ? of->owner[half] : word == 8 ? of->owner[half ^ 1] : 0;
-				if (other && other != i + 1) {
-					static char said[80];
-					snprintf(said, sizeof said, "copies %d and %d both changed the word at %p", other - 1, i, (void *)here);
-					why = said; break;
+			if (c.at == new_from) fresh[i] = c, fresh_from[i] = p; // what it allocated: at addresses no other has used
+			else for (char *at = c.at, *end = c.at + c.size, *next; at < end && !why; at = next) {
+				uint32_t *base = (uint32_t *)((uintptr_t)at & ~(uintptr_t)(PAGE - 1)), *new = (uint32_t *)(p + (at - c.at)), *here = (uint32_t *)at;
+				next = (char *)base + PAGE < end ? (char *)base + PAGE : end;
+				size_t n = (next - at) / 4;
+				if (!memcmp(here, new, next - at)) continue;
+				Page *of = page_of(base);
+				int first = here - base;
+				for (size_t w = 0; w < n; w++) {
+					uint32_t value; memcpy(&value, new + w, 4);
+					if (value == here[w]) continue;
+					int half = first + w, other = of->owner[half] ? of->owner[half] : word == 8 ? of->owner[half ^ 1] : 0;
+					if (other && other != i + 1) { snprintf(said, sizeof said, "copies %d and %d both changed the word at %p", other - 1, i, (void *)(here + w)); why = said; break; }
+					of->owner[half] = i + 1; of->half[half] = value; ++*changed;
 				}
-				of->owner[half] = i + 1; of->half[half] = new; ++*changed;
 			}
 			p += c.size;
 		}
 	}
-	if (!why) for (int i = 0; i < copies; i++) { // what a copy allocated: at addresses only it used
-		char *part_from = ARENA + (i + 1) * PART, *from = all_of[i].hello.used ? translate(&all_of[i], part_from) : NULL;
-		if (from && all_of[i].hello.used > used[i + 1]) { memcpy(part_from + used[i + 1], from + used[i + 1], all_of[i].hello.used - used[i + 1]); used[i + 1] = all_of[i].hello.used; }
+	if (!why) for (int i = 0; i < copies; i++) {
+		if (fresh[i].size) memcpy(fresh[i].at, fresh_from[i], fresh[i].size);
+		if (all_of[i].hello.used > used[i + 1]) used[i + 1] = all_of[i].hello.used;
 	}
 	for (int i = 0; i < 1 << 14; i++) for (Page *p = table[i], *next; p; p = next) {
-		if (!why) for (int w = 0; w < PAGE / 4; w++) if (p->owner[w]) p->at[w] = p->half[w];
+		if (!why) for (int w = 0; w < HALVES; w++) if (p->owner[w]) p->at[w] = p->half[w];
 		next = p->next; __libc_free(p); table[i] = NULL;
 	}
 	return why;
@@ -350,8 +491,47 @@ static const char *merge(Copy *all_of, size_t *changed, size_t *sent) {
 
 /* The regions. */
 
-static void call(void (*to)(void *, int32_t, Micro *, ...), void *loc, int n, Micro *f, void **a) {
+extern int omp_get_num_threads(void), omp_get_max_threads(void), omp_get_num_teams(void);
+extern int32_t __kmpc_global_thread_num(void *);
+typedef void Fork(void *, int32_t, Micro *, ...);
+
+static void call(Fork *to, void *loc, int n, Micro *f, void **a) {
 	to(loc, n, f, a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], a[10], a[11], a[12], a[13], a[14], a[15], a[16], a[17], a[18], a[19], a[20], a[21], a[22], a[23]);
+}
+static void nothing(int32_t *g, int32_t *b, ...) {}
+
+void __kmpc_push_num_threads(void *l, int32_t g, int32_t n) { if (copies && PROGRAMS()) pushed = n; REAL(__kmpc_push_num_threads)(l, g, n); }
+void __kmpc_push_proc_bind(void *l, int32_t g, int32_t kind) { if (copies && PROGRAMS()) bound = 1; REAL(__kmpc_push_proc_bind)(l, g, kind); }
+static void on_one_thread(void *loc) { REAL(__kmpc_push_num_threads)(loc, REAL(__kmpc_global_thread_num)(loc), 1); }
+
+static struct { Fork *real; void *loc; int n; Micro *f; void **a; ucontext_t back, there; } job;
+static void on_the_side(void) { on_one_thread(job.loc); call(job.real, job.loc, job.n, job.f, job.a); }
+static int fold_them(Fork *real, void *loc, int n, Micro *f, void **a) { // the region once more, for its reduction alone, on a stack of its own: the main one is then free for the copies' values at the addresses they had
+	size_t size = 8 << 20;
+	char *stack = (char *)syscall(SYS_mmap, NULL, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+	if (stack == MAP_FAILED) return 0;
+	job.real = real; job.loc = loc; job.n = n; job.f = f; job.a = a;
+	getcontext(&job.there);
+	job.there.uc_stack.ss_sp = stack; job.there.uc_stack.ss_size = size; job.there.uc_link = &job.back;
+	makecontext(&job.there, on_the_side, 0);
+	phantom = 1;
+	swapcontext(&job.back, &job.there);
+	phantom = 0;
+	syscall(SYS_munmap, stack, size);
+	return 1;
+}
+
+static void rehearse(Fork *real, void *loc, int n, Micro *f, void **a) { // on one thread, with no iterations: it must not write
+	size_t frames = stack_top - frame;
+	char *kept = __libc_malloc(frames);
+	memcpy(kept, frame, frames);
+	rehearsing = 1;
+	on_one_thread(loc);
+	call(real, loc, n, f, a);
+	rehearsing = 0;
+	if (!looped) tell("a region with no loop to share out");
+	for (int i = 0; i < tracking; i++) if (memchr(written[i], 1, (tracked[i].to - tracked[i].from) / PAGE)) tell("a region that writes outside its loops");
+	if (memcmp(kept, frame, frames) || used[part] != used_before[part]) tell("a region that writes outside its loops");
 }
 
 static int copy_here(int i) { snprintf(who, sizeof who, "mch_local%d@here", i); return i; }
@@ -363,10 +543,10 @@ static int split(void) { // -1 in the original, else this copy's number
 		socklen_t size = sizeof original;
 		struct sockaddr_in out = {.sin_family = AF_INET, .sin_port = htons(80)};
 		inet_pton(AF_INET, local ? "127.0.0.1" : service, &out.sin_addr);
-		int probe = socket(AF_INET, SOCK_DGRAM, 0);
+		int probe = socket(AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0);
 		if (connect(probe, (void *)&out, sizeof out) || getsockname(probe, (void *)&original, &size)) return -2;
 		close(probe);
-		door = socket(AF_INET, SOCK_STREAM, 0);
+		door = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0);
 		setsockopt(door, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
 		if (local) any.sin_port = 0;
 		if (bind(door, (void *)&any, sizeof any) || listen(door, MOST)) { close(door); door = -1; return -2; }
@@ -378,17 +558,35 @@ static int split(void) { // -1 in the original, else this copy's number
 	return -1;
 }
 
+static const char *not_now(int n) { // why this region is not one to share out
+	static int said;
+	unsigned long long now_loaded = 0;
+	if (off) { if (!said++) note("off: %s\n", off); return off; }
+	if (n > 24) return "more than 24 shared variables";
+	if (syscall(SYS_gettid) != getpid()) return "a region of another thread";
+	if (REAL(omp_get_num_teams)() > 1) return "a region of one of several teams";
+	dl_iterate_phdr(count_loaded, &now_loaded);
+	if (now_loaded != loaded) return off = "a library loaded since it started";
+	return NULL;
+}
+
 __attribute__((noinline)) void __kmpc_fork_call(void *loc, int32_t n, Micro *f, ...) {
-	__typeof__(&__kmpc_fork_call) real = REAL(__kmpc_fork_call);
+	Fork *real = (Fork *)REAL(__kmpc_fork_call);
 	void *a[24] = {0};
 	va_list given; va_start(given, f);
 	for (int i = 0; i < n && i < 24; i++) a[i] = va_arg(given, void *);
 	va_end(given);
-	if (!copies || in_region || n > 24 || too_many) return call((void *)real, loc, n, f, a);
+	if (number >= 0) tell("a region inside a region");
+	if (!copies || in_region || not_now(n)) {
+		if (n <= 24) call(real, loc, n, f, a);
+		else abort(); // shortcut: Clang passes more than 15 variables by one pointer, so this is not met
+		return;
+	}
 
 	double called = now();
 	frame = __builtin_dwarf_cfa();
 	fflush(NULL); // or each copy would hold what was not out yet, and flush it as its own
+	REAL(omp_get_max_threads)(); // libomp reads what it needs of the system now, not in a copy
 	in_region = 1;
 	FILE *random = fopen("/dev/urandom", "rb");
 	if (!random || fread(&secret, sizeof secret, 1, random) != 1) abort();
@@ -397,15 +595,19 @@ __attribute__((noinline)) void __kmpc_fork_call(void *loc, int32_t n, Micro *f, 
 	number = split();
 as_a_copy:
 	if (number >= 0) {
-		close(door);
+		hang_up(door);
 		pthread_t pulse;
 		pthread_create(&pulse, NULL, live, NULL);
 		part = number + 1;
 		looped = 0;
 		listen_in();
+		call(real, loc, 0, nothing, a); // libomp starts its threads, and itself in a copy of a process, before it is shut in too
 		track();
-		call((void *)real, loc, n, f, a);
-		tell(looped ? NULL : "a region with no loop to share out");
+		if (!shut_in()) tell("no way to shut it in");
+		rehearse(real, loc, n, f, a);
+		if (pushed) REAL(__kmpc_push_num_threads)(loc, REAL(__kmpc_global_thread_num)(loc), pushed);
+		call(real, loc, n, f, a);
+		tell(NULL);
 	}
 	const char *why = number == -2 ? "no way to listen for the copies" : NULL;
 	double split_at = now() - called;
@@ -420,17 +622,17 @@ as_a_copy:
 		for (int i = 0; i < copies; i++) if (c[i].pulse >= 0 && wait[i + 1].revents) {
 			char some[64];
 			if (recv(c[i].pulse, some, sizeof some, MSG_DONTWAIT) > 0) c[i].last = now();
-			else { close(c[i].pulse); c[i].pulse = -1; c[i].last = now() - lost + 500; } // closed: it has half a second to be back
+			else { hang_up(c[i].pulse); c[i].pulse = -1; c[i].last = now() - lost + 500; } // closed: it has half a second to be back
 		}
 		if (wait[0].revents) {
-			int s = accept(door, NULL, NULL);
+			int s = accept4(door, NULL, NULL, SOCK_CLOEXEC);
 			struct timeval most = {2, 0};
 			setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &most, sizeof most);
 			Hello hello;
 			Copy *of = NULL;
 			if (all(s, &hello, sizeof hello, 0) && hello.secret == secret && hello.number < (uint32_t)copies) of = &c[hello.number];
-			if (of && hello.alive) { if (of->pulse >= 0) close(of->pulse); of->pulse = s; of->last = now(); }
-			else if (!of || of->state != WAITED_FOR) { all(s, "k", 1, 1); close(s); } // from a region that is over, or late with what another has answered: let it end
+			if (of && hello.alive) { if (of->pulse >= 0) hang_up(of->pulse); of->pulse = s; of->last = now(); }
+			else if (!of || of->state != WAITED_FOR) { all(s, "k", 1, 1); hang_up(s); } // from a region that is over, or late with what another has answered: let it end
 			else {
 				of->hello = hello; of->socket = s; of->back = now();
 				if (hello.refused) { why = of->hello.why; all(s, "k", 1, 1); break; }
@@ -449,10 +651,7 @@ as_a_copy:
 			if (state == WAITED_FOR && quiet < (c[i].last ? lost : lost + 20000)) continue; // a machine takes a while to start
 			if (++again > 2 * copies + 2) { why = "copies keep breaking off"; break; }
 			note("copy %d is lost, %.0f ms after the call; started again\n", i, now() - called);
-			if (c[i].thread) pthread_join(c[i].thread, NULL);
-			if (c[i].socket >= 0) close(c[i].socket);
-			if (c[i].pulse >= 0) close(c[i].pulse);
-			if (c[i].data && c[i].data != MAP_FAILED) munmap(c[i].data, c[i].hello.bytes + c[i].hello.chunks * sizeof(Chunk) + c[i].hello.said + PAGE);
+			drop(&c[i]);
 			c[i] = (Copy){.pulse = -1, .socket = -1, .started = now(), .tries = c[i].tries + 1};
 			if (local) { fflush(NULL); if (!fork()) { number = copy_here(i); goto as_a_copy; } }
 			else {
@@ -462,22 +661,22 @@ as_a_copy:
 			}
 		}
 	}
-	for (int i = 0; i < copies; i++) if (c[i].thread) pthread_join(c[i].thread, NULL);
+	for (int i = 0; i < copies; i++) if (c[i].thread) { pthread_join(c[i].thread, NULL); c[i].thread = 0; }
 	double heard_at = now() - called;
 	size_t changed = 0, sent = 0;
+	for (int i = 0; i < copies && !why; i++) if (c[i].hello.reductions != c[0].hello.reductions) why = "copies that reduced different things";
 	if (!why) why = merge(c, &changed, &sent);
-	if (!why && c[0].hello.reductions) { // once more here on one thread, with nothing to do but fold the copies' values in and store them
-		for (int i = 0; i < copies; i++) if (c[i].hello.reductions != c[0].hello.reductions) abort();
-		heard = c; phantom = 1;
-		extern void __kmpc_push_num_threads(void *, int32_t, int32_t); extern int32_t __kmpc_global_thread_num(void *);
-		((__typeof__(&__kmpc_push_num_threads))dlsym(RTLD_NEXT, "__kmpc_push_num_threads"))(loc, ((__typeof__(&__kmpc_global_thread_num))dlsym(RTLD_NEXT, "__kmpc_global_thread_num"))(loc), 1);
-		call((void *)real, loc, n, f, a);
-		phantom = 0;
+	if (!why) {
+		heard = c;
+		if (c[0].hello.reductions) { if (!fold_them(real, loc, n, f, a)) { fprintf(stderr, "tributary: no memory for a reduction\n"); abort(); } }
+		else if (pushed || bound) call(real, loc, 0, nothing, a); // libomp keeps a clause for the next region it sees
+		heard = NULL;
 	}
 	double done = now() - called;
-	if (!why) for (int i = 0; i < copies; i++) if (c[i].hello.said) {
-		char *text = c[i].data + c[i].hello.bytes + c[i].hello.chunks * sizeof(Chunk);
-		for (size_t at = 0; at < c[i].hello.said;) { ssize_t n = write(2, text + at, c[i].hello.said - at); if (n <= 0) break; at += n; }
+	if (!why) for (int i = 0; i < copies; i++) for (size_t at = 0; at < c[i].hello.said;) {
+		ssize_t wrote = write(2, c[i].data + size_of(&c[i].hello) - c[i].hello.said + at, c[i].hello.said - at);
+		if (wrote <= 0) break;
+		at += wrote;
 	}
 	note("region %d: %s%s; split %.0f ms, heard all %.0f ms, done %.0f ms; %zu bytes sent, %zu numbers of 4 bytes changed\n", regions, why ? "ran here: " : "merged", why ? why : "", split_at, heard_at, done, sent, changed);
 	if (!local && number != -2) {
@@ -486,22 +685,23 @@ as_a_copy:
 		for (int i = 0; i < copies; i++) if (c[i].state == HERE) at += snprintf(text + at, sizeof text - at, "%d_%s_%016llx_%d_%.0f_%.0f,", i, c[i].hello.who, (unsigned long long)c[i].hello.secret, c[i].hello.pid, c[i].back - called, c[i].merged - called);
 		until(text, body, sizeof body);
 	}
-	for (int i = 0; i < copies; i++) { if (c[i].socket >= 0) close(c[i].socket); if (c[i].pulse >= 0) close(c[i].pulse); if (c[i].data && c[i].data != MAP_FAILED) munmap(c[i].data, c[i].hello.bytes + c[i].hello.chunks * sizeof(Chunk) + c[i].hello.said + PAGE); }
+	for (int i = 0; i < copies; i++) drop(&c[i]);
 	if (local) while (waitpid(-1, NULL, WNOHANG) > 0);
 	__libc_free(c);
-	heard = NULL;
 	regions++;
-	if (why) call((void *)real, loc, n, f, a); // nothing here has changed, so it can simply run
-	in_region = 0;
+	number = -1;
+	if (why) call(real, loc, n, f, a); // nothing here has changed, so it can simply run
+	in_region = pushed = bound = 0;
 }
 
 /* Inside a region: each copy gets its share of a loop's iterations, and libomp shares that out among its threads. */
 
+static int empty(void) { return phantom || rehearsing; }
 static int sharing(void) { return number >= 0 || phantom; }
 
 #define SHARE(T, S) static int share_##T(T *from, T *to, S step) { /* 0 when it holds the loop's last iteration */ \
 	looped = 1; \
-	if (phantom) { *from = step > 0; *to = step > 0 ? 0 : 1; return 1; } \
+	if (empty()) { *from = step > 0; *to = step > 0 ? 0 : 1; return 1; } \
 	if (step > 0 ? *to < *from : *to > *from) return 0; \
 	uint64_t trip = step > 0 ? ((uint64_t)*to - (uint64_t)*from) / (uint64_t)step + 1 : ((uint64_t)*from - (uint64_t)*to) / (uint64_t)-(int64_t)step + 1; \
 	uint64_t first = (__uint128_t)trip * number / copies, end = (__uint128_t)trip * (number + 1) / copies; \
@@ -511,10 +711,13 @@ static int sharing(void) { return number >= 0 || phantom; }
 	return end != trip; }
 SHARE(int32_t, int32_t) SHARE(uint32_t, int32_t) SHARE(int64_t, int64_t) SHARE(uint64_t, int64_t)
 
+int omp_get_thread_num(void) { if (number >= 0 && PROGRAMS()) tell("a region that asks which thread it is on"); return REAL(omp_get_thread_num)(); }
+
+enum { MARKS = 3 << 29, CHUNKED = 33, STATIC = 34, ORDERED = 64 }; // libomp's kinds of schedule; the marks are for monotonic or not
 static __thread int not_last;
-extern int omp_get_num_threads(void), omp_get_thread_num(void);
 #define LOOPS(N, T, S) \
 	void __kmpc_dispatch_init_##N(void *l, int32_t g, int32_t kind, T from, T to, S step, S chunk) { \
+		if (number >= 0 && (kind & ~MARKS) >= ORDERED) tell("an ordered loop"); \
 		if (sharing()) not_last = share_##T(&from, &to, step); \
 		REAL(__kmpc_dispatch_init_##N)(l, g, kind, from, to, step, chunk); } \
 	int32_t __kmpc_dispatch_next_##N(void *l, int32_t g, int32_t *last, T *from, T *to, S *step) { \
@@ -522,64 +725,128 @@ extern int omp_get_num_threads(void), omp_get_thread_num(void);
 		if (sharing() && not_last && last) *last = 0; \
 		return more; } \
 	void __kmpc_for_static_init_##N(void *l, int32_t g, int32_t kind, int32_t *last, T *from, T *to, S *stride, S step, S chunk) { \
-		int plain = kind & ~(3 << 29); /* without the monotonic marks */ \
-		if (number >= 0 && plain == 33) { /* the program steps from chunk to chunk itself, to the end of the whole loop: deal the chunks to the threads of all copies */ \
-			int64_t threads = (int64_t)REAL(omp_get_num_threads)() * copies, me = (int64_t)REAL(omp_get_num_threads)() * number + REAL(omp_get_thread_num)(); \
-			uint64_t trip = step > 0 ? (*to < *from ? 0 : ((uint64_t)*to - (uint64_t)*from) / (uint64_t)step + 1) : (*to > *from ? 0 : ((uint64_t)*from - (uint64_t)*to) / (uint64_t)-(int64_t)step + 1); \
+		int plain = kind & ~MARKS; \
+		if (number >= 0 && !empty() && plain == CHUNKED) { /* the program steps from chunk to chunk itself, to the end of the whole loop: deal the chunks to the threads of all copies */ \
+			__int128 trip = step > 0 ? (*to < *from ? 0 : ((__int128)*to - *from) / step + 1) : (*to > *from ? 0 : ((__int128)*from - *to) / -(__int128)step + 1); \
 			if (chunk < 1) chunk = 1; \
+			__int128 size = chunk > trip && trip ? trip : chunk; \
+			int64_t threads = (int64_t)REAL(omp_get_num_threads)() * copies, me = (int64_t)REAL(omp_get_thread_num)() * copies + number; /* so that copies of different teams still share every chunk once */ \
+			__int128 most = sizeof(T) == 4 ? INT32_MAX : INT64_MAX, far = (threads * size + trip) * (step > 0 ? step : -(__int128)step), end = *to > 0 ? (__int128)*to : -(__int128)*to; \
+			if (far + end > most) tell("a loop whose chunks do not fit its numbers"); \
 			looped = 1; \
-			if (last) *last = trip && (int64_t)((trip - 1) / chunk % threads) == me; \
-			*from += (T)(me * chunk * step); *to = *from + (T)((chunk - 1) * step); *stride = (S)(threads * chunk * step); \
+			if (last) *last = trip && (trip - 1) / size % threads == me; \
+			*from += (T)(me * size * step); *to = *from + (T)((size - 1) * step); *stride = (S)(threads * size * step); \
 			return; } \
-		if (number >= 0 && plain != 34) tell("a kind of static loop it does not know"); \
+		if (number >= 0 && plain != STATIC && plain != CHUNKED) tell("a kind of static loop it does not know"); \
 		int cut = sharing() ? share_##T(from, to, step) : 0; \
 		REAL(__kmpc_for_static_init_##N)(l, g, kind, last, from, to, stride, step, chunk); \
 		if (cut && last) *last = 0; }
 LOOPS(4, int32_t, int32_t) LOOPS(4u, uint32_t, int32_t) LOOPS(8, int64_t, int64_t) LOOPS(8u, uint64_t, int64_t)
 
-static int32_t reduce(int32_t got, int32_t n, void *data, void (*fold)(void *, void *)) {
+typedef void Fold(void *, void *);
+__attribute__((noinline)) static int32_t reduce(int32_t got, int32_t n, void *data, Fold *fold) {
 	void **ours = data;
 	if (phantom) {
 		for (int i = 0; i < copies; i++) {
-			void *theirs[REDUCTIONS];
-			for (int k = 0; k < n; k++) if (!(theirs[k] = translate(&heard[i], heard[i].values[k]))) abort();
-			fold(ours, theirs);
+			char *p = heard[i].data; Chunk k;
+			for (uint64_t at = 0;; p += sizeof k + k.size) { memcpy(&k, p, sizeof k); if (++at == heard[i].hello.chunks) break; }
+			char *kept = __libc_malloc(k.size);
+			memcpy(kept, k.at, k.size); memcpy(k.at, p + sizeof k, k.size);
+			fold(ours, heard[i].values);
+			memcpy(k.at, kept, k.size);
+			__libc_free(kept);
 		}
 		return got;
 	}
 	if (got == 2) tell("a reduction by atomics");
 	if (got != 1) return got;
 	if (reductions || n > REDUCTIONS) tell("more than one reduction in a region");
-	reduction_at = (char *)((uintptr_t)__builtin_frame_address(0) & ~15ul);
-	if ((char *)ours[0] < reduction_at || (char *)ours[0] >= frame) tell("a reduction off the main thread's stack");
-	reductions = n;
-	reduction_size = frame - reduction_at;
-	reduction = __libc_malloc(reduction_size);
-	memcpy(reduction, reduction_at, reduction_size);
+	char *at = (char *)((uintptr_t)__builtin_frame_address(0) & ~15ul);
+	for (int i = 0; i < n; i++) if ((char *)ours[i] < at || (char *)ours[i] >= frame) tell("a reduction off the main thread's stack, or of an array of its own length");
+	size_t size = frame - at;
+	if (rehearsing) { // nothing has been done, so the values must be ones that change nothing: the original folds into such
+		char *kept = __libc_malloc(size), *top = __builtin_dwarf_cfa(); // all above this function's own frame
+		memcpy(kept, at, size);
+		fold(ours, ours);
+		if (memcmp(kept + (top - at), top, frame - top)) tell("a reduction that counts more than its loops");
+		return got;
+	}
+	reductions = n; reduction_at = at; reduction_size = size;
+	reduction = __libc_malloc(size);
+	memcpy(reduction, at, size);
 	memcpy(values, ours, n * sizeof *values);
 	return got;
 }
-void __kmpc_end_reduce_nowait(void *l, int32_t g, void *lock) { REAL(__kmpc_end_reduce_nowait)(l, g, lock); }
-void __kmpc_end_reduce(void *l, int32_t g, void *lock) { REAL(__kmpc_end_reduce)(l, g, lock); }
-int32_t __kmpc_reduce_nowait(void *l, int32_t g, int32_t n, size_t size, void *data, void (*fold)(void *, void *), void *lock) {
+extern void __kmpc_end_reduce_nowait(void *, int32_t, void *);
+int32_t __kmpc_reduce_nowait(void *l, int32_t g, int32_t n, size_t size, void *data, Fold *fold, void *lock) {
 	int32_t got = REAL(__kmpc_reduce_nowait)(l, g, n, size, data, fold, lock);
 	if (!sharing()) return got;
 	got = reduce(got, n, data, fold);
 	if (number >= 0 && got == 1) { REAL(__kmpc_end_reduce_nowait)(l, g, lock); return 0; } // the original stores it
 	return got;
 }
-int32_t __kmpc_reduce(void *l, int32_t g, int32_t n, size_t size, void *data, void (*fold)(void *, void *), void *lock) {
-	if (number >= 0) tell("a reduction that others wait for"); // it ends in a barrier
-	return REAL(__kmpc_reduce)(l, g, n, size, data, fold, lock);
+
+/* What needs the copies to meet, or to run once among them all, or keeps what it knows where the library does not look. */
+
+#define IN_NO_COPY(R, name, params, args, why) R name params { if (number >= 0 && PROGRAMS()) tell(why); return REAL(name) args; }
+#define IN_NO_PROGRAM(R, name, params, args, why) R name params { if (copies && PROGRAMS()) { if (number >= 0) tell(why); off = why; } return REAL(name) args; }
+IN_NO_COPY(int32_t, __kmpc_reduce, (void *l, int32_t g, int32_t n, size_t s, void *d, Fold *f, void *k), (l, g, n, s, d, f, k), "a reduction that others wait for")
+IN_NO_COPY(void, __kmpc_barrier, (void *l, int32_t g), (l, g), "a barrier inside a region")
+IN_NO_COPY(int32_t, __kmpc_cancel_barrier, (void *l, int32_t g), (l, g), "a barrier inside a region")
+IN_NO_COPY(int32_t, __kmpc_cancel, (void *l, int32_t g, int32_t k), (l, g, k), "a region that can be cancelled")
+IN_NO_COPY(int32_t, __kmpc_cancellationpoint, (void *l, int32_t g, int32_t k), (l, g, k), "a region that can be cancelled")
+IN_NO_COPY(int32_t, __kmpc_single, (void *l, int32_t g), (l, g), "a part for one thread")
+IN_NO_COPY(int32_t, __kmpc_master, (void *l, int32_t g), (l, g), "a part for one thread")
+IN_NO_COPY(int32_t, __kmpc_masked, (void *l, int32_t g, int32_t f), (l, g, f), "a part for one thread")
+IN_NO_COPY(void, __kmpc_ordered, (void *l, int32_t g), (l, g), "an ordered loop")
+IN_NO_COPY(void, __kmpc_doacross_init, (void *l, int32_t g, int32_t n, void *d), (l, g, n, d), "a loop whose iterations wait for each other")
+IN_NO_COPY(void *, __kmpc_omp_task_alloc, (void *l, int32_t g, int32_t f, size_t a, size_t b, void *e), (l, g, f, a, b, e), "tasks")
+IN_NO_COPY(void, __kmpc_sections_init, (void *l, int32_t g), (l, g), "sections")
+IN_NO_COPY(void, __kmpc_serialized_parallel, (void *l, int32_t g), (l, g), "a region inside a region")
+IN_NO_COPY(void, __kmpc_push_num_teams, (void *l, int32_t g, int32_t t, int32_t n), (l, g, t, n), "teams")
+IN_NO_COPY(void, __kmpc_critical, (void *l, int32_t g, void *k), (l, g, k), "a critical section")
+IN_NO_COPY(void, __kmpc_critical_with_hint, (void *l, int32_t g, void *k, uint32_t h), (l, g, k, h), "a critical section")
+IN_NO_COPY(void, omp_init_lock, (void *k), (k), "a lock")
+IN_NO_COPY(void, omp_set_lock, (void *k), (k), "a lock")
+IN_NO_COPY(int, omp_test_lock, (void *k), (k), "a lock")
+IN_NO_COPY(void, omp_set_nest_lock, (void *k), (k), "a lock")
+IN_NO_COPY(int, omp_test_nest_lock, (void *k), (k), "a lock")
+IN_NO_COPY(int, pthread_mutex_lock, (pthread_mutex_t *m), (m), "a lock")
+IN_NO_COPY(int, pthread_mutex_trylock, (pthread_mutex_t *m), (m), "a lock")
+IN_NO_COPY(int, pthread_rwlock_wrlock, (pthread_rwlock_t *m), (m), "a lock")
+IN_NO_COPY(int, pthread_rwlock_rdlock, (pthread_rwlock_t *m), (m), "a lock")
+IN_NO_COPY(int, pthread_spin_lock, (pthread_spinlock_t *m), (m), "a lock")
+IN_NO_COPY(int, rand, (void), (), "libc's random numbers")
+IN_NO_COPY(void, srand, (unsigned s), (s), "libc's random numbers")
+IN_NO_COPY(long, random, (void), (), "libc's random numbers")
+IN_NO_COPY(void, srandom, (unsigned s), (s), "libc's random numbers")
+IN_NO_COPY(double, drand48, (void), (), "libc's random numbers")
+IN_NO_COPY(long, lrand48, (void), (), "libc's random numbers")
+IN_NO_COPY(long, mrand48, (void), (), "libc's random numbers")
+IN_NO_COPY(void, srand48, (long s), (s), "libc's random numbers")
+IN_NO_COPY(char *, strtok, (char *s, const char *d), (s, d), "strtok, which remembers")
+IN_NO_COPY(int, setenv, (const char *n, const char *v, int o), (n, v, o), "the environment changed")
+IN_NO_COPY(int, putenv, (char *s), (s), "the environment changed")
+IN_NO_COPY(int, unsetenv, (const char *n), (n), "the environment changed")
+IN_NO_PROGRAM(int, pthread_create, (pthread_t *t, const pthread_attr_t *a, void *(*f)(void *), void *x), (t, a, f, x), "it has threads of its own")
+IN_NO_PROGRAM(void *, __kmpc_threadprivate_cached, (void *l, int32_t g, void *d, size_t n, void ***c), (l, g, d, n, c), "it has thread-local variables")
+IN_NO_PROGRAM(void *, sbrk, (intptr_t by), (by), "it moves the end of its data")
+IN_NO_PROGRAM(int, brk, (void *to), (to), "it moves the end of its data")
+IN_NO_PROGRAM(void *, shmat, (int id, const void *at, int f), (id, at, f), "it shares memory")
+IN_NO_PROGRAM(void *, omp_alloc, (size_t n, uintptr_t a), (n, a), "it allocates from libomp")
+IN_NO_PROGRAM(void *, omp_calloc, (size_t n, size_t s, uintptr_t a), (n, s, a), "it allocates from libomp")
+IN_NO_PROGRAM(void *, omp_aligned_alloc, (size_t l, size_t n, uintptr_t a), (l, n, a), "it allocates from libomp")
+IN_NO_PROGRAM(void *, omp_aligned_calloc, (size_t l, size_t n, size_t s, uintptr_t a), (l, n, s, a), "it allocates from libomp")
+IN_NO_PROGRAM(void *, omp_realloc, (void *p, size_t n, uintptr_t a, uintptr_t b), (p, n, a, b), "it allocates from libomp")
+IN_NO_PROGRAM(void *, __kmpc_alloc, (int g, size_t n, uintptr_t a), (g, n, a), "it allocates from libomp")
+IN_NO_PROGRAM(void *, __kmpc_aligned_alloc, (int g, size_t l, size_t n, uintptr_t a), (g, l, n, a), "it allocates from libomp")
+IN_NO_PROGRAM(void *, kmp_malloc, (size_t n), (n), "it allocates from libomp")
+IN_NO_PROGRAM(void *, kmp_calloc, (size_t n, size_t s), (n, s), "it allocates from libomp")
+IN_NO_PROGRAM(void *, kmp_aligned_malloc, (size_t n, size_t l), (n, l), "it allocates from libomp")
+void *mremap(void *at, size_t from, size_t to, int flags, ...) {
+	va_list v; va_start(v, flags); void *where = flags & MREMAP_FIXED ? va_arg(v, void *) : NULL; va_end(v);
+	if (copies && PROGRAMS()) { if (number >= 0) tell("memory mapped inside a region"); off = "it moves its mappings"; }
+	return (void *)syscall(SYS_mremap, at, from, to, flags, where);
 }
 
-/* What needs the copies to meet, or to run once among them all. */
-#define NOT_HERE(R, name, params, args, why) R name params { if (number >= 0) tell(why); return REAL(name) args; }
-NOT_HERE(void, __kmpc_barrier, (void *l, int32_t g), (l, g), "a barrier inside a region")
-NOT_HERE(int32_t, __kmpc_cancel_barrier, (void *l, int32_t g), (l, g), "a barrier inside a region")
-NOT_HERE(int32_t, __kmpc_single, (void *l, int32_t g), (l, g), "a part for one thread")
-NOT_HERE(int32_t, __kmpc_master, (void *l, int32_t g), (l, g), "a part for one thread")
-NOT_HERE(int32_t, __kmpc_masked, (void *l, int32_t g, int32_t f), (l, g, f), "a part for one thread")
-NOT_HERE(void, __kmpc_ordered, (void *l, int32_t g), (l, g), "an ordered loop")
-NOT_HERE(void *, __kmpc_omp_task_alloc, (void *l, int32_t g, int32_t f, size_t a, size_t b, void *e), (l, g, f, a, b, e), "tasks")
-NOT_HERE(void, __kmpc_sections_init, (void *l, int32_t g), (l, g), "sections")
+#pragma clang attribute pop

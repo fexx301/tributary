@@ -8,6 +8,7 @@ const COPY = /^round-(\d+)-copy-(\d+)(?:-try-\d+)?-of-(mch_\w+)$/;
 
 export function serve({ runtime, control, listen, port = 80, log = console.log, host = hostname() }) {
   const rounds = new Map(); // `${original's id} ${round}` -> what is known of that fork
+  const early = new Map(); // a machine's id -> whether its early point is done with
 
   async function fork(round) {
     const client = await control;
@@ -24,6 +25,15 @@ export function serve({ runtime, control, listen, port = 80, log = console.log, 
     await Promise.all(Array.from({ length: wanted }, (_, copy) => place(round, copy, 0, workers.length ? workers[(from + copy) % workers.length] : undefined)));
     at("copies placed");
     round.placed = true;
+  }
+
+  // A program says at its start that it will fork. The first point of a machine saves all of its memory, a later one what
+  // changed since: so one is taken now, while the program still loads, and given up once it is in the pool.
+  async function soon(id) {
+    const client = await control, asked = performance.now();
+    const point = await client.machine.capture(id, { name: "early" }, { wait: true });
+    await client.point.remove(point);
+    log(JSON.stringify({ early: id, ms: Math.round(performance.now() - asked) }));
   }
 
   async function place(round, copy, tried, on) {
@@ -89,6 +99,10 @@ export function serve({ runtime, control, listen, port = 80, log = console.log, 
       const [, of, copy] = COPY.exec(caller.name ?? "") ?? [];
       if (copy !== undefined) return url.pathname === "/role" && Number(of) === number ? say(`copy ${copy} ${caller.id}@${host}`) : say("a copy forks nothing", 409);
       const round = rounds.get(`${caller.id} ${number}`);
+      if (url.pathname === "/soon") {
+        if (!early.has(caller.id)) { early.set(caller.id, false); soon(caller.id).catch(failed("early point")).finally(() => early.set(caller.id, true)); }
+        return say(early.get(caller.id) ? "yes" : "no");
+      }
       if (url.pathname === "/fork") {
         if (!round) {
           const wanted = Number(url.searchParams.get("copies"));

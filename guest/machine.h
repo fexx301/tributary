@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/socket.h>
+#include <sys/syscall.h>
 #include <sys/time.h>
 #include <time.h>
 #include <unistd.h>
@@ -13,19 +14,34 @@ static char who[104];       // in a copy: its machine and the server it woke on
 
 static double now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
 
+// System calls made from here and not from libc: tributary.c lets a copy make these alone, by where they come from.
+static inline __attribute__((always_inline)) long sys(long n, long a, long b, long c, long d, long e, long f) {
+#if defined __x86_64__
+	register long r10 __asm__("r10") = d, r8 __asm__("r8") = e, r9 __asm__("r9") = f;
+	__asm__ volatile("syscall" : "+a"(n) : "D"(a), "S"(b), "d"(c), "r"(r10), "r"(r8), "r"(r9) : "rcx", "r11", "memory");
+	return n;
+#elif defined __aarch64__
+	register long x8 __asm__("x8") = n, x0 __asm__("x0") = a, x1 __asm__("x1") = b, x2 __asm__("x2") = c, x3 __asm__("x3") = d, x4 __asm__("x4") = e, x5 __asm__("x5") = f;
+	__asm__ volatile("svc 0" : "+r"(x0) : "r"(x8), "r"(x1), "r"(x2), "r"(x3), "r"(x4), "r"(x5) : "memory");
+	return x0;
+#endif
+}
+static void hang_up(int s) { sys(SYS_close, s, 0, 0, 0, 0, 0); }
+
 static int dial(const struct sockaddr_in *to, int ms) {
-	int s = socket(AF_INET, SOCK_STREAM, 0);
+	int s = sys(SYS_socket, AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0, 0, 0, 0);
 	struct timeval limit = {ms / 1000, ms % 1000 * 1000};
-	setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &limit, sizeof limit);
-	setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, &limit, sizeof limit);
-	if (!connect(s, (const struct sockaddr *)to, sizeof *to)) return s;
-	close(s);
+	if (s < 0) return -1;
+	sys(SYS_setsockopt, s, SOL_SOCKET, SO_RCVTIMEO, (long)&limit, sizeof limit, 0);
+	sys(SYS_setsockopt, s, SOL_SOCKET, SO_SNDTIMEO, (long)&limit, sizeof limit, 0);
+	if (!sys(SYS_connect, s, (long)to, sizeof *to, 0, 0, 0)) return s;
+	hang_up(s);
 	return -1;
 }
 
 static int all(int s, void *at, size_t n, int sending) {
 	for (char *p = at; n;) {
-		ssize_t did = sending ? send(s, p, n, MSG_NOSIGNAL) : recv(s, p, n, 0);
+		long did = sys(sending ? SYS_sendto : SYS_recvfrom, s, (long)p, n, sending ? MSG_NOSIGNAL : 0, 0, 0);
 		if (did <= 0) return 0;
 		p += did; n -= did;
 	}
@@ -41,12 +57,12 @@ static int ask(const char *path, char *body, size_t room) {
 	int got = -1, have = 0, n = snprintf(text, sizeof text, "GET %s HTTP/1.0\r\n\r\n", path), s = dial(&to, 100);
 	if (s < 0) return -1;
 	if (all(s, text, n, 1)) {
-		while (have < (int)sizeof text - 1 && (n = recv(s, text + have, sizeof text - 1 - have, 0)) > 0) have += n;
+		while (have < (int)sizeof text - 1 && (n = sys(SYS_recvfrom, s, (long)(text + have), sizeof text - 1 - have, 0, 0, 0)) > 0) have += n;
 		text[have] = 0;
 		char *start = strstr(text, "\r\n\r\n");
 		if (n == 0 && start && !strncmp(text + 9, "200", 3)) got = snprintf(body, room, "%s", start + 4);
 	}
-	close(s);
+	hang_up(s);
 	return got;
 }
 
