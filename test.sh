@@ -48,13 +48,17 @@ command = ["/node", "/var/lib/virtax/services/host/tributary/files/service.mjs"]
 variables = { VIRTAX_API = "$addr", VIRTAX_API_KEY = { store = "$store", name = "key" } }
 TOML
 ./virtax-install up cluster.toml > install-2.log 2>&1 || { tail -30 install-2.log; exit 1; }
-for _ in $(seq 60); do curl -s -m 2 -o /dev/null "http://$service/" && break; sleep 1; done
+log=/var/lib/virtax/services/host/tributary/log
+trap 'code=$?; [ $code = 0 ] || { echo "== the host service said"; sudo tail -n 20 $log || true; }' EXIT
+up=; for _ in $(seq 60); do curl -s -m 2 -o /dev/null "http://$service/" && { up=1; break; }; sleep 1; done
+[ -n "$up" ] || { echo "the host service does not answer"; exit 1; }
 
 echo "== $rounds rounds of machine_fork($copies)"
 net=$(vx network create --name tributary --json | jq -r .id)
-boot=$(vx disk from-image "$addr:5000/guest:1" --name guest --json | jq -r .id); vx disk wait "$boot"
+# virtax fetches a disk from a private address only for a registry it keeps a credential for; this one asks for none
+credential=$(printf none | vx registry-credential create "$addr:5000" --username none --password-stdin --name here --json | jq -r .id)
+boot=$(vx disk from-image "$addr:5000/guest:1" --credentials "$credential" --name guest --json | jq -r .id); vx disk wait "$boot"
 machine=$(vx machine create "$boot" --name original --cpus 1 --memory 256M --net "eth0=$net" --wait --json -- /bin/fork "$service" "$rounds" "$copies" | jq -r .id)
-log=/var/lib/virtax/services/host/tributary/log
 for _ in $(seq "${WAIT:-240}"); do
   [ "$(sudo grep -c '"round"' $log || true)" -ge "$rounds" ] && break; sleep 1
 done
