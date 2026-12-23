@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# The power of worker-1 is cut while a program's copy works there. Runs on ctl after speed.sh has built the images.
+# The pass rule: the same checksum as without the cut, merged and not run at home, and the original never restarted.
+set -euo pipefail
+cd "$(dirname "$0")"
+registry=${REGISTRY:-10.20.0.201:5000} architecture=${ARCHITECTURE:-arm64} processors=${PROCESSORS:-4} lookups=${LOOKUPS:-17000000} after=${AFTER:-10}
+. ./lib.sh
+. ~/v/env
+net=$(vx network create --name crash --json | jq -r .id)
+credential=$(printf none | vx registry-credential create "$registry" --username none --password-stdin --name crash --json | jq -r .id)
+boot=$(vx disk from-image "$registry/xsbench:1" --architecture "$architecture" --credentials "$credential" --json | jq -r .id); vx disk wait "$boot" >/dev/null 2>&1
+machine=$(timeout 90 vx machine create "$boot" --name program --on worker-0 --cpus "$processors" --memory "${MEMORY:-2G}" --net "eth0=$net" --wait --json -- sleep 1000000 | jq -r .id)
+bench() { timeout "${LIMIT:-300}" vx machine exec "$machine" --no-terminal -- env KMP_AFFINITY=disabled "$@" LD_LIBRARY_PATH=/l /l/loader /XSBench -t "$processors" -m event -s "${SIZE:-large}" -G nuclide -l "$lookups" 2>&1 | grep -E 'tributary|Runtime|checksum' || true; }
+mkdir -p work; up() { vx machine exec "$machine" --no-terminal -- cat /proc/uptime | cut -d. -f1; }
+echo "== without a cut"; bench | tee work/crash-alone.txt; before=$(up); start=$SECONDS
+echo "== power of worker-1 cut $after s into the run"
+bench LD_PRELOAD=/tributary.so LD_BIND_NOW=1 TRIBUTARY=2 "TRIBUTARY_SERVICE=$service" TRIBUTARY_STATS=1 "TRIBUTARY_LIMIT=${LIMIT:-300}" > work/crash-cut.txt & run=$!
+sleep "$after"; vx machine list | cut -c1-120; ssh -n -o ConnectTimeout=5 "ubuntu@${SECOND:-10.20.0.203}" 'sudo sh -c "echo 1 > /proc/sys/kernel/sysrq; echo b > /proc/sysrq-trigger"' >/dev/null 2>&1 || true; echo "cut at $((SECONDS - start)) s"
+wait $run; cat work/crash-cut.txt
+sum() { sed -n 's/^Verification checksum: *\([0-9]*\).*/\1/p' "$1"; }
+after_all=$(up); ssh -n "ubuntu@${FIRST:-10.20.0.202}" 'sudo tail -4 /var/lib/virtax/services/host/tributary/log' | grep -E '"again"|"left"|"right"' | cut -c1-700 | tee work/crash-service.jsonl
+[ "$(sum work/crash-alone.txt)" = "$(sum work/crash-cut.txt)" ] && grep -q 'started again' work/crash-cut.txt && grep -q ': merged' work/crash-cut.txt && [ "$after_all" -gt "$before" ] && echo PASSED || { echo "NOT PASSED"; exit 1; }

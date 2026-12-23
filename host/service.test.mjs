@@ -30,6 +30,15 @@ async function round({ spoil = {} } = {}) {
   const machines = (await client.machine.list()).filter((m) => m.id !== original.id);
   assert.equal(machines.length, 3, JSON.stringify(lines));
   assert.equal(await ask(machines[0], "/fork?round=1&copies=3"), "a copy forks nothing");
+  if (spoil.lose) { // copy 1 is lost: another takes its number, on another worker, once however often it is asked for
+    await ask(original, "/again?round=0&number=1&try=1");
+    await ask(original, "/again?round=0&number=1&try=1");
+    let more = [];
+    for (let i = 0; i < 300 && more.length < 4; i++) { more = (await client.machine.list()).filter((m) => m.id !== original.id); await new Promise((r) => setTimeout(r, 10)); }
+    assert.equal(more.length, 4, JSON.stringify(lines));
+    const late = machines.findIndex((m) => m.name.startsWith("round-0-copy-1-of"));
+    machines[late] = more.find((m) => m.name.startsWith("round-0-copy-1-try-1-of"));
+  }
   const said = [];
   for (const machine of machines) {
     const [, number, who] = (await ask(machine, "/role?round=0")).split(" ");
@@ -38,7 +47,7 @@ async function round({ spoil = {} } = {}) {
   }
   await ask(original, `/done?round=0&secret=aa&pid=7&returned=4&copies=${said.join(",")}&back=5&merged=6&wrong=${spoil.wrong ?? 0}`);
   await until(original, "/cleared?round=0", "yes");
-  assert.equal((await client.machine.list()).length, 1);
+  assert.equal((await client.machine.list()).length, 1); // the lost one too
   server.close(); await client.close(); await cluster.close();
   return lines;
 }
@@ -46,6 +55,11 @@ async function round({ spoil = {} } = {}) {
 test("a fork is made once, numbered, checked and cleared", async () => {
   const lines = await round();
   assert.equal(lines.length, 1); assert.equal(lines[0].right, true, JSON.stringify(lines[0]));
+});
+test("a lost copy is started again, once, and its answer counts", async () => {
+  const lines = await round({ spoil: { lose: true } });
+  assert.equal(lines.filter((line) => line.again === 1).length, 1);
+  assert.equal(lines.find((line) => "right" in line).right, true, JSON.stringify(lines));
 });
 for (const [what, spoil] of [["lost its memory", { secret: true }], ["woke on another server than the cluster says", { host: true }], ["sent a wrong word", { wrong: 1 }]])
   test(`not right: a copy ${what}`, async () => assert.equal((await round({ spoil }))[0].right, false));

@@ -5,14 +5,19 @@
 //   TRIBUTARY_SERVICE=10.64.255.200 the host service. "fork" makes copies of the process instead, to test the merge
 //   TRIBUTARY_WORD=4                two copies may change the two halves of 8 bytes: only for a program that changes no
 //                                   8-byte number from several threads. Without it, 4-byte numbers side by side can collide
+//   TRIBUTARY_LOST=3000             ms without a sign of life after which a copy is started again, from the same point
 //   TRIBUTARY_STATS=1               a line for each region on standard error
 //
 // The original waits while the copies run, so its memory is what they all started from. Each copy sends the pages it wrote.
 // The original finds the 8-byte words each one changed. If no word was changed by two, all of it is applied; else nothing
 // is, and the region runs here as if this library were not there. Whatever the library cannot vouch for goes the same way.
+//
+// A copy says every 300 ms that it lives. One that stops, with its machine, its server or the network, is started again
+// elsewhere: the original has not changed, so the new one does the very same. The first whole answer for a number counts.
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <errno.h>
+#include <poll.h>
 #include <link.h>
 #include <pthread.h>
 #include <signal.h>
@@ -27,9 +32,15 @@ enum { MOST = 16, PORT = 7001, PAGE = 4096, REDUCTIONS = 64 };
 #define PART (64ul << 30)
 
 typedef void Micro(int32_t *, int32_t *, ...);
-typedef struct { uint32_t number, pid, refused, reductions; uint64_t secret, chunks, bytes, used; char who[104], why[64]; } Hello;
+typedef struct { uint32_t number, pid, refused, reductions, alive; uint64_t secret, chunks, bytes, used; char who[104], why[64]; } Hello;
 typedef struct { char *at; size_t size; } Chunk; // then its bytes
-typedef struct { Hello hello; char *data; char *values[REDUCTIONS]; double back, merged; int socket, right; pthread_t thread; } Copy;
+enum { WAITED_FOR, SENDING, HERE, BROKE_OFF };
+typedef struct {
+	Hello hello; char *data; char *values[REDUCTIONS]; double back, merged; int socket; pthread_t thread;
+	int state;             // the thread that hears its answer sets the last two
+	int pulse, tries;      // the connection it says it lives on, or -1; how often it was started
+	double started, last;  // when it was asked for, and the last sign of life
+} Copy;
 
 static int copies, local, stats, port = PORT, word = 8;
 static int number = -1, in_region, phantom; // number: in a copy, its own
@@ -142,8 +153,18 @@ static void track(void) {
 
 /* From a copy to the original. */
 
-static char *reduction, *reduction_at, *values[REDUCTIONS]; static size_t reduction_size; static int reductions;
 static uint64_t secret;
+
+static void *live(void *unused) {
+	Hello hello = {.number = number, .pid = getpid(), .secret = secret, .alive = 1};
+	for (int s;; close(s), usleep(50000)) {
+		while ((s = dial(&original, 2000)) < 0) { if (local && getppid() == 1) _exit(0); usleep(50000); }
+		if (all(s, &hello, sizeof hello, 1)) while (all(s, "l", 1, 1)) usleep(300000);
+	}
+	return unused;
+}
+
+static char *reduction, *reduction_at, *values[REDUCTIONS]; static size_t reduction_size; static int reductions;
 
 static int put(int s, void *at, size_t size) { Chunk c = {at, size}; return all(s, &c, sizeof c, 1) && all(s, at, size, 1); }
 
@@ -182,12 +203,15 @@ static _Noreturn void tell(const char *refused) { // sends what this copy did, o
 
 static void *hear(void *of) { // one copy's connection, each on a thread of its own
 	Copy *c = of;
-	if (!all(c->socket, c->values, sizeof c->values, 0)) return NULL;
+	int state = BROKE_OFF;
+	if (!all(c->socket, c->values, sizeof c->values, 0)) goto end;
 	size_t size = c->hello.bytes + c->hello.chunks * sizeof(Chunk);
 	c->data = mmap(NULL, size + PAGE, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
-	if (c->data == MAP_FAILED || !all(c->socket, c->data, size, 0) || !all(c->socket, "k", 1, 1)) return NULL;
+	if (c->data == MAP_FAILED || !all(c->socket, c->data, size, 0) || !all(c->socket, "k", 1, 1)) goto end;
 	c->merged = now();
-	c->right = 1;
+	state = HERE;
+end:
+	__atomic_store_n(&c->state, state, __ATOMIC_RELEASE);
 	return NULL;
 }
 
@@ -254,6 +278,8 @@ static void call(void (*to)(void *, int32_t, Micro *, ...), void *loc, int n, Mi
 	to(loc, n, f, a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], a[10], a[11], a[12], a[13], a[14], a[15], a[16], a[17], a[18], a[19], a[20], a[21], a[22], a[23]);
 }
 
+static int copy_here(int i) { snprintf(who, sizeof who, "mch_local%d@here", i); return i; }
+
 static int split(void) { // -1 in the original, else this copy's number
 	struct sockaddr_in any = {.sin_family = AF_INET, .sin_port = htons(port)};
 	int one = 1;
@@ -273,7 +299,7 @@ static int split(void) { // -1 in the original, else this copy's number
 	}
 	if (!local) return machine_fork(round_number, copies);
 	fflush(NULL);
-	for (int i = 0; i < copies; i++) if (!fork()) { snprintf(who, sizeof who, "mch_local%d@here", i); return i; }
+	for (int i = 0; i < copies; i++) if (!fork()) return copy_here(i);
 	return -1;
 }
 
@@ -293,8 +319,11 @@ __attribute__((noinline)) void __kmpc_fork_call(void *loc, int32_t n, Micro *f, 
 	fclose(random);
 	round_number = secret >> 34; // not a count: a second program on this machine would begin at 0 again, and be told that fork was made
 	number = split();
-	if (number >= 0) { // a copy
+as_a_copy:
+	if (number >= 0) {
 		close(door);
+		pthread_t pulse;
+		pthread_create(&pulse, NULL, live, NULL);
 		part = number + 1;
 		looped = 0;
 		track();
@@ -304,24 +333,59 @@ __attribute__((noinline)) void __kmpc_fork_call(void *loc, int32_t n, Micro *f, 
 	const char *why = number == -2 ? "no way to listen for the copies" : NULL;
 	double split_at = now() - called;
 	Copy *c = __libc_calloc(copies, sizeof *c);
-	double limit = now() + 1e3 * (getenv("TRIBUTARY_LIMIT") ? atoi(getenv("TRIBUTARY_LIMIT")) : 900);
-	int here = 0;
-	while (!why && here < copies) { // shortcut: a copy that died is waited for until the limit; start it again from the point instead
-		struct timeval most = {1, 0};
-		setsockopt(door, SOL_SOCKET, SO_RCVTIMEO, &most, sizeof most);
-		int s = accept(door, NULL, NULL);
-		if (s < 0) { if (now() > limit) why = "a copy did not answer in time"; continue; }
-		most.tv_sec = 20;
-		setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &most, sizeof most);
-		Hello hello;
-		if (!all(s, &hello, sizeof hello, 0)) { close(s); continue; }
-		if (hello.secret != secret || hello.number >= (uint32_t)copies || c[hello.number].socket) { all(s, "k", 1, 1); close(s); continue; } // from a region that is over: let it end
-		Copy *of = &c[hello.number];
-		of->hello = hello; of->socket = s; of->back = now(); here++;
-		if (hello.refused) { why = of->hello.why; all(s, "k", 1, 1); break; }
-		pthread_create(&of->thread, NULL, hear, of);
+	double limit = now() + 1e3 * (getenv("TRIBUTARY_LIMIT") ? atoi(getenv("TRIBUTARY_LIMIT")) : 900), lost = getenv("TRIBUTARY_LOST") ? atoi(getenv("TRIBUTARY_LOST")) : 3000;
+	for (int i = 0; i < copies; i++) c[i].pulse = c[i].socket = -1, c[i].started = now();
+	for (int here = 0, again = 0; !why && here < copies;) {
+		struct pollfd wait[MOST + 1] = {{.fd = door, .events = POLLIN}};
+		for (int i = 0; i < copies; i++) wait[i + 1] = (struct pollfd){.fd = c[i].pulse, .events = POLLIN};
+		poll(wait, copies + 1, 200);
+		if (now() > limit) { why = "the copies did not answer in time"; break; }
+		for (int i = 0; i < copies; i++) if (c[i].pulse >= 0 && wait[i + 1].revents) {
+			char some[64];
+			if (recv(c[i].pulse, some, sizeof some, MSG_DONTWAIT) > 0) c[i].last = now();
+			else { close(c[i].pulse); c[i].pulse = -1; c[i].last = now() - lost + 500; } // closed: it has half a second to be back
+		}
+		if (wait[0].revents) {
+			int s = accept(door, NULL, NULL);
+			struct timeval most = {2, 0};
+			setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &most, sizeof most);
+			Hello hello;
+			Copy *of = NULL;
+			if (all(s, &hello, sizeof hello, 0) && hello.secret == secret && hello.number < (uint32_t)copies) of = &c[hello.number];
+			if (of && hello.alive) { if (of->pulse >= 0) close(of->pulse); of->pulse = s; of->last = now(); }
+			else if (!of || of->state != WAITED_FOR) { all(s, "k", 1, 1); close(s); } // from a region that is over, or late with what another has answered: let it end
+			else {
+				of->hello = hello; of->socket = s; of->back = now();
+				if (hello.refused) { why = of->hello.why; all(s, "k", 1, 1); break; }
+				most.tv_sec = 5;
+				setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &most, sizeof most);
+				of->state = SENDING;
+				pthread_create(&of->thread, NULL, hear, of);
+			}
+		}
+		here = 0;
+		for (int i = 0; i < copies; i++) {
+			int state = __atomic_load_n(&c[i].state, __ATOMIC_ACQUIRE);
+			if (state == HERE) { here++; continue; }
+			if (state == SENDING) continue;
+			double quiet = now() - (c[i].last ? c[i].last : c[i].started);
+			if (state == WAITED_FOR && quiet < (c[i].last ? lost : lost + 20000)) continue; // a machine takes a while to start
+			if (++again > 2 * copies + 2) { why = "copies keep breaking off"; break; }
+			note("copy %d is lost, %.0f ms after the call; started again\n", i, now() - called);
+			if (c[i].thread) pthread_join(c[i].thread, NULL);
+			if (c[i].socket >= 0) close(c[i].socket);
+			if (c[i].pulse >= 0) close(c[i].pulse);
+			if (c[i].data && c[i].data != MAP_FAILED) munmap(c[i].data, c[i].hello.bytes + c[i].hello.chunks * sizeof(Chunk) + PAGE);
+			c[i] = (Copy){.pulse = -1, .socket = -1, .started = now(), .tries = c[i].tries + 1};
+			if (local) { fflush(NULL); if (!fork()) { number = copy_here(i); goto as_a_copy; } }
+			else {
+				char text[96], body[64];
+				snprintf(text, sizeof text, "/again?round=%d&number=%d&try=%d", round_number, i, c[i].tries);
+				until(text, body, sizeof body);
+			}
+		}
 	}
-	for (int i = 0; i < copies; i++) if (c[i].thread) { pthread_join(c[i].thread, NULL); if (!why && !c[i].right) why = "a copy broke off"; }
+	for (int i = 0; i < copies; i++) if (c[i].thread) pthread_join(c[i].thread, NULL);
 	double heard_at = now() - called;
 	size_t changed = 0, sent = 0;
 	if (!why) why = merge(c, &changed, &sent);
@@ -338,10 +402,10 @@ __attribute__((noinline)) void __kmpc_fork_call(void *loc, int32_t n, Micro *f, 
 	if (!local && number != -2) {
 		char text[3900], body[64];
 		int at = snprintf(text, sizeof text, "/done?round=%d&secret=%016llx&pid=%d&returned=%.0f&back=%.0f&merged=%.0f&wrong=0&copies=", round_number, (unsigned long long)secret, getpid(), split_at, heard_at, done);
-		for (int i = 0; i < copies; i++) if (c[i].socket) at += snprintf(text + at, sizeof text - at, "%d_%s_%016llx_%d_%.0f_%.0f,", i, c[i].hello.who, (unsigned long long)c[i].hello.secret, c[i].hello.pid, c[i].back - called, c[i].merged - called);
+		for (int i = 0; i < copies; i++) if (c[i].state == HERE) at += snprintf(text + at, sizeof text - at, "%d_%s_%016llx_%d_%.0f_%.0f,", i, c[i].hello.who, (unsigned long long)c[i].hello.secret, c[i].hello.pid, c[i].back - called, c[i].merged - called);
 		until(text, body, sizeof body);
 	}
-	for (int i = 0; i < copies; i++) { if (c[i].socket) close(c[i].socket); if (c[i].data) munmap(c[i].data, c[i].hello.bytes + c[i].hello.chunks * sizeof(Chunk) + PAGE); }
+	for (int i = 0; i < copies; i++) { if (c[i].socket >= 0) close(c[i].socket); if (c[i].pulse >= 0) close(c[i].pulse); if (c[i].data && c[i].data != MAP_FAILED) munmap(c[i].data, c[i].hello.bytes + c[i].hello.chunks * sizeof(Chunk) + PAGE); }
 	if (local) while (waitpid(-1, NULL, WNOHANG) > 0);
 	__libc_free(c);
 	heard = NULL;

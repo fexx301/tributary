@@ -4,7 +4,7 @@
 import { createServer } from "node:http";
 import { hostname } from "node:os";
 
-const COPY = /^round-(\d+)-copy-(\d+)-of-(mch_\w+)$/;
+const COPY = /^round-(\d+)-copy-(\d+)(?:-try-\d+)?-of-(mch_\w+)$/;
 
 export function serve({ runtime, control, listen, port = 80, log = console.log, host = hostname() }) {
   const rounds = new Map(); // `${original's id} ${round}` -> what is known of that fork
@@ -20,17 +20,38 @@ export function serve({ runtime, control, listen, port = 80, log = console.log, 
     const from = Math.max(0, workers.indexOf(round.on));
     round.point = await client.machine.capture(original, { name: `round ${number}` }, { wait: true });
     at("point ready");
-    await Promise.all(Array.from({ length: wanted }, async (_, copy) => {
-      const on = workers.length ? workers[(from + copy) % workers.length] : undefined;
-      const disk = await client.disk.copy(round.point.disks.boot, {}, { wait: true });
-      const machine = await client.machine.create({
-        name: `round-${number}-copy-${copy}-of-${original}`, from: await client.image.point(round.point, { disk }),
-        devices: [client.machine.device.net({ name: "eth0", network })], ...(on && { on }),
-      });
-      round.made.push({ id: machine.id, copy, on });
-    }));
+    round.network = network;
+    await Promise.all(Array.from({ length: wanted }, (_, copy) => place(round, copy, 0, workers.length ? workers[(from + copy) % workers.length] : undefined)));
     at("copies placed");
     round.placed = true;
+  }
+
+  async function place(round, copy, tried, on) {
+    const client = await control;
+    const { number, original, point, network } = round;
+    const disk = await client.disk.copy(point.disks.boot, {}, { wait: true });
+    const machine = await client.machine.create({
+      name: `round-${number}-copy-${copy}${tried ? `-try-${tried}` : ""}-of-${original}`, from: await client.image.point(point, { disk }),
+      devices: [client.machine.device.net({ name: "eth0", network })], ...(on && { on }),
+    });
+    round.made.push({ id: machine.id, copy, on, tried });
+  }
+
+  // The original has not heard from a copy. Another takes its number, from the same point, on a worker that has not lost
+  // this one yet: the original's own if there is no other. The point is in the pool, so no lost worker takes it along.
+  async function again(round, copy, tried) {
+    const client = await control;
+    const lost = new Set(round.made.filter((made) => made.copy === copy).map((made) => made.on));
+    const workers = (await client.node.list()).filter((node) => node.kind === "worker" && node.health === "alive").map((node) => node.name).sort();
+    const on = workers.find((name) => !lost.has(name) && name !== round.on) ?? round.on;
+    await place(round, copy, tried, on);
+    log(JSON.stringify({ round: round.number, again: copy, tried, lost_on: [...lost], on, ms: Math.round(performance.now() - round.asked) }));
+  }
+
+  async function clearOne(client, id) { // a machine on a worker that is gone cannot be stopped until the worker is back
+    const signal = AbortSignal.timeout(10_000);
+    await client.machine.stop(id, { force: true, wait: true, signal });
+    await client.machine.remove(id, { disks: "all" });
   }
 
   async function finish(round, asked) {
@@ -50,10 +71,8 @@ export function serve({ runtime, control, listen, port = 80, log = console.log, 
       });
     log(JSON.stringify({ round: number, right, back_ms: Number(asked.get("back")), merged_ms: Number(asked.get("merged")),
       returned_ms: Number(asked.get("returned")), wrong_words: Number(asked.get("wrong")), elsewhere: copies.filter((c) => c.on !== on).length, steps, original, on, copies }));
-    await Promise.all(made.map(async ({ id }) => {
-      await client.machine.stop(id, { force: true, wait: true });
-      await client.machine.remove(id, { disks: "all" });
-    }));
+    const left = (await Promise.allSettled(made.map(({ id }) => clearOne(client, id)))).flatMap((done, i) => done.status === "rejected" ? [made[i].id] : []);
+    if (left.length) log(JSON.stringify({ round: number, left, why: "on a worker that does not answer" }));
     await client.point.remove(round.point);
     round.cleared = true;
   }
@@ -82,6 +101,13 @@ export function serve({ runtime, control, listen, port = 80, log = console.log, 
       }
       if (!round) return say("not known yet", 404);
       if (url.pathname === "/role") return say(round.placed ? "original" : "wait");
+      if (url.pathname === "/again") {
+        const tried = Number(url.searchParams.get("try")), copy = Number(url.searchParams.get("number"));
+        if (!round.placed || !(copy >= 0 && copy < round.wanted)) return say("no such copy", 400);
+        const key = `${copy} ${tried}`; // asked twice, done once
+        if (!(round.tries ??= new Set()).has(key)) { round.tries.add(key); again(round, copy, tried).catch(failed("again")); }
+        return say("yes");
+      }
       if (url.pathname === "/done") {
         if (!round.done) finish(round, url.searchParams).catch(failed("finish"));
         round.done = true;

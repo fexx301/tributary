@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Copies that die, freeze or come back in the middle of their work. Copies of the process stand in for the machine, as in
+# merge.sh. XSBench must print the checksum it prints alone (and end as it does: with 1, for a size that is not its own), and the region must have been merged, not run at home.
+set -euo pipefail
+cd "$(dirname "$0")/.."; mkdir -p build/t; cc=${CC:-clang}
+$cc -O2 -Wall -fPIC -shared -o build/tributary.so guest/tributary.c -ldl -lpthread
+[ -x build/XSBench ] || ./test/xsbench.sh
+work="build/XSBench -t 2 -m event -s small -G nuclide -l ${LOOKUPS:-3000000}"
+sum() { sed -n 's/^Verification checksum: *\([0-9]*\).*/\1/p' "$1"; }
+usual=0; $work > build/t/alone || usual=$?; want=$(sum build/t/alone)
+one() { # one NAME RESTARTS SCRIPT: SCRIPT runs with p, the original, once its two copies are at work
+  local name=$1 restarts=$2 out=build/t/lost.$1 p rc=0; shift 2
+  LD_PRELOAD=build/tributary.so LD_BIND_NOW=1 TRIBUTARY=2 TRIBUTARY_SERVICE=fork TRIBUTARY_STATS=1 TRIBUTARY_LIMIT=50 TRIBUTARY_LOST=1500 $work > "$out" 2>&1 & p=$!
+  for _ in $(seq 50); do [ "$(pgrep -c -P $p || true)" = 2 ] && break; sleep 0.05; done; sleep 0.5
+  eval "$1"; wait $p || rc=$?
+  local got again; got=$(sum "$out"); again=$(grep -c 'started again' "$out" || true)
+  if [ $rc = $usual ] && [ "$got" = "$want" ] && [ "$again" = "$restarts" ] && grep -q ': merged' "$out"; then echo "ok   $name: $again started again, checksum $got, $(grep -o 'done [0-9]* ms' "$out")"
+  else echo "FAIL $name: rc $rc, checksum $got (want $want), $again started again (want $restarts)"; grep tributary "$out" | tail -5; fi
+}
+copy() { pgrep -P "$p" | sed -n "$1p"; }
+{ one none 0 ':' &
+one killed 1 'kill -9 $(copy 1)' &
+one both 2 'kill -9 $(copy 1) $(copy 2)' & wait
+one twice 2 'kill -9 $(copy 2); sleep 1.5; kill -9 $(pgrep -n -P $p)' & # the second is the one that took its place
+one frozen 1 'f=$(copy 1); kill -STOP $f; (sleep 25; kill -9 $f) >/dev/null 2>&1 &' &
+one revived 1 'f=$(copy 1); kill -STOP $f; sleep 2.5; kill -CONT $f' & wait; } | tee build/t/lost.out
+[ "$(grep -c '^ok' build/t/lost.out)" = 6 ]
