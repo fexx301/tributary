@@ -1,0 +1,25 @@
+{
+  "virtax": "0.1.19",
+  "kernel": "7.0.0-1021-aws",
+  "asked": 20,
+  "copies": 4,
+  "complete": 20,
+  "right": 20,
+  "one_original": true,
+  "elsewhere_each": [
+    0
+  ],
+  "within_limit": 20,
+  "limit_ms": 2000,
+  "back_ms": {
+    "min": 665,
+    "median": 687,
+    "max": 821
+  },
+  "merged_ms": {
+    "min": 701,
+    "median": 725,
+    "max": 854
+  },
+  "passed": true
+}

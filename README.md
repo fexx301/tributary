@@ -42,6 +42,20 @@ The pass rule, written before the first run:
 
 It makes no claim about speed.
 
+**Not passed, on time alone (23 December 2026).** [The records](results/2026-12-23-two-servers). Everything but the time limit held, in 20 calls of 20:
+
+| | |
+|---|---|
+| Calls complete and right | 20 of 20 |
+| Copies that woke on the other worker | 40 of 80, two in each call |
+| Wrong words after the merge | 0 |
+| All four copies back: median (slowest) | **3.13 s (3.42 s), over the 2 s limit in every call** |
+| All work merged: median | 3.37 s |
+
+The servers were three virtual ones on one Mac laptop, with two ways round faults of that setup, which a server of its own should not need: [mac/worker.sh](mac/worker.sh) says what they are. One of them makes every interrupt slower. The copies are placed 0.2 s after the call; the rest is their waking up and answering. The original also takes the copies one after the other, so each one waits for the ones before it.
+
+The same program on one server, on GitHub's runners: 20 of 20 right on both, but only one of the two within the limit ([records](results/2026-12-23-one-server-with-work)).
+
 ## Run it
 
 `./test.sh` is the first test: it installs virtax on an empty Ubuntu server (use one you can wipe) and runs it. GitHub runs it on its own runners on each push.

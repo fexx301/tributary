@@ -1,0 +1,25 @@
+{
+  "virtax": "0.1.19",
+  "kernel": "7.0.0-1020-azure",
+  "asked": 20,
+  "copies": 4,
+  "complete": 20,
+  "right": 20,
+  "one_original": true,
+  "elsewhere_each": [
+    0
+  ],
+  "within_limit": 17,
+  "limit_ms": 2000,
+  "back_ms": {
+    "min": 940,
+    "median": 1041,
+    "max": 2401
+  },
+  "merged_ms": {
+    "min": 966,
+    "median": 1066,
+    "max": 2444
+  },
+  "passed": false
+}

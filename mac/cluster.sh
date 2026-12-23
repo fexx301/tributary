@@ -2,7 +2,7 @@
 # Runs on ctl: a shared pool over NVMe/TCP, a registry, and virtax on two workers. Then ~/v/env has the way in.
 set -euo pipefail
 version=${VIRTAX_VERSION:-0.1.19}; base=https://storage.googleapis.com/virtax-releases; me=10.20.0.201
-nqn=nqn.2026-12.tributary:pool nguid=5f0c1c9e8a7b4c1d9e2f3a4b5c6d7e8f service=10.64.255.200
+nqn=nqn.2026-12.tributary:pool nguid=5f0c1c9e8a7b4c1d9e2f3a4b5c6d7e8f # as in pool.sh
 mkdir -p ~/v && cd ~/v
 echo "== tools"
 sudo apt-get update -qq; sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq docker.io jq gcc libc6-dev >/dev/null
@@ -11,11 +11,7 @@ node=$(curl -fsSL https://nodejs.org/dist/latest-v24.x/SHASUMS256.txt | awk '/li
 sudo tar -xzf "$file" -C /usr/local --strip-components=1
 sudo docker run -d --restart always -p $me:5000:5000 --name registry registry:2 >/dev/null 2>&1 || true
 echo '{"insecure-registries":["10.20.0.201:5000"]}' | sudo tee /etc/docker/daemon.json >/dev/null; sudo systemctl restart docker
-echo "== pool"
-c=/sys/kernel/config/nvmet; truncate -s 300G pool.img; sudo modprobe nvmet-tcp
-[ -d $c/subsystems/$nqn ] || sudo bash -ec "mkdir -p $c/subsystems/$nqn/namespaces/1 $c/ports/1; echo 1 > $c/subsystems/$nqn/attr_allow_any_host
-cd $c/subsystems/$nqn/namespaces/1; echo -n $PWD/pool.img > device_path; echo $nguid > device_nguid; echo 1 > enable
-cd $c/ports/1; echo tcp > addr_trtype; echo ipv4 > addr_adrfam; echo $me > addr_traddr; echo 4420 > addr_trsvcid; ln -s $c/subsystems/$nqn $c/ports/1/subsystems/$nqn"
+echo "== pool"; sh ~/pool.sh
 echo "== virtax $version"
 grep -qF "$(cut -d' ' -f2 ~/.ssh/id_ed25519.pub)" ~/.ssh/authorized_keys || cat ~/.ssh/id_ed25519.pub >> ~/.ssh/authorized_keys
 ssh-keyscan $me 10.20.0.202 10.20.0.203 > ~/.ssh/known_hosts 2>/dev/null

@@ -1,0 +1,25 @@
+{
+  "virtax": "0.1.19",
+  "kernel": "7.0.0-48-generic",
+  "asked": 20,
+  "copies": 4,
+  "complete": 20,
+  "right": 20,
+  "one_original": true,
+  "elsewhere_each": [
+    2
+  ],
+  "within_limit": 0,
+  "limit_ms": 2000,
+  "back_ms": {
+    "min": 3036,
+    "median": 3131,
+    "max": 3420
+  },
+  "merged_ms": {
+    "min": 3227,
+    "median": 3368,
+    "max": 3596
+  },
+  "passed": false
+}
