@@ -280,12 +280,19 @@ static Range tracked[TRACKED];
 static int tracking;
 static struct sigaction before;
 
+// Opens the page that is written, and more behind it the longer the run of written pages before it is, up to 1 MiB: a fault
+// costs more than a page sent for nothing, which changes nothing in the merge. Linux gives a process 65530 separate pieces of
+// memory, so one that writes here and there gets 256 KiB at a time before it runs out.
 static void fault(int sig, siginfo_t *info, void *context) {
+	static int faults;
 	char *at = info->si_addr;
 	for (int i = 0; i < tracking; i++) if (at >= tracked[i].from && at < tracked[i].to) {
-		char *page = (char *)((uintptr_t)at & ~(uintptr_t)(PAGE - 1));
-		written[i][(page - tracked[i].from) / PAGE] = 1;
-		if (!sys(SYS_mprotect, (long)page, PAGE, PROT_READ | PROT_WRITE, 0, 0, 0)) return;
+		size_t page = (at - tracked[i].from) / PAGE, all = (tracked[i].to - tracked[i].from) / PAGE, n = 1;
+		while (n < 256 && n <= page && written[i][page - n]) n *= 2;
+		if (__atomic_add_fetch(&faults, 1, __ATOMIC_RELAXED) > 20000 && n < 64) page &= ~63ul, n = 64;
+		if (n > all - page) n = all - page;
+		memset(written[i] + page, 1, n);
+		if (!sys(SYS_mprotect, (long)(tracked[i].from + page * PAGE), n * PAGE, PROT_READ | PROT_WRITE, 0, 0, 0)) return;
 	}
 	if (number >= 0) tell("a fault inside a region"); // the program's own: let it happen at home
 	sigaction(SIGSEGV, &before, NULL);
@@ -457,8 +464,7 @@ static Piece *bucket[BUCKETS];
 
 static const char *settle(Piece *first, int write) { // one page that several copies sent: whether they agree, and then what they make of it
 	static char said[80];
-	static uint8_t owner[HALVES]; static uint32_t value[HALVES];
-	memset(owner, 0, sizeof owner);
+	uint8_t owner[HALVES] = {0}; uint32_t value[HALVES];
 	for (Piece *p = first; p; p = p->next) if (p->page == first->page) for (int w = 0; w < p->halves; w++) {
 		int half = p->first + w; uint32_t new; memcpy(&new, p->from + 4 * w, 4);
 		if (new == first->page[half]) continue;
@@ -473,8 +479,16 @@ static const char *settle(Piece *first, int write) { // one page that several co
 typedef struct { Piece *from, *to; pthread_t thread; } Batch;
 static void *lay(void *of) { // the first write to each page after a point costs the machine a fault, so several processors share them
 	Batch *b = of;
-	for (Piece *p = b->from; p < b->to; p++) if (!p->shared) memcpy(p->page + p->first, p->from, 4 * p->halves);
+	for (Piece *p = b->from; p < b->to; p++) if (p->shared == 2) settle(p, 1); else if (!p->shared) memcpy(p->page + p->first, p->from, 4 * p->halves);
 	return NULL;
+}
+
+static int room_for(size_t bytes) { // what the copies send is held beside the program's own memory until it is merged
+	char line[128]; size_t kib = SIZE_MAX / 1024;
+	FILE *f = fopen("/proc/meminfo", "re");
+	while (f && fgets(line, sizeof line, f)) if (sscanf(line, "MemAvailable: %zu", &kib) == 1) break;
+	if (f) fclose(f);
+	return bytes / 1024 + (64 << 10) < kib;
 }
 
 static const char *merge(Copy *all_of, size_t *pages, size_t *sent) {
@@ -505,7 +519,6 @@ static const char *merge(Copy *all_of, size_t *pages, size_t *sent) {
 		if (!seen) { piece[i].shared = 2; why = settle(&piece[i], 0); }
 	}
 	if (!why) {
-		for (size_t i = 0; i < n; i++) if (piece[i].shared == 2) settle(&piece[i], 1);
 		Batch batch[8];
 		long hands = sysconf(_SC_NPROCESSORS_ONLN);
 		if (hands > 8) hands = 8;
@@ -670,6 +683,7 @@ as_a_copy:
 			else {
 				of->hello = hello; of->socket = s; of->back = now();
 				if (hello.refused) { why = of->hello.why; all(s, "k", 1, 1); break; }
+				if (!room_for(size_of(&hello))) { why = "too little memory for what the copies wrote"; break; }
 				most.tv_sec = 5;
 				setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &most, sizeof most);
 				of->state = SENDING;
@@ -743,12 +757,16 @@ as_a_copy:
 static int empty(void) { return phantom || rehearsing; }
 static int sharing(void) { return number >= 0 || phantom; }
 
+static uint64_t cut(uint64_t trip, int n) { // where the share of copy n begins: at a multiple of 8 if there are many, so that small numbers side by side in 8 bytes stay with one copy
+	uint64_t at = (__uint128_t)trip * n / copies;
+	return n < copies && trip >= 512ul * copies ? at & ~7ul : at;
+}
 #define SHARE(T, S) static int share_##T(T *from, T *to, S step) { /* 0 when it holds the loop's last iteration */ \
 	looped = 1; \
 	if (empty()) { *from = step > 0; *to = step > 0 ? 0 : 1; return 1; } \
 	if (step > 0 ? *to < *from : *to > *from) return 0; \
 	uint64_t trip = step > 0 ? ((uint64_t)*to - (uint64_t)*from) / (uint64_t)step + 1 : ((uint64_t)*from - (uint64_t)*to) / (uint64_t)-(int64_t)step + 1; \
-	uint64_t first = (__uint128_t)trip * number / copies, end = (__uint128_t)trip * (number + 1) / copies; \
+	uint64_t first = cut(trip, number), end = cut(trip, number + 1); \
 	T start = *from; \
 	if (first == end) { *from = step > 0; *to = step > 0 ? 0 : 1; return 1; } \
 	*from = start + (T)(first * (uint64_t)(int64_t)step); *to = start + (T)((end - 1) * (uint64_t)(int64_t)step); \

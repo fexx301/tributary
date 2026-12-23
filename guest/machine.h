@@ -1,5 +1,6 @@
 // What a program inside a virtax machine needs to fork that machine: used by fork.c and by tributary.c.
 #include <arpa/inet.h>
+#include <netinet/tcp.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -32,6 +33,8 @@ static int dial(const struct sockaddr_in *to, int ms) {
 	int s = sys(SYS_socket, AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0, 0, 0, 0);
 	struct timeval limit = {ms / 1000, ms % 1000 * 1000};
 	if (s < 0) return -1;
+	int one = 1;
+	sys(SYS_setsockopt, s, IPPROTO_TCP, TCP_NODELAY, (long)&one, sizeof one, 0);
 	sys(SYS_setsockopt, s, SOL_SOCKET, SO_RCVTIMEO, (long)&limit, sizeof limit, 0);
 	sys(SYS_setsockopt, s, SOL_SOCKET, SO_SNDTIMEO, (long)&limit, sizeof limit, 0);
 	if (!sys(SYS_connect, s, (long)to, sizeof *to, 0, 0, 0)) return s;

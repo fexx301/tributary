@@ -11,6 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq clang libomp-dev >/dev/null
+      - run: sudo sysctl -q vm.max_map_count=65530 # Linux's own default, which strided.c goes past
       - run: ./test/merge.sh
       - if: always()
         run: ./test/lost.sh

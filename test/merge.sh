@@ -13,9 +13,9 @@ one() { # one PROGRAM COPIES THREADS
   want=$(build/t/"$p"); [ "$p" = max ] && want="max 512 (want 512)" # plain OpenMP may itself race here
   got=$(timeout 20 env LD_PRELOAD=build/tributary.so LD_BIND_NOW=1 TRIBUTARY=$2 TRIBUTARY_SERVICE=fork TRIBUTARY_STATS=1 TRIBUTARY_LIMIT=8 build/t/"$p" 2> "$err") || rc=$?
   merged=$(grep -c ': merged' "$err" || true) home=$(grep -c 'ran here' "$err" || true)
-  case $p in race|equal) [ "$2" = 1 ] || [ "$home" = 1 ] || rc=home;; mandel|heap|ints) [ "$merged" = 1 ] || rc=merged;; nbody) [ "$merged" = 20 ] || rc=merged;; sums) [ "$merged" = 5 ] || rc=merged;; memory) [ "$merged" = 3 ] || rc=merged;; says) [ "$merged" = 1 ] && [ "$home" = 2 ] && [ "$(grep -c "^said" "$err")" = 4 ] || rc=said;; more) [ "$merged" -ge 3 ] && [ "$home" -ge 2 ] || rc=mixed;; esac
+  case $p in race|equal) [ "$2" = 1 ] || [ "$home" = 1 ] || rc=home;; mandel|heap|ints|shorts|strided) [ "$merged" = 1 ] || rc=merged;; nbody) [ "$merged" = 20 ] || rc=merged;; sums) [ "$merged" = 5 ] || rc=merged;; memory) [ "$merged" = 3 ] || rc=merged;; says) [ "$merged" = 1 ] && [ "$home" = 2 ] && [ "$(grep -c "^said" "$err")" = 4 ] || rc=said;; more) [ "$merged" -ge 3 ] && [ "$home" -ge 2 ] || rc=mixed;; esac
   if [ "$rc" = 0 ] && [ "$want" = "$got" ]; then echo "ok   $p, $2 copies of $3 threads: $merged merged, $home at home"
   else echo "FAIL $p, $2 copies of $3 threads ($rc): want [$want] got [$got]"; tail -4 "$err"; fi
 }
-for p in mandel nbody heap ints race equal max more sums says memory; do for n in 1 2 3 7; do for t in 1 4; do [ $p$t = max4 ] || one $p $n $t; done; done > build/t/$p.out 2>&1 & done; wait
+for p in shorts strided mandel nbody heap ints race equal max more sums says memory; do for n in 1 2 3 7; do for t in 1 4; do [ $p$t = max4 ] || one $p $n $t; done; done > build/t/$p.out 2>&1 & done; wait
 cat build/t/*.out; ! grep -q FAIL build/t/*.out
