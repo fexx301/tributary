@@ -14,4 +14,4 @@ for at in $first 10.20.0.203; do
   up=; for _ in $(seq 60); do ssh -n "ubuntu@$at" "curl -s -m 2 -o /dev/null http://$service/" && { up=1; break; }; sleep 1; done
   [ -n "$up" ] || { echo "the host service does not answer on $at"; ssh -n "ubuntu@$at" "sudo tail -5 /var/lib/virtax/services/host/tributary/log; sudo journalctl -u virtax-worker -n 15 --no-pager -o cat"; exit 1; }
 done
-ORIGINAL_ON=worker-0 run "$registry" arm64 $((copies / 2)) ssh -n "ubuntu@$first"
+ORIGINAL_ON=worker-0 run "$registry" "${ARCHITECTURE:-arm64}" $((copies / 2)) ssh -n "ubuntu@$first"

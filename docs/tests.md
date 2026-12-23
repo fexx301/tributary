@@ -81,6 +81,15 @@ The pass rule, written before the servers were made:
 - This is a kind case: XSBench reads a lot and writes almost nothing, 14 KB came back. A program that writes much has more to send and to merge, and we have not timed one.
 - A first formal run was stopped in its second pair by a fault of ours, since fixed: a second program on one machine was told its fork had already been made.
 
+## Fourth test: the library as it is now
+
+Written on 23 December 2026, before the servers for it were made. They are of the same kind as in the third test, with the same storage.
+
+- **XSBench again,** by the third test's rule: at least 1.5 times as fast, every checksum the same. The point of it is the change: loops are dealt out now, and the copy beside the original starts sooner.
+- **A picture:** [smallpt](https://www.kevinbeason.com/smallpt/), unchanged, renders one on one server and on two, by turns, three times each, with samples enough for about a minute on one. The picture is the same in all six, byte for byte; the median on two servers is at least 1.5 times as fast as the fastest on one.
+- **Two servers, the calls alone:** the second test, by its own rule, which it did not pass on a laptop.
+- **A server's power cut,** in the middle of XSBench at its default size: the same checksum, merged, and the original never restarted.
+
 ## Never a wrong answer without a word
 
 A region is merged only if the library can vouch for it. Everything else runs in the original, as if the library were not there.
