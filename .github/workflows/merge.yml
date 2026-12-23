@@ -1,0 +1,15 @@
+name: merge
+on:
+  push:
+    paths: ["guest/**", "test/**", ".github/workflows/merge.yml"]
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  merge:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq clang libomp-dev >/dev/null
+      - run: ./test/merge.sh
+      - run: ./test/lost.sh
