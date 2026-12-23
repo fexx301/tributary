@@ -20,18 +20,18 @@
 <text x="16.0" y="140" font-size="13" fill="#9aa7b4" font-weight="400" text-anchor="start">copy 0</text>
 <text x="16.0" y="178" font-size="14" fill="#e8edf2" font-weight="600" text-anchor="start">Server 2</text>
 <text x="16.0" y="196" font-size="13" fill="#9aa7b4" font-weight="400" text-anchor="start">copy 1</text>
-<rect x="150.0" y="56" width="38.1" height="30" rx="4" fill="#3fb8b0"/>
+<rect x="150.0" y="56" width="38.1" height="30" rx="4" fill="#2fb5ab"/>
 <rect x="188.1" y="56" width="413.3" height="30" rx="4" fill="#21262d"/>
-<rect x="601.3" y="56" width="2.6" height="30" rx="4" fill="#3fb8b0"/>
+<rect x="601.3" y="56" width="2.6" height="30" rx="4" fill="#2fb5ab"/>
 <text x="200.1" y="76" font-size="13" fill="#9aa7b4" font-weight="400" text-anchor="start">waits, unchanged: what every copy started from</text>
-<rect x="188.1" y="112" width="380.5" height="30" rx="4" fill="#f0a43c"/>
+<rect x="188.1" y="112" width="380.5" height="30" rx="4" fill="#ffa62b"/>
 <text x="200.1" y="132" font-size="13" fill="#1b1206" font-weight="500" text-anchor="start">wakes inside the same call, runs the first half</text>
-<path d="M568.5 116V94" stroke="#f0a43c" stroke-width="2" fill="none"/><path d="M563.5 95l5 -8l5 8z" fill="#f0a43c"/>
-<rect x="188.1" y="168" width="413.3" height="30" rx="4" fill="#f0a43c"/>
+<path d="M568.5 116V94" stroke="#ffa62b" stroke-width="2" fill="none"/><path d="M563.5 95l5 -8l5 8z" fill="#ffa62b"/>
+<rect x="188.1" y="168" width="413.3" height="30" rx="4" fill="#ffa62b"/>
 <text x="200.1" y="188" font-size="13" fill="#1b1206" font-weight="500" text-anchor="start">wakes inside the same call, runs the second half</text>
-<path d="M601.3 172V94" stroke="#f0a43c" stroke-width="2" fill="none"/><path d="M596.3 95l5 -8l5 8z" fill="#f0a43c"/>
-<text x="154.0" y="50" font-size="12" fill="#3fb8b0" font-weight="600" text-anchor="start">point</text>
-<text x="613.9" y="76" font-size="14" fill="#3fb8b0" font-weight="600" text-anchor="start">merged, and on it goes: 36.0 s</text>
+<path d="M601.3 172V94" stroke="#ffa62b" stroke-width="2" fill="none"/><path d="M596.3 95l5 -8l5 8z" fill="#ffa62b"/>
+<text x="154.0" y="50" font-size="12" fill="#2fb5ab" font-weight="600" text-anchor="start">point</text>
+<text x="613.9" y="76" font-size="14" fill="#2fb5ab" font-weight="600" text-anchor="start">merged, and on it goes: 36.0 s</text>
 <path d="M16 224H944" stroke="#30363d"/>
 <text x="16.0" y="262" font-size="14" fill="#e8edf2" font-weight="600" text-anchor="start">Without</text>
 <text x="16.0" y="280" font-size="13" fill="#9aa7b4" font-weight="400" text-anchor="start">one server</text>

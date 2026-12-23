@@ -11,8 +11,8 @@ back = {c["copy"]: c["merged"] / 1000 for c in region["copies"]}
 W, L, S = 960, 150, 12.6  # width, left edge of the time axis, pixels a second
 x = lambda t: L + t * S
 for name, ink, soft, line, paper, main, share, wait in (
-    ("light", "#16202b", "#5b6876", "#d5dbe1", "#ffffff", "#0b6e6e", "#d9820f", "#e9edf0"),
-    ("dark", "#e8edf2", "#9aa7b4", "#30363d", "#0d1117", "#3fb8b0", "#f0a43c", "#21262d")):
+    ("light", "#16202b", "#5b6876", "#d5dbe1", "#ffffff", "#0b6e6e", "#d17600", "#e9edf0"),
+    ("dark", "#e8edf2", "#9aa7b4", "#30363d", "#0d1117", "#2fb5ab", "#ffa62b", "#21262d")):
     o = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} 372" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" role="img" aria-label="Timeline of one run: {two:.1f} seconds on two servers, {alone:.1f} on one">',
          f'<rect width="{W}" height="372" fill="{paper}"/>']
     text = lambda px, py, t, size=14, fill=ink, weight=400, anchor="start": o.append(f'<text x="{px:.1f}" y="{py}" font-size="{size}" fill="{fill}" font-weight="{weight}" text-anchor="{anchor}">{t}</text>')

@@ -1,4 +1,9 @@
-<h1 align="center">Tributary</h1>
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg">
+    <img alt="Tributary" src="docs/assets/logo-light.svg" width="380">
+  </picture>
+</h1>
 
 <p align="center"><strong>Fork a running program across every server. Get one program back.</strong></p>
 
