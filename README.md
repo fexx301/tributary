@@ -1,10 +1,23 @@
-# Tributary
+<h1 align="center">Tributary</h1>
 
-**Fork a running program across every server. Get one program back.**
+<p align="center"><strong>Fork a running program across every server. Get one program back.</strong></p>
 
-virtax can fork a running machine onto another server in a fraction of a second. Tributary adds the other half: it merges the forks' memory back into the one they came from.
+<p align="center">
+  <a href="#what-happens-at-a-loop">How it works</a> ·
+  <a href="#we-attacked-it">How we attacked it</a> ·
+  <a href="#for-judges">For judges</a> ·
+  <a href="#check-it-yourself">Check it yourself</a> ·
+  <a href="#use-it-on-a-cluster-of-yours">Use it</a>
+</p>
 
-An unchanged program reaches a parallel loop. Tributary takes a point of its machine, starts a copy on each server, gives each a share of the loop, and puts what they wrote into the original's memory. The program goes on, and never learns that it was somewhere else.
+<p align="center">
+  <a href="https://github.com/fexx301/tributary/actions/workflows/merge.yml"><img alt="Merge, holes and crashes" src="https://github.com/fexx301/tributary/actions/workflows/merge.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/fexx301/tributary/actions/workflows/test.yml"><img alt="On real virtax machines" src="https://github.com/fexx301/tributary/actions/workflows/test.yml/badge.svg?branch=main"></a>
+</p>
+
+A program that needs more processors than its server has two bad options. It can be **rewritten** for MPI or Ray, and ship its state around. Or it can **wait**, while the servers beside it sit idle.
+
+[virtax](https://virtax.dev) can already start a copy of a running machine on another server, memory and all. What nothing did was put the copies back together. Tributary does: an unchanged program reaches a parallel loop, its machine is copied to every server, each copy does a share, and what they wrote is merged into the original's memory. The program goes on, and never learns that it was somewhere else.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/timeline-dark.svg">
@@ -23,11 +36,11 @@ Verification checksum: 952131 (Valid)
 
 **1.63 times as fast on two servers as on one,** with everything counted: the point, the copies' start, their work, sending it back and the merge. That is the median of three runs against the fastest of three without. The [rule was committed before the servers existed](docs/tests.md#third-test-is-it-faster), and the runs were made on 23 December 2026 with an earlier version of the library.
 
-- **It is right, or it does nothing.** What the library cannot vouch for runs where it was, as if Tributary were not there. [How](#it-is-right-or-it-runs-at-home)
-- **It survives a server.** Cut one's power in the middle of the loop, and the answer is the same. [How](#a-server-dies-in-the-middle)
+- **It is right, or it does nothing.** What the library cannot vouch for runs where it was, as if Tributary were not there.
+- **It survives a server.** Cut one's power in the middle of the loop, and the answer is the same.
 - **Nothing in virtax is changed.** It is a [host service](host/service.mjs) of 150 lines and a [library](guest/tributary.c) to preload.
 
-Made for the virtax holiday hackathon. All of it was written from 23 December 2026 on.
+Built for the [virtax holiday hackathon](https://virtax.dev/hackathon/). All of it was written from 23 December 2026 on; there is no earlier code.
 
 ## What happens at a loop
 
@@ -47,20 +60,40 @@ Made for the virtax holiday hackathon. All of it was written from 23 December 20
 | A network of the machines' own | A copy could not answer the original directly |
 | Host services and `WhoIs` | Each machine would need an API key to fork itself |
 
-## A server dies in the middle
-
-A copy says every 300 ms that it lives. After 3 seconds of silence, the original has it started again from the same point, on a server that did not lose it. The original has not changed while it waited, so the new copy does the very same work. We cut a worker's power in the middle of a run, and [the checksum was the same](docs/tests.md#when-a-server-dies). The original's own server is not covered.
-
 ## It is right, or it runs at home
 
-A merge that is wrong without a word would be worse than none. So a loop is merged only if the library can vouch for it, and otherwise runs in the original as if the library were not there.
+A merge that is wrong without a word would be worse than none. So a loop is merged only if the library can vouch for it. Otherwise it runs in the original.
 
 - **If two copies changed the same 8 bytes,** nothing is applied.
 - **Each copy rehearses first,** on one thread with no iterations. If that writes anything, the loop is not all the region does.
 - **Each copy works under a seccomp filter.** Reading a file or sending a packet ends its answer.
 - **Barriers, locks, tasks, nested regions, `rand` and more** are refused by name as they are met.
 
-Every test of ours passed on the first version. Then we set out to break it, and wrote 24 small programs: it got **39 of 48 runs wrong**. They are in [test/holes/](test/holes), and all 48 are right now.
+## We attacked it
+
+The first version passed every test we had. Then we set out to get a wrong answer out of it, and wrote 24 small programs. It got **39 of 48 runs wrong**, each time saying "merged". Four of them:
+
+| The program | Right | It said |
+|---|---|---|
+| [Allocates in one loop, fills it in the next](test/holes/01-second-region-writes-memory-a-region-allocated.c) | 1998000 | 0 |
+| [Calls a function that has a loop of its own](test/holes/02-nested-region-shared-out-twice.c) | 10000 | 5000 |
+| [Has each thread count itself in a reduction](test/holes/08-work-of-each-thread-in-a-reduction.c) | 1004 | 1009 |
+| [Reads a shared file inside the loop](test/holes/04-reads-a-shared-file.c) | 499500 | 125250 |
+
+All 48 are right now, and they run at every change to the library. What it still does not see is under [where it does not help](#where-it-helps-and-where-it-does-not).
+
+## A server dies in the middle
+
+A copy says every 300 ms that it lives. After 3 seconds of silence, the original has it started again from the same point, on a server that did not lose it. The original has not changed while it waited, so the new copy does the very same work. We cut a worker's power in the middle of a run, and [the checksum was the same](docs/tests.md#when-a-server-dies). The original's own server is not covered.
+
+## For judges
+
+| You look at | Where to see it |
+|---|---|
+| **What it does with virtax** | [What each part of virtax does here](#what-each-part-of-virtax-does-here), and the [host service](host/service.mjs): points, placement, private networks, `WhoIs` and the control API, in 150 lines |
+| **How hard the problem is** | [guest/tributary.c](guest/tributary.c), from `merge` on. [We attacked it](#we-attacked-it) is what makes it hard |
+| **How well it is built** | `test/merge.sh`, `test/holes.sh` and `test/lost.sh`: 144 checks in about a minute, with no virtax. [docs/tests.md](docs/tests.md) has each rule and the date it was set, and the runs that failed |
+| **virtax itself** | [What we ran into](docs/virtax-notes.md): five things that cost us time and may cost the next person the same |
 
 ## Where it helps, and where it does not
 
@@ -99,3 +132,7 @@ All but the last row run on GitHub at every push that touches them. [docs/tests.
 ## What came before
 
 [SnowFlock](https://sysweb.cs.toronto.edu/publications/86) (EuroSys 2009) forked virtual machines across a cluster, and threw the clones' memory away. [Determinator](https://pdos.csail.mit.edu/6.828/2010/readings/determinator.pdf) (OSDI 2010) gave each thread a workspace of its own and merged them. Tributary puts the two together, for unchanged OpenMP programs on virtax.
+
+## Licence
+
+[MIT](LICENSE), but for the kernel module in [mac/cmo](mac/cmo), which is GPL-2.0-only. It is only for running the tests on a Mac.
