@@ -4,12 +4,12 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."; mkdir -p build/h; cc=${CC:-clang}; here=$PWD
 $cc -O2 -Wall -fPIC -shared -o build/tributary.so guest/tributary.c -ldl -lpthread
-$cc++ -O2 -w -fPIC -shared -o build/h/libtable.so test/holes/14-lib.cpp
+$cc++ -O2 -w -fPIC -shared -o build/h/libdlib.so test/holes/14-lib.cpp
 $cc -O2 -w -fPIC -shared -DLIB -o build/h/plug.so test/holes/15-dlopened-globals.c
 for p in test/holes/*.c test/holes/*.cpp; do
   n=$(basename "${p%.*}"); [ "$n" = 14-lib ] && continue
   c=$cc; [ "${p##*.}" = cpp ] && c=$cc++
-  $c -O2 -w -fopenmp "$p" -o "build/h/$n" -Lbuild/h $([[ $n = 14-* ]] && echo -ltable) -Wl,-rpath,"$here/build/h" -lm -ldl -lpthread
+  $c -O2 -w -fopenmp "$p" -o "build/h/$n" -Lbuild/h $([[ $n = 14-* ]] && echo -ldlib) -Wl,-rpath,"$here/build/h" -lm -ldl -lpthread
 done
 one() { # one PROGRAM COPIES
   local d want got rc=0 err=$here/build/h/$1.$2.err; d=$(mktemp -d); cd "$d"; cp "$here/build/h/plug.so" .
