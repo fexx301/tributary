@@ -114,6 +114,12 @@ Written on 23 December 2026, late in the evening and before its servers were mad
 - **A gigabyte:** [a program of ours](../test/gigabyte.c) that fills 1 GiB with numbers, each worked out in a thousand steps, so that nearly all it does has to be sent and merged. The checksum is the same in all. How fast it is we do not know, and will say.
 - **The power of one of three servers cut** in the middle of XSBench: the same checksum, merged, and the original never restarted.
 
+## Sixth test: the same, with a pool that is not the slowest part
+
+Written on 23 December 2026, while the fifth test was still running and after its XSBench runs had missed the rule for three servers. All three copies ended together, so none had waited for another; but the control server's one disk, which holds the pool, was read at 165 MB/s all the while, which is the most that Google gives a disk of that size. Each copy on another server brings the machine's memory over from there.
+
+So the fifth test is run again with one change: the pool lies on two NVMe disks of the control server's own, and that server is an `n2-standard-4`. The rules are the fifth's. If XSBench misses them again, the pool was not the reason, and this page will say so.
+
 ## Never a wrong answer without a word
 
 A region is merged only if the library can vouch for it. Everything else runs in the original, as if the library were not there.
