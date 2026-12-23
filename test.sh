@@ -11,11 +11,12 @@ read -r card addr < <(ip -j route get 1.1.1.1 | jq -r '.[0] | "\(.dev) \(.prefsr
 echo "== $(uname -r), $(nproc) processors, $(lscpu | sed -n 's/^Model name: *//p')"
 
 echo "== images"
-npm ci --silent && npm test --silent && npm run --silent bundle
+npm ci --silent && npm test --silent
+mkdir -p build && cp -r host/service.mjs node_modules build/ # whole: the SDK reads its .proto files as it runs
 gcc -O2 -static -Wall -o build/fork guest/fork.c
 cp "$(command -v node)" build/node
 docker run -d -p 5000:5000 --name tributary-registry registry:2 >/dev/null
-printf 'FROM scratch\nCOPY node service.mjs /\nENTRYPOINT ["/node"]\n' | docker build -q -t "localhost:5000/service:1" -f - build >/dev/null
+printf 'FROM scratch\nCOPY node service.mjs /\nCOPY node_modules /node_modules\nENTRYPOINT ["/node"]\n' | docker build -q -t "localhost:5000/service:1" -f - build >/dev/null
 printf 'FROM busybox:1.37\nCOPY fork /bin/fork\n' | docker build -q -t "localhost:5000/guest:1" -f - build >/dev/null
 docker push -q localhost:5000/service:1; docker push -q localhost:5000/guest:1
 
@@ -64,6 +65,7 @@ credential=$(printf none | vx registry-credential create "$addr:5000" --username
 boot=$(vx disk from-image "$addr:5000/guest:1" --credentials "$credential" --name guest --json | jq -r .id); vx disk wait "$boot"
 machine=$(timeout 60 vx machine create "$boot" --name original --cpus 1 --memory 256M --net "eth0=$net" --wait --json -- /bin/fork "$service" "$rounds" "$copies" | jq -r .id)
 for _ in $(seq "${WAIT:-150}"); do
+  [ "$(sudo grep -c '"failed"' $log || true)" -ge 3 ] && break
   [ "$(sudo grep -c '"round"' $log || true)" -ge "$rounds" ] && break; sleep 1
 done
 sleep 2

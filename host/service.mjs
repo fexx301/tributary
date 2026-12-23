@@ -2,11 +2,12 @@
 // worker vouches for, so no machine holds a key and none can fork another.
 import { createServer } from "node:http";
 
-export function serve({ runtime, client, listen, port = 80, log = console.log }) {
+export function serve({ runtime, control, listen, port = 80, log = console.log }) {
   const rounds = new Map(); // `${original's id} ${round}` -> what is known of that fork
   const copies = new Map(); // a copy's id -> { of: its round, number }
 
   async function fork(round) {
+    const client = await control;
     const { original, wanted } = round;
     const at = (what) => (round.steps[what] = Math.round(performance.now() - round.asked));
     const { network } = await client.machine.net(original, "eth0");
@@ -24,6 +25,7 @@ export function serve({ runtime, client, listen, port = 80, log = console.log })
   }
 
   async function clear(round) {
+    const client = await control;
     await Promise.all(round.made.map(async (id) => {
       await client.machine.stop(id, { force: true, wait: true });
       await client.machine.remove(id, { disks: "all" });
@@ -96,5 +98,5 @@ export function serve({ runtime, client, listen, port = 80, log = console.log })
 if (process.argv.some((given) => given.startsWith("--worker="))) {
   const { connect, hostServiceRuntime } = await import("virtax");
   const runtime = await hostServiceRuntime();
-  serve({ runtime, client: await connect(), listen: runtime.listen });
+  serve({ runtime, control: connect(), listen: runtime.listen, port: Number(process.env.TRIBUTARY_PORT ?? 80) });
 }
