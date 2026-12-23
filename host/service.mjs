@@ -29,7 +29,7 @@ export function serve({ runtime, control, listen, port = 80, log = console.log, 
     Object.assign(round, { network, on });
     round.point = await client.machine.capture(original, { name: `round ${number}` });
     at("point taken");
-    round.ready = client.waitForReady(round.point).then(() => at("point ready"));
+    round.ready = client.waitForReady(round.point).then(() => { round.taken = true; at("point ready"); });
     await Promise.all([round.ready, ...Array.from({ length: wanted }, (_, copy) => place(round, copy, 0, workers.length ? workers[copy % workers.length] : undefined))]);
     at("copies placed");
   }
@@ -110,10 +110,13 @@ export function serve({ runtime, control, listen, port = 80, log = console.log, 
     try {
       const caller = await runtime.whoIs((request.socket.remoteAddress ?? "").replace(/^::ffff:/, ""));
       if (!caller) return say("not a machine here", 403);
-      const [, of, copy] = COPY.exec(caller.name ?? "") ?? [];
+      const [, of, copy, from] = COPY.exec(caller.name ?? "") ?? [];
       if (copy !== undefined) { // it may wake in the original's request for the very fork that made it
         if (Number(of) !== number || !["/role", "/fork"].includes(url.pathname)) return say("a copy forks nothing", 409);
-        return say(url.pathname === "/fork" ? "yes" : `copy ${copy} ${caller.id}@${host}`);
+        if (url.pathname === "/fork") return say("yes");
+        const round = rounds.get(`${from} ${number}`);
+        if (round) round.taken = true;
+        return say(`copy ${copy} ${caller.id}@${host}`);
       }
       if (url.pathname !== "/soon" && !Number.isInteger(number)) return say("no such round", 400);
       const round = rounds.get(`${caller.id} ${number}`);
@@ -132,7 +135,9 @@ export function serve({ runtime, control, listen, port = 80, log = console.log, 
         return say("yes");
       }
       if (!round) return say("failed"); // from before this service started: the original does the work itself
-      if (url.pathname === "/role") return say(round.failed ? "failed" : round.point ? "original" : "wait");
+      // A point is answered for before the memory is saved. An original that went on by then would be saved as one that had,
+      // and every copy would take itself for it. So it waits until a copy has woken, or all of the point is in the pool.
+      if (url.pathname === "/role") return say(round.failed ? "failed" : round.taken ? "original" : "wait");
       if (url.pathname === "/again") {
         const tried = Number(url.searchParams.get("try")), copy = Number(url.searchParams.get("number"));
         if (!round.point || !Number.isInteger(tried) || !(Number.isInteger(copy) && copy >= 0 && copy < round.wanted)) return say("no such copy", 400);

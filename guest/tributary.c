@@ -741,7 +741,7 @@ as_a_copy:
 		}
 		if (wait[0].revents) {
 			int s = accept4(door, NULL, NULL, SOCK_CLOEXEC);
-			struct timeval most = {2, 0};
+			struct timeval most = {0, 500000}; // one that calls and says nothing must not keep the others waiting: a copy calls again
 			setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &most, sizeof most);
 			Hello hello;
 			Copy *of = NULL;
@@ -753,7 +753,7 @@ as_a_copy:
 				of->hello = hello; of->socket = s; of->back = now();
 				if (hello.refused) { why = of->hello.why; all(s, "k", 1, 1); break; }
 				if (!room_for(size_of(&hello))) { why = "too little memory for what the copies wrote"; break; }
-				most.tv_sec = 5;
+				most = (struct timeval){5, 0};
 				setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &most, sizeof most);
 				of->state = SENDING;
 				pthread_create(&of->thread, NULL, hear, of);

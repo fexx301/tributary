@@ -70,6 +70,27 @@ test("a lost copy is started again, once, and its answer counts", async () => {
   assert.equal(lines.filter((line) => line.again === 1).length, 1);
   assert.equal(lines.find((line) => "right" in line).right, true, JSON.stringify(lines));
 });
+test("the original goes on only once its memory is surely saved: a copy is awake, or the point is ready", async () => {
+  for (const wakes of [true, false]) {
+    let ready, caller = { id: "mch_a", name: "original" };
+    const kept = new Promise((r) => (ready = r)), nothing = async () => ({});
+    const client = {
+      node: { list: async () => [{ kind: "worker", name: "w" }] }, waitForReady: (thing) => (thing.id === "pnt_1" ? kept : thing),
+      machine: { net: async () => ({ network: "n" }), get: async () => ({ on: "w" }), capture: async () => ({ id: "pnt_1", kind: "oci", disks: { boot: "d" } }), create: async () => ({ id: "mch_c" }), device: { net: () => ({}) } },
+      disk: { get: nothing, copy: async () => ({ id: "dsk_1" }) },
+    };
+    const server = serve({ control: client, listen: "127.0.0.1", port: 0, host: "here", log: () => {}, runtime: { whoIs: async () => caller } });
+    server.unref(); await once(server, "listening");
+    const role = async () => (await fetch(`http://127.0.0.1:${server.address().port}/role?round=0`)).text();
+    await fetch(`http://127.0.0.1:${server.address().port}/fork?round=0&copies=1`);
+    await new Promise((r) => setTimeout(r, 100));
+    assert.equal(await role(), "wait"); // the point is taken and a copy asked for, and still
+    if (wakes) { caller = { id: "mch_c", name: "round-0-copy-0-of-mch_a" }; assert.match(await role(), /^copy 0 /); caller = { id: "mch_a", name: "original" }; }
+    else { ready(); await kept; await new Promise((r) => setTimeout(r, 20)); }
+    assert.equal(await role(), "original");
+    server.close();
+  }
+});
 test("a copy that is started again as the region ends is cleared too", async () => {
   assert.equal((await round({ spoil: { late: true } })).find((line) => "right" in line).right, true);
 });
