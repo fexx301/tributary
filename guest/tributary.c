@@ -56,7 +56,8 @@ enum { MOST = 16, PORT = 7001, PAGE = 4096, REDUCTIONS = 64, IMAGES = 64, MAPS =
 #define UP(n) (((n) + PAGE - 1) & ~(size_t)(PAGE - 1))
 
 typedef void Micro(int32_t *, int32_t *, ...);
-typedef struct { uint32_t number, pid, refused, reductions, alive; uint64_t secret, chunks, bytes, used, said; char who[104], why[64]; } Hello;
+enum { ANSWERS, LIVES, WANTS }; // what a copy calls the original for
+typedef struct { uint32_t number, pid, refused, reductions, what; uint64_t secret, chunks, bytes, used, said; char who[104], why[64]; } Hello;
 typedef struct { char *at; size_t size; } Chunk; // then its bytes. The last one is the stack at the reduction, if there was one
 enum { WAITED_FOR, SENDING, HERE, BROKE_OFF };
 typedef struct {
@@ -376,7 +377,7 @@ static void listen_in(void) {
 static uint64_t secret;
 
 static void *live(void *unused) {
-	Hello hello = {.number = number, .pid = getpid(), .secret = secret, .alive = 1};
+	Hello hello = {.number = number, .pid = getpid(), .secret = secret, .what = LIVES};
 	for (int s;; hang_up(s), usleep(50000)) {
 		while ((s = dial(&original, 2000)) < 0) { if (local && sys(SYS_getppid, 0, 0, 0, 0, 0, 0) == 1) sys(SYS_exit_group, 0, 0, 0, 0, 0, 0); usleep(50000); }
 		if (all(s, &hello, sizeof hello, 1)) while (all(s, "l", 1, 1)) usleep(300000);
@@ -431,6 +432,72 @@ static _Noreturn void tell(const char *refused) { // sends what this copy did, o
 	}
 	if (local) sys(SYS_exit_group, 0, 0, 0, 0, 0, 0);
 	for (;;) usleep(1000000);
+}
+
+/* A loop with a dynamic or a guided schedule is dealt out by the original, piece by piece, so that a copy which is quicker or
+   began sooner does more of it. What a number was given is kept: a copy that takes a lost one's place asks the same questions
+   and gets the same answers, so its iterations are the lost one's, and nobody else's. */
+
+extern int omp_get_num_threads(void), omp_get_max_threads(void), omp_get_num_teams(void);
+enum { DEALT = 64 }; // loops of this kind in one region
+typedef struct { uint32_t loop, nth; uint64_t trip, least; } Want; // a copy's nth question about a loop
+typedef struct { uint64_t first, count; } Deal;                    // count 0: nothing is left
+static struct { uint32_t copy, loop; Deal deal; } *given;
+static size_t givens, given_room;
+static uint64_t dealt[DEALT];
+
+static void deal(int s, uint32_t copy) { // in the original
+	Want w; Deal d = {0};
+	if (!all(s, &w, sizeof w, 0) || w.loop >= DEALT) return;
+	uint32_t nth = w.nth;
+	for (size_t i = 0; i < givens; i++) if (given[i].copy == copy && given[i].loop == w.loop && !nth--) { all(s, &given[i].deal, sizeof d, 1); return; }
+	if (givens == given_room) {
+		void *more = __libc_realloc(given, (given_room * 2 + 256) * sizeof *given);
+		if (!more) return; // it asks again
+		given = more; given_room = given_room * 2 + 256;
+	}
+	uint64_t left = w.trip - dealt[w.loop], n = left / (2 * copies); // less and less, so that all end at about the same time
+	if (n < w.least) n = w.least;
+	if (w.trip >= 512ul * copies) n = (n + 7) & ~7ul; // as cut() does
+	d = (Deal){dealt[w.loop], n < left ? n : left};
+	dealt[w.loop] += d.count;
+	given[givens].copy = copy; given[givens].loop = w.loop; given[givens++].deal = d;
+	all(s, &d, sizeof d, 1);
+}
+
+typedef struct { uint32_t asked; int over; uint64_t at, to; } Pile; // in a copy: what it has of a loop and has not begun
+static Pile pile[DEALT];
+static pthread_mutex_t pile_lock = PTHREAD_MUTEX_INITIALIZER;
+static __thread uint32_t loops_met;
+static __thread struct { int on, guided; uint32_t loop; uint64_t trip, chunk, at, to, base, step; } turn; // the loop this thread is in, and what it has taken of the pile
+
+static int take_turn(uint64_t *first, uint64_t *last) { // the next chunk for this thread, or 0
+	if (turn.at == turn.to) {
+		Pile *p = &pile[turn.loop];
+		uint64_t threads = REAL(omp_get_num_threads)();
+		pthread_mutex_lock(&pile_lock);
+		if (p->at == p->to && !p->over && turn.trip) {
+			Hello hello = {.number = number, .pid = getpid(), .secret = secret, .what = WANTS};
+			Want w = {turn.loop, p->asked++, turn.trip, turn.chunk > turn.trip / threads ? turn.chunk : turn.chunk * threads};
+			Deal d;
+			for (int s, ok = 0; !ok;) {
+				if ((s = dial(&original, 2000)) >= 0) { ok = all(s, &hello, sizeof hello, 1) && all(s, &w, sizeof w, 1) && all(s, &d, sizeof d, 0); hang_up(s); }
+				else if (local && sys(SYS_getppid, 0, 0, 0, 0, 0, 0) == 1) sys(SYS_exit_group, 0, 0, 0, 0, 0, 0);
+				if (!ok) usleep(3000);
+			}
+			p->at = d.first; p->to = d.first + d.count; p->over = !d.count;
+		}
+		uint64_t left = p->to - p->at, chunks = left / turn.chunk / (16 * threads); // several at a time, while there are many
+		uint64_t n = chunks > 1 ? chunks * turn.chunk : turn.chunk;
+		if (n > left) n = left;
+		turn.at = p->at; turn.to = p->at += n;
+		pthread_mutex_unlock(&pile_lock);
+		if (!n) return 0;
+	}
+	uint64_t n = turn.to - turn.at;
+	if (!turn.guided && n > turn.chunk) n = turn.chunk;
+	*first = turn.at; *last = (turn.at += n) - 1;
+	return 1;
 }
 
 /* In the original: the merge. */
@@ -539,7 +606,6 @@ static const char *merge(Copy *all_of, size_t *pages, size_t *sent) {
 
 /* The regions. */
 
-extern int omp_get_num_threads(void), omp_get_max_threads(void), omp_get_num_teams(void);
 extern int32_t __kmpc_global_thread_num(void *);
 typedef void Fork(void *, int32_t, Micro *, ...);
 
@@ -661,6 +727,7 @@ as_a_copy:
 	Copy *c = __libc_calloc(copies, sizeof *c);
 	for (int i = 0; i < copies; i++) c[i].pulse = c[i].socket = -1, c[i].started = now();
 	double checked = now();
+	givens = 0; memset(dealt, 0, sizeof dealt);
 	for (int here = 0, again = 0; !why && here < copies;) {
 		struct pollfd wait[MOST + 1] = {{.fd = door, .events = POLLIN}};
 		for (int i = 0; i < copies; i++) wait[i + 1] = (struct pollfd){.fd = c[i].pulse, .events = POLLIN};
@@ -678,7 +745,8 @@ as_a_copy:
 			Hello hello;
 			Copy *of = NULL;
 			if (all(s, &hello, sizeof hello, 0) && hello.secret == secret && hello.number < (uint32_t)copies) of = &c[hello.number];
-			if (of && hello.alive) { if (of->pulse >= 0) hang_up(of->pulse); of->pulse = s; of->last = now(); }
+			if (of && hello.what == WANTS) { deal(s, hello.number); hang_up(s); }
+			else if (of && hello.what == LIVES) { if (of->pulse >= 0) hang_up(of->pulse); of->pulse = s; of->last = now(); }
 			else if (!of || of->state != WAITED_FOR) { all(s, "k", 1, 1); hang_up(s); } // from a region that is over, or late with what another has answered: let it end
 			else {
 				of->hello = hello; of->socket = s; of->back = now();
@@ -775,14 +843,28 @@ SHARE(int32_t, int32_t) SHARE(uint32_t, int32_t) SHARE(int64_t, int64_t) SHARE(u
 
 int omp_get_thread_num(void) { if (number >= 0 && PROGRAMS()) tell("a region that asks which thread it is on"); return REAL(omp_get_thread_num)(); }
 
-enum { MARKS = 3 << 29, CHUNKED = 33, STATIC = 34, ORDERED = 64 }; // libomp's kinds of schedule; the marks are for monotonic or not
+enum { MARKS = 3 << 29, CHUNKED = 33, STATIC = 34, DYNAMIC = 35, GUIDED = 36, ORDERED = 64 }; // libomp's kinds of schedule; the marks are for monotonic or not
 static __thread int not_last;
 #define LOOPS(N, T, S) \
 	void __kmpc_dispatch_init_##N(void *l, int32_t g, int32_t kind, T from, T to, S step, S chunk) { \
 		if (number >= 0 && (kind & ~MARKS) >= ORDERED) tell("an ordered loop"); \
+		int plain = kind & ~MARKS; \
+		turn.on = number >= 0 && !empty() && (plain == DYNAMIC || plain == GUIDED); \
+		if (turn.on) { \
+			if (loops_met == DEALT) tell("more loops than it deals out"); \
+			turn.guided = plain == GUIDED; turn.loop = loops_met++; turn.chunk = chunk > 0 ? chunk : 1; turn.at = turn.to = 0; turn.base = from; turn.step = (int64_t)step; \
+			turn.trip = step > 0 ? (to < from ? 0 : ((uint64_t)to - (uint64_t)from) / (uint64_t)step + 1) : (to > from ? 0 : ((uint64_t)from - (uint64_t)to) / (uint64_t)-(int64_t)step + 1); \
+			return; } \
 		if (sharing()) not_last = share_##T(&from, &to, step); \
 		REAL(__kmpc_dispatch_init_##N)(l, g, kind, from, to, step, chunk); } \
 	int32_t __kmpc_dispatch_next_##N(void *l, int32_t g, int32_t *last, T *from, T *to, S *step) { \
+		if (turn.on) { \
+			uint64_t first, end; \
+			if (!take_turn(&first, &end)) return turn.on = 0; \
+			*from = (T)(turn.base + first * turn.step); *to = (T)(turn.base + end * turn.step); \
+			if (step) *step = (S)turn.step; \
+			if (last) *last = end == turn.trip - 1; \
+			return 1; } \
 		int32_t more = REAL(__kmpc_dispatch_next_##N)(l, g, last, from, to, step); \
 		if (sharing() && not_last && last) *last = 0; \
 		return more; } \
