@@ -1,0 +1,17 @@
+== without a cut
+Runtime:     7.783 seconds
+Verification checksum: 994695 (WARNING - INVALID CHECKSUM!)
+== power of worker-1 cut 6 s after its copy runs
+ID                        NAME                                               KIND  PHASE    CPUS  MEMORY  WORKER
+mch_f3963182bcedee0759b2  program                                            oci   running  4     2 GiB   worker-0
+mch_230284c8ddb03ce40371  round-71485023-copy-0-of-mch_f3963182bcedee0759b2  oci   running  4     2 GiB   worker-0
+mch_76650cb13f4c9a365c72  round-71485023-copy-1-of-mch_f3963182bcedee0759b2  oci   running  4     2 GiB   worker-1
+cut at 21 s
+tributary: copy 1 is lost, 11472 ms after the call; started again
+tributary: region 0: merged; split 1433 ms, heard all 141816 ms, done 141834 ms; 15296 bytes sent, 0 numbers of 4 bytes changed
+Runtime:     141.566 seconds
+Verification checksum: 994695 (WARNING - INVALID CHECKSUM!)
+{"round":71485023,"again":1,"tried":1,"lost_on":["worker-1"],"on":"worker-0","ms":11918}
+{"round":71485023,"right":true,"back_ms":141816,"merged_ms":141834,"returned_ms":1433,"wrong_words":0,"elsewhere":0,"steps":{"point ready":1234,"copies placed":1244},"original":"mch_f3963182bcedee0759b2","on":"worker-0","copies":[{"copy":0,"id":"mch_230284c8ddb03ce40371","host":"w0","secret":"110b197f57e1ed2b","pid":"7","back":140741,"merged":140906,"on":"worker-0"},{"copy":1,"id":"mch_3894926fd909aa336153","host":"w0","secret":"110b197f57e1ed2b","pid":"7","back":141681,"merged":141714,"on":"worker-0"}]}
+PASSED
+exit 0

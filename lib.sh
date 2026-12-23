@@ -1,15 +1,16 @@
 # shellcheck shell=bash
 # What the one-server and the two-server tests share. Source it from the repository's root.
 service=10.64.255.200 rounds=${ROUNDS:-20} copies=${COPIES:-4} limit_ms=${LIMIT_MS:-2000}
+tag=$(cat host/service.mjs package-lock.json | sha256sum | cut -c1-12) # a worker starts its host service again only for an image of another name
 
 images() { # images REGISTRY: the service with its node and SDK, and the guest program
   npm ci --silent && npm test --silent
   mkdir -p build && cp -r host/service.mjs node_modules build/ # whole: the SDK reads its .proto files as it runs
   gcc -O2 -static -Wall -o build/fork guest/fork.c
   cp "$(command -v node)" build/node
-  printf 'FROM scratch\nCOPY node service.mjs /\nCOPY node_modules /node_modules\nENTRYPOINT ["/node"]\n' | sudo docker build -q -t "$1/service:1" -f - build >/dev/null
+  printf 'FROM scratch\nCOPY node service.mjs /\nCOPY node_modules /node_modules\nENTRYPOINT ["/node"]\n' | sudo docker build -q -t "$1/service:$tag" -f - build >/dev/null
   printf 'FROM busybox:1.37\nCOPY fork /bin/fork\n' | sudo docker build -q -t "$1/guest:1" -f - build >/dev/null
-  sudo docker push -q "$1/service:1"; sudo docker push -q "$1/guest:1"
+  sudo docker push -q "$1/service:$tag"; sudo docker push -q "$1/guest:1"
 }
 
 service_toml() { # service_toml REGISTRY API: the host service's part of cluster.toml; the key goes into a secret store
@@ -19,10 +20,15 @@ service_toml() { # service_toml REGISTRY API: the host service's part of cluster
 [[cluster.host_services]]
 name = "tributary"
 at = "$service"
-image = "$1/service:1"
+image = "$1/service:$tag"
 command = ["/node", "/var/lib/virtax/services/host/tributary/files/service.mjs"]
 variables = { VIRTAX_API = "$2", VIRTAX_API_KEY = { store = "$store", name = "key" } }
 TOML
+}
+
+serve() { # serve REGISTRY API DIRECTORY: puts the host service, or its new image, into that directory's cluster and waits for up
+  if grep -q host_services "$3/cluster.toml"; then sed -i "s#^image = \"$1/service:.*#image = \"$1/service:$tag\"#" "$3/cluster.toml"; else service_toml "$1" "$2" >> "$3/cluster.toml"; fi
+  (cd "$3" && ./virtax-install up cluster.toml > install-2.log 2>&1) || { tail -30 "$3/install-2.log"; return 1; }
 }
 
 run() { # run REGISTRY ARCHITECTURE ELSEWHERE COMMAND...: the calls, and the pass rule. COMMAND runs on the original's worker

@@ -3,7 +3,7 @@
 # The pass rule: the same checksum as without the cut, merged and not run at home, and the original never restarted.
 set -euo pipefail
 cd "$(dirname "$0")"
-registry=${REGISTRY:-10.20.0.201:5000} architecture=${ARCHITECTURE:-arm64} processors=${PROCESSORS:-4} lookups=${LOOKUPS:-17000000} after=${AFTER:-10}
+registry=${REGISTRY:-10.20.0.201:5000} architecture=${ARCHITECTURE:-arm64} processors=${PROCESSORS:-4} lookups=${LOOKUPS:-17000000} after=${AFTER:-6}
 . ./lib.sh
 . ~/v/env
 net=$(vx network create --name crash --json | jq -r .id)
@@ -13,8 +13,9 @@ machine=$(timeout 90 vx machine create "$boot" --name program --on worker-0 --cp
 bench() { timeout "${LIMIT:-300}" vx machine exec "$machine" --no-terminal -- env KMP_AFFINITY=disabled "$@" LD_LIBRARY_PATH=/l /l/loader /XSBench -t "$processors" -m event -s "${SIZE:-large}" -G nuclide -l "$lookups" 2>&1 | grep -E 'tributary|Runtime|checksum' || true; }
 mkdir -p work; up() { vx machine exec "$machine" --no-terminal -- cat /proc/uptime | cut -d. -f1; }
 echo "== without a cut"; bench | tee work/crash-alone.txt; before=$(up); start=$SECONDS
-echo "== power of worker-1 cut $after s into the run"
+echo "== power of worker-1 cut $after s after its copy runs"
 bench LD_PRELOAD=/tributary.so LD_BIND_NOW=1 TRIBUTARY=2 "TRIBUTARY_SERVICE=$service" TRIBUTARY_STATS=1 "TRIBUTARY_LIMIT=${LIMIT:-300}" > work/crash-cut.txt & run=$!
+for _ in $(seq 120); do vx machine list --json | jq -e '.machines[] | select((.name | test("-copy-")) and .on == "worker-1" and .phase == "running")' >/dev/null && break; sleep 0.5; done
 sleep "$after"; vx machine list | cut -c1-120; ssh -n -o ConnectTimeout=5 "ubuntu@${SECOND:-10.20.0.203}" 'sudo sh -c "echo 1 > /proc/sys/kernel/sysrq; echo b > /proc/sysrq-trigger"' >/dev/null 2>&1 || true; echo "cut at $((SECONDS - start)) s"
 wait $run; cat work/crash-cut.txt
 sum() { sed -n 's/^Verification checksum: *\([0-9]*\).*/\1/p' "$1"; }

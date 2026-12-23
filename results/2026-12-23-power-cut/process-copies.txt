@@ -1,0 +1,6 @@
+ok   none: 0 started again, checksum 993837, done 5830 ms
+ok   both: 2 started again, checksum 993837, done 6740 ms
+ok   killed: 1 started again, checksum 993837, done 6744 ms
+ok   revived: 1 started again, checksum 993837, done 7969 ms
+ok   frozen: 1 started again, checksum 993837, done 8020 ms
+ok   twice: 2 started again, checksum 993837, done 8178 ms

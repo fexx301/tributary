@@ -20,8 +20,7 @@ if [ -z "${KEEP:-}" ]; then
   mkdir -p build/lib; for l in $(ldd build/XSBench | awk '$3 ~ /^\// {print $3}'); do cp -L "$l" build/lib/; done; cp -L "$(ldd build/XSBench | awk '$1 ~ /^\// {print $1}')" build/lib/loader
   printf 'FROM busybox:1.37-glibc\nCOPY lib /l\nCOPY XSBench tributary.so /\n' | sudo docker build -q -t "$registry/xsbench:1" -f - build >/dev/null; sudo docker push -q "$registry/xsbench:1"
   echo "== the host service"
-  grep -q host_services ~/v/cluster.toml || service_toml "$registry" "$VIRTAX_API" >> ~/v/cluster.toml
-  (cd ~/v && ./virtax-install up cluster.toml > install-2.log 2>&1) || { tail -30 ~/v/install-2.log; exit 1; }
+  serve "$registry" "$VIRTAX_API" ~/v
   for _ in $(seq 60); do ask "curl -s -m 2 -o /dev/null http://$service/" && break; sleep 1; done
 fi
 net=$(vx network create --name speed --json | jq -r .id)

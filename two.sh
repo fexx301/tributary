@@ -7,8 +7,7 @@ version=${VIRTAX_VERSION:-0.1.19} registry=10.20.0.201:5000 first=10.20.0.202
 . ~/v/env
 echo "== images"; images "$registry"
 echo "== the host service"
-grep -q host_services ~/v/cluster.toml || service_toml "$registry" "$VIRTAX_API" >> ~/v/cluster.toml
-(cd ~/v && ./virtax-install up cluster.toml > install-2.log 2>&1) || { tail -30 ~/v/install-2.log; exit 1; }
+serve "$registry" "$VIRTAX_API" ~/v
 vx node list
 mkdir -p work && cd work
 for at in $first 10.20.0.203; do
