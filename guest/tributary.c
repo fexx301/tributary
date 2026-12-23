@@ -50,7 +50,7 @@
 #include <ucontext.h>
 #include "machine.h"
 
-enum { MOST = 16, PORT = 7001, PAGE = 4096, REDUCTIONS = 64, IMAGES = 64, MAPS = 256, EARLY = 64 };
+enum { MOST = 16, PORT = 7001, PAGE = 4096, REDUCTIONS = 64, IMAGES = 64, MAPS = 256, EARLY = 64, RUNTIMES = 24 };
 #define ARENA ((char *)0x200000000000) // the program's own allocations: part 0 is the original's, part n+1 copy n's
 #define PART (64ul << 30)
 #define UP(n) (((n) + PAGE - 1) & ~(size_t)(PAGE - 1))
@@ -72,7 +72,7 @@ static const char *off;                 // why the library leaves this program a
 static int number = -1, in_region, phantom, rehearsing; // number: in a copy, its own
 static volatile int looped;
 static char *frame, *stack_top;         // the program's frames on the main thread's stack
-static Range image[IMAGES], runtime[8], cxx, map[MAPS]; // written data of the program and its libraries; the code of what runs it; of libstdc++; what the program mapped
+static Range image[IMAGES], runtime[RUNTIMES], cxx, map[MAPS]; // written data of the program and its libraries; the code of what runs it; of libstdc++; what the program mapped
 static int images, runtimes, maps;
 static unsigned long long loaded;       // how many objects the loader had loaded by then
 static char *early[EARLY]; static int earlies, started; // who allocated before this library started
@@ -117,8 +117,15 @@ static int is_programs(char *caller) {
 #define PROGRAMS() is_programs(__builtin_return_address(0))
 void *malloc(size_t n) { return PROGRAMS() ? take(n, 16) : __libc_malloc(n); }
 void *calloc(size_t a, size_t b) { size_t n; if (!PROGRAMS()) return __libc_calloc(a, b); if (__builtin_mul_overflow(a, b, &n)) { errno = ENOMEM; return NULL; } return take(n, 16); }
-void free(void *p) { if (!mine(p)) __libc_free(p); }
-static void *grow(void *p, size_t n) { void *to = take(n, 16); if (p && to) { size_t had = ((size_t *)p)[-1]; memcpy(to, p, had < n ? had : n); } return to; }
+static void let_go(void *p) { // its addresses are not used again, but its pages go back: a point would keep them, and copies carry them
+	size_t size = ((size_t *)p)[-1]; int was = errno;
+	char *from = (char *)UP((uintptr_t)p), *to = (char *)(((uintptr_t)p + size) & ~(uintptr_t)(PAGE - 1));
+	if (number < 0 && to >= from + 16 * PAGE) syscall(SYS_madvise, from, to - from, MADV_DONTNEED);
+	errno = was;
+}
+void free(void *p) { if (mine(p)) let_go(p); else __libc_free(p); }
+size_t malloc_usable_size(void *p) { return mine(p) ? ((size_t *)p)[-1] : REAL(malloc_usable_size)(p); }
+static void *grow(void *p, size_t n) { void *to = take(n, 16); if (p && to) { size_t had = ((size_t *)p)[-1]; memcpy(to, p, had < n ? had : n); let_go(p); } return to; }
 void *realloc(void *p, size_t n) { return (p ? !mine(p) : !PROGRAMS()) ? __libc_realloc(p, n) : grow(p, n); }
 void *reallocarray(void *p, size_t a, size_t b) { size_t n; if (__builtin_mul_overflow(a, b, &n)) { errno = ENOMEM; return NULL; } return (p ? !mine(p) : !PROGRAMS()) ? __libc_realloc(p, n) : grow(p, n); }
 #define ALIGNED(a, n) (PROGRAMS() ? take(n, (a) < 16 ? 16 : (a)) : __libc_memalign(a, n))
@@ -195,6 +202,10 @@ int munmap(void *at, size_t size) {
 	}
 	return syscall(SYS_munmap, at, size);
 }
+int madvise(void *at, size_t size, int how) { // these empty pages without a write to see
+	if (number >= 0 && PROGRAMS() && (how == MADV_DONTNEED || how == MADV_FREE || how == MADV_REMOVE)) tell("memory emptied inside a region");
+	return syscall(SYS_madvise, at, size, how);
+}
 int mprotect(void *at, size_t size, int prot) {
 	if (PROGRAMS()) {
 		if (number >= 0) tell("memory protected inside a region");
@@ -223,7 +234,7 @@ static int look(struct dl_phdr_info *info, size_t size, void *unused) { // each 
 		if (p->p_type != PT_LOAD) continue;
 		if (is_runtime) {
 			if (!(p->p_flags & PF_X)) continue;
-			if (runtimes == 8) off = "it is run by more than the library knows"; else runtime[runtimes++] = (Range){(char *)from, (char *)to};
+			if (runtimes == RUNTIMES) off = "it is run by more than the library knows"; else runtime[runtimes++] = (Range){(char *)from, (char *)to};
 			continue;
 		}
 		if (is_cxx && (p->p_flags & PF_X)) cxx = (Range){(char *)from, (char *)to};
@@ -584,6 +595,7 @@ static const char *not_now(int n) { // why this region is not one to share out
 	unsigned long long now_loaded = 0;
 	if (off) { if (!said++) note("off: %s\n", off); return off; }
 	if (n > 24) return "more than 24 shared variables";
+	if (pushed == 1) return "a region for one thread"; // which may count on what the iteration before left it
 	if (syscall(SYS_gettid) != getpid()) return "a region of another thread";
 	if (REAL(omp_get_num_teams)() > 1) return "a region of one of several teams";
 	dl_iterate_phdr(count_loaded, &now_loaded);
@@ -792,7 +804,10 @@ __attribute__((noinline)) static int32_t reduce(int32_t got, int32_t n, void *da
 	}
 	if (got == 2) tell("a reduction by atomics");
 	if (got != 1) return got;
-	if (reductions || n > REDUCTIONS) tell("more than one reduction in a region");
+	static Fold *rehearsed; // the one the original comes to, which has no iterations either
+	if (reductions || n > REDUCTIONS || (rehearsing && rehearsed)) tell("more than one reduction in a region");
+	if (rehearsing) rehearsed = fold;
+	else if (fold != rehearsed) tell("a reduction that its loops choose");
 	char *at = (char *)((uintptr_t)__builtin_frame_address(0) & ~15ul);
 	for (int i = 0; i < n; i++) if ((char *)ours[i] < at || (char *)ours[i] >= frame) tell("a reduction off the main thread's stack, or of an array of its own length");
 	size_t size = frame - at;

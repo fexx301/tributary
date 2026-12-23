@@ -19,5 +19,5 @@ one() { # one PROGRAM COPIES
   [ "$want" = "$got" ] && echo "ok   $1, $2 copies: [$got] $how" || echo "WRONG $1, $2 copies: want [$want] got [$got] $how"
 }
 export OMP_NUM_THREADS=4
-for n in $(cd build/h; ls | grep -E '^[0-9][0-9]-[^.]*$'); do { export OMP_DYNAMIC=false; [[ $n = 16-* ]] && export OMP_NUM_THREADS=8; [[ $n = 22-* ]] && export OMP_DYNAMIC=true; (one "$n" 2); (one "$n" 3); } > "build/h/$n.out" 2>&1 & [ "$(jobs -r | wc -l)" -ge 6 ] && { wait -n || true; }; done; wait
+for n in $(cd build/h; ls | grep -E '^[0-9][0-9]-[^.]*$'); do { export OMP_DYNAMIC=false; [[ $n = 16-* ]] && export OMP_NUM_THREADS=8; [[ $n = 22-* ]] && export OMP_DYNAMIC=true; [[ $n = 27-* ]] && export OMP_NUM_THREADS=1; (one "$n" 2); (one "$n" 3); } > "build/h/$n.out" 2>&1 & [ "$(jobs -r | wc -l)" -ge 6 ] && { wait -n || true; }; done; wait
 cat build/h/*.out; ! grep -q WRONG build/h/*.out
