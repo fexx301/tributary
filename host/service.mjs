@@ -38,7 +38,13 @@ export function serve({ runtime, control, listen, port = 80, log = console.log, 
   // changed since: so one is taken now, while the program still loads, and given up once it is in the pool.
   async function soon(id) {
     const client = await control, asked = performance.now();
-    const point = await client.machine.capture(id, { name: "early" }, { wait: true });
+    let point;
+    for (let tries = 1; !point; tries++) try {
+      point = await client.machine.capture(id, { name: "early" }, { wait: true });
+    } catch (error) { // seen of a machine that had only just started: disk-not-whole
+      if (tries === 5) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 200 * tries));
+    }
     await client.point.remove(point);
     log(JSON.stringify({ early: id, ms: Math.round(performance.now() - asked) }));
   }
@@ -101,6 +107,15 @@ export function serve({ runtime, control, listen, port = 80, log = console.log, 
     round.cleared = true;
   }
 
+  // What is left of a round that nobody here keeps: the original's program ended in the middle of it, or this service did.
+  async function sweep(original, number, only) {
+    const client = await control;
+    const left = async () => (await client.machine.list()).filter(({ name }) => { const [, of, , from] = COPY.exec(name ?? "") ?? []; return from === original && Number(of) === number; });
+    await Promise.allSettled((await left()).filter(({ id }) => !only || id === only).map(({ id }) => clearOne(client, id)));
+    if (!(await left()).length) for (const point of await client.point.list()) if (point.of === original && point.name === `round ${number}`) await client.point.remove(point);
+    log(JSON.stringify({ round: number, swept: only ?? "all", original }));
+  }
+
   const server = createServer(async (request, response) => {
     const asked = performance.now();
     const url = new URL(request.url, "http://service");
@@ -112,7 +127,11 @@ export function serve({ runtime, control, listen, port = 80, log = console.log, 
       if (!caller) return say("not a machine here", 403);
       const [, of, copy, from] = COPY.exec(caller.name ?? "") ?? [];
       if (copy !== undefined) { // it may wake in the original's request for the very fork that made it
-        if (Number(of) !== number || !["/role", "/fork"].includes(url.pathname)) return say("a copy forks nothing", 409);
+        if (Number(of) !== number || !["/role", "/fork", "/alone"].includes(url.pathname)) return say("a copy forks nothing", 409);
+        if (url.pathname === "/alone") { // it has not reached its original for long: by then that is gone, or has given its number to another
+          if (!early.has(caller.id)) { early.set(caller.id, {}); sweep(from, number, caller.id).catch((error) => { early.delete(caller.id); failed("sweep")(error); }); }
+          return say("yes");
+        }
         if (url.pathname === "/fork") return say("yes");
         const round = rounds.get(`${from} ${number}`);
         if (round) round.taken = true;
@@ -134,6 +153,7 @@ export function serve({ runtime, control, listen, port = 80, log = console.log, 
         }
         return say("yes");
       }
+      if (!round && url.pathname === "/done") sweep(caller.id, number).catch(failed("sweep"));
       if (!round) return say("failed"); // from before this service started: the original does the work itself
       // A point is answered for before the memory is saved. An original that went on by then would be saved as one that had,
       // and every copy would take itself for it. So it waits until a copy has woken, or all of the point is in the pool.

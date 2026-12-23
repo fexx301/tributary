@@ -70,6 +70,39 @@ test("a lost copy is started again, once, and its answer counts", async () => {
   assert.equal(lines.filter((line) => line.again === 1).length, 1);
   assert.equal(lines.find((line) => "right" in line).right, true, JSON.stringify(lines));
 });
+test("a copy whose original is gone, and a round from before the service started, are swept away", async () => {
+  const cluster = await control({});
+  const client = await connect({ endpoint: "api.virtax.example", apiKey: "k" });
+  const network = await client.network.create({ name: "n" });
+  const original = await client.machine.create({ name: "original", from: await client.image.oci("docker.io/library/busybox:1.37"), devices: [client.machine.device.net({ name: "eth0", network })] });
+  const start = async () => {
+    const at = { caller: original }; at.server = serve({ control: client, listen: "127.0.0.1", port: 0, log: () => {}, runtime: { whoIs: async () => at.caller } });
+    at.server.unref(); await once(at.server, "listening");
+    at.ask = async (as, path) => { at.caller = as; return (await fetch(`http://127.0.0.1:${at.server.address().port}${path}`)).text(); };
+    return at;
+  };
+  const count = async (machines, points) => { let now; for (let i = 0; i < 300; i++) { now = [(await client.machine.list()).length, (await client.point.list()).length]; if (now[0] === machines && now[1] === points) return; await new Promise((r) => setTimeout(r, 10)); } assert.deepEqual(now, [machines, points]); };
+  const first = await start();
+  await first.ask(original, "/fork?round=1&copies=2"); await count(3, 1);
+  await first.ask(original, "/fork?round=2&copies=2"); await count(5, 2);
+  const [one, two] = (await client.machine.list()).filter((m) => m.name.startsWith("round-1-"));
+  assert.equal(await first.ask(one, "/alone?round=2"), "a copy forks nothing"); // only itself, by its own round
+  assert.equal(await first.ask(one, "/alone?round=1"), "yes"); await count(4, 2);
+  await first.ask(two, "/alone?round=1"); await count(3, 1); // the last one takes the point along
+  const second = await start(); // knows of no round
+  assert.equal(await second.ask(original, "/done?round=2&copies="), "failed"); await count(1, 0);
+  first.server.close(); second.server.close(); await client.close(); await cluster.close();
+});
+test("an early point that is refused at first is asked for again", async () => {
+  let asked = 0; const lines = [];
+  const client = { machine: { capture: async () => { if (++asked < 3) throw new Error("disk-not-whole"); return { id: "p" }; } }, point: { remove: async () => {} } };
+  const server = serve({ control: client, listen: "127.0.0.1", port: 0, log: (line) => lines.push(line), runtime: { whoIs: async () => ({ id: "mch_a", name: "a" }) } });
+  server.unref(); await once(server, "listening");
+  const soon = async () => (await fetch(`http://127.0.0.1:${server.address().port}/soon`)).text();
+  for (let i = 0; i < 200 && (await soon()) !== "yes"; i++) await new Promise((r) => setTimeout(r, 10));
+  assert.equal(asked, 3); assert.equal(lines.length, 1); assert.match(lines[0], /"early"/);
+  server.close();
+});
 test("the original goes on only once its memory is surely saved: a copy is awake, or the point is ready", async () => {
   for (const wakes of [true, false]) {
     let ready, caller = { id: "mch_a", name: "original" };

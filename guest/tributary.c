@@ -24,6 +24,9 @@
 // changing the same word, and one that ends with the value it began with; a number of more than 8 bytes changed by atomics; and what a region writes into memory that a
 // function of libc allocated for itself, other than malloc's family, strdup, asprintf and getline. A sum of floating-point
 // numbers is folded in the order of the copies, which may round differently from libomp's order, as that may from run to run.
+// A program must be right with any number of threads, as OpenMP programs are to be: one that is only with OMP_NUM_THREADS=1,
+// where an iteration can go on from the one before, is not here. Only one such program should run on a machine: a copy stops
+// what else was running as soon as it is awake, but not before.
 //
 // A copy says every 300 ms that it lives. One that stops, with its machine, its server or the network, is started again
 // elsewhere: the original has not changed and deals it the same iterations, so the new one does the very same. The first
@@ -48,6 +51,7 @@
 #include <sys/prctl.h>
 #include <sys/shm.h>
 #include <sys/wait.h>
+#include <threads.h>
 #include <ucontext.h>
 #include "machine.h"
 
@@ -379,9 +383,20 @@ static uint64_t secret;
 
 static void *live(void *unused) {
 	Hello hello = {.number = number, .pid = getpid(), .secret = secret, .what = LIVES};
+	double reached = now();
 	for (int s;; hang_up(s), usleep(50000)) {
-		while ((s = dial(&original, 2000)) < 0) { if (local && sys(SYS_getppid, 0, 0, 0, 0, 0, 0) == 1) sys(SYS_exit_group, 0, 0, 0, 0, 0, 0); usleep(50000); }
-		if (all(s, &hello, sizeof hello, 1)) while (all(s, "l", 1, 1)) usleep(300000);
+		while ((s = dial(&original, 2000)) < 0) {
+			if (local && sys(SYS_getppid, 0, 0, 0, 0, 0, 0) == 1) sys(SYS_exit_group, 0, 0, 0, 0, 0, 0);
+			if (!local && now() - reached > 30000) { // the program was ended, or its machine; if not, it has long given this number to another
+				char path[64], body[16];
+				snprintf(path, sizeof path, "/alone?round=%d", round_number);
+				ask(path, body, sizeof body);
+				usleep(1000000);
+			}
+			usleep(50000);
+		}
+		reached = now();
+		if (all(s, &hello, sizeof hello, 1)) while (all(s, "l", 1, 1)) { reached = now(); usleep(300000); }
 	}
 	return unused;
 }
@@ -615,6 +630,17 @@ static void call(Fork *to, void *loc, int n, Micro *f, void **a) {
 }
 static void nothing(int32_t *g, int32_t *b, ...) {}
 
+static uint64_t rehearsed_path; static __thread uint64_t path; // which loops a thread came to, in turn
+static void met(void *caller) { path = (path ^ (uintptr_t)caller) * 0x9e3779b97f4a7c15 + 1; }
+static struct { Micro *f; void **a; } whole;
+static void followed(int32_t *g, int32_t *b, ...) { // the region on one thread of a copy: it must come to the loops the rehearsal came to, or some copy left out a share that no other does
+	void **a = whole.a;
+	path = 0;
+	((void (*)(int32_t *, int32_t *, ...))whole.f)(g, b, a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], a[10], a[11], a[12], a[13], a[14], a[15], a[16], a[17], a[18], a[19], a[20], a[21], a[22], a[23]);
+	if (rehearsing) rehearsed_path = path;
+	else if (path != rehearsed_path) tell("a region whose loops depend on what its loops find");
+}
+
 void __kmpc_push_num_threads(void *l, int32_t g, int32_t n) { if (copies && PROGRAMS()) pushed = n; REAL(__kmpc_push_num_threads)(l, g, n); }
 void __kmpc_push_proc_bind(void *l, int32_t g, int32_t kind) { if (copies && PROGRAMS()) bound = 1; REAL(__kmpc_push_proc_bind)(l, g, kind); }
 static void on_one_thread(void *loc) { REAL(__kmpc_push_num_threads)(loc, REAL(__kmpc_global_thread_num)(loc), 1); }
@@ -642,7 +668,8 @@ static void rehearse(Fork *real, void *loc, int n, Micro *f, void **a) { // on o
 	memcpy(kept, frame, frames);
 	rehearsing = 1;
 	on_one_thread(loc);
-	call(real, loc, n, f, a);
+	whole.f = f; whole.a = a;
+	call(real, loc, 0, followed, a);
 	rehearsing = 0;
 	if (!looped) tell("a region with no loop to share out");
 	for (int i = 0; i < tracking; i++) if (memchr(written[i], 1, (tracked[i].to - tracked[i].from) / PAGE)) tell("a region that writes outside its loops");
@@ -653,7 +680,9 @@ static int copy_here(int i) { snprintf(who, sizeof who, "mch_local%d@here", i); 
 
 static int split(double limit) { // this copy's number, or in the original -1; -2 if no copies can be had, and -3 if they could not answer
 	struct sockaddr_in any = {.sin_family = AF_INET, .sin_port = htons(port)};
+	static int owner;
 	int one = 1;
+	if (owner != getpid()) door = -1, owner = getpid(); // a child the program made must not answer at its parent's door
 	if (door < 0) {
 		socklen_t size = sizeof any;
 		if (local) { original.sin_family = AF_INET; original.sin_addr.s_addr = htonl(INADDR_LOOPBACK); } else original = own_address();
@@ -709,6 +738,7 @@ __attribute__((noinline)) void __kmpc_fork_call(void *loc, int32_t n, Micro *f, 
 	number = split(limit);
 as_a_copy:
 	if (number >= 0) {
+		if (!local) kill(-1, SIGSTOP); // what else ran on the machine was copied too, and must not do its work twice
 		hang_up(door);
 		pthread_t pulse;
 		pthread_create(&pulse, NULL, live, NULL);
@@ -720,7 +750,7 @@ as_a_copy:
 		if (!shut_in()) tell("no way to shut it in");
 		rehearse(real, loc, n, f, a);
 		if (pushed) REAL(__kmpc_push_num_threads)(loc, REAL(__kmpc_global_thread_num)(loc), pushed);
-		call(real, loc, n, f, a);
+		call(real, loc, 0, followed, a);
 		tell(NULL);
 	}
 	const char *why = number == -2 ? "no copies could be had" : number == -3 ? "no way to listen for the copies" : NULL;
@@ -850,6 +880,7 @@ static __thread int not_last;
 	void __kmpc_dispatch_init_##N(void *l, int32_t g, int32_t kind, T from, T to, S step, S chunk) { \
 		if (number >= 0 && (kind & ~MARKS) >= ORDERED) tell("an ordered loop"); \
 		int plain = kind & ~MARKS; \
+		if (sharing()) met(__builtin_return_address(0)); \
 		turn.on = number >= 0 && !empty() && (plain == DYNAMIC || plain == GUIDED); \
 		if (turn.on) { \
 			if (loops_met == DEALT) tell("more loops than it deals out"); \
@@ -871,6 +902,7 @@ static __thread int not_last;
 		return more; } \
 	void __kmpc_for_static_init_##N(void *l, int32_t g, int32_t kind, int32_t *last, T *from, T *to, S *stride, S step, S chunk) { \
 		int plain = kind & ~MARKS; \
+		if (sharing()) met(__builtin_return_address(0)); \
 		if (number >= 0 && !empty() && plain == CHUNKED) { /* the program steps from chunk to chunk itself, to the end of the whole loop: deal the chunks to the threads of all copies */ \
 			__int128 trip = step > 0 ? (*to < *from ? 0 : ((__int128)*to - *from) / step + 1) : (*to > *from ? 0 : ((__int128)*from - *to) / -(__int128)step + 1); \
 			if (chunk < 1) chunk = 1; \
@@ -977,6 +1009,10 @@ IN_NO_COPY(int, setenv, (const char *n, const char *v, int o), (n, v, o), "the e
 IN_NO_COPY(int, putenv, (char *s), (s), "the environment changed")
 IN_NO_COPY(int, unsetenv, (const char *n), (n), "the environment changed")
 IN_NO_PROGRAM(int, pthread_create, (pthread_t *t, const pthread_attr_t *a, void *(*f)(void *), void *x), (t, a, f, x), "it has threads of its own")
+IN_NO_PROGRAM(int, thrd_create, (thrd_t *t, thrd_start_t f, void *x), (t, f, x), "it has threads of its own")
+IN_NO_PROGRAM(int, timer_create, (clockid_t c, struct sigevent *e, timer_t *t), (c, e, t), "it sets timers, which would go off in every copy")
+IN_NO_PROGRAM(int, setitimer, (__itimer_which_t w, const struct itimerval *n, struct itimerval *o), (w, n, o), "it sets timers, which would go off in every copy")
+IN_NO_PROGRAM(unsigned, alarm, (unsigned s), (s), "it sets timers, which would go off in every copy")
 IN_NO_PROGRAM(void *, __kmpc_threadprivate_cached, (void *l, int32_t g, void *d, size_t n, void ***c), (l, g, d, n, c), "it has thread-local variables")
 IN_NO_PROGRAM(void *, sbrk, (intptr_t by), (by), "it moves the end of its data")
 IN_NO_PROGRAM(int, brk, (void *to), (to), "it moves the end of its data")

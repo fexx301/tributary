@@ -26,4 +26,12 @@ sum() { sed -n 's/^Verification checksum: *\(.*\)/\1/p'; }
   p="LD_LIBRARY_PATH=/l /l/loader /smallpt.bin 8"
   in_it $p | tail -c 200 >/dev/null; a=$(in_it sha256sum image.ppm | cut -d' ' -f1); in_it rm image.ppm
   two=$(in_it $with $p | tr '\r' '\n'); check smallpt "$a" "$(in_it sha256sum image.ppm | cut -d' ' -f1)" "$two"; }
+# a program that is ended in the middle of a region: its copies find nobody there, and have themselves taken away
+count() { echo "$(vx machine list --json | jq '.machines | length') $(vx point list --json | jq '.points | length')"; }
+for _ in $(seq 30); do [ "$(count)" = "1 0" ] && break; sleep 1; done; before=$(count)
+# shellcheck disable=SC2086
+in_it $with $x > /dev/null & for _ in $(seq 60); do [ "$(count)" = "3 1" ] && break; sleep 0.5; done; sleep 2; during=$(count)
+vx machine exec "$machine" --no-terminal -- pkill -9 -f XSBench || true; ended=$SECONDS
+for _ in $(seq 90); do [ "$(count)" = "1 0" ] && break; sleep 1; done
+if [ "$before, $during, $(count)" = "1 0, 3 1, 1 0" ]; then echo "ok   ended in the middle: 2 copies and their point gone $((SECONDS - ended)) s later"; else echo "FAIL ended in the middle: machines and points $before, $during, $(count)"; bad=1; fi
 exit $bad
