@@ -4,6 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 version=${VIRTAX_VERSION:-0.1.19} rounds=${ROUNDS:-20} copies=${COPIES:-4} limit_ms=${LIMIT_MS:-2000}
+pool=${POOL_GIB:-4}
 base=https://storage.googleapis.com/virtax-releases service=10.64.255.200 out=$PWD/work
 mkdir -p "$out"
 read -r card addr < <(ip -j route get 1.1.1.1 | jq -r '.[0] | "\(.dev) \(.prefsrc)"')
@@ -19,6 +20,9 @@ printf 'FROM busybox:1.37\nCOPY fork /bin/fork\n' | docker build -q -t "localhos
 docker push -q localhost:5000/service:1; docker push -q localhost:5000/guest:1
 
 echo "== virtax $version"
+# a worker that has less than 20 GiB free holds its machines' writes back, and a machine then never finishes booting
+free=$(df -BG --output=avail /var/lib | tail -1 | tr -dc 0-9)
+[ $((free - pool)) -ge 21 ] || { echo "$free GiB free: a pool of $pool GiB leaves virtax less than the 20 GiB it keeps free"; exit 1; }
 install -d -m 700 ~/.ssh; [ -f ~/.ssh/id_ed25519 ] || ssh-keygen -q -t ed25519 -N '' -f ~/.ssh/id_ed25519
 cat ~/.ssh/id_ed25519.pub >> ~/.ssh/authorized_keys; chmod 600 ~/.ssh/authorized_keys; chmod go-w ~
 sudo systemctl start ssh; ssh-keyscan -H "$addr" >> ~/.ssh/known_hosts 2>/dev/null
@@ -30,7 +34,7 @@ curl -fsSLO "$base/releases/$version/virtax-install-linux-x86_64"; curl -fsSLO "
 grep ' virtax-install-linux-x86_64$' SHA256SUMS | sha256sum -c --quiet
 install -m 755 virtax-install-linux-x86_64 virtax-install
 ./virtax-install init --example single-node >/dev/null
-sed -i "s/^version = \"latest\"/version = \"$version\"/; s/ubuntu@192\.0\.2\.10/$USER@$addr/; s/192\.0\.2\.10/$addr/g; s/^outside = .*/outside = \"$card\"/; s/^size = \"64GiB\"/size = \"16GiB\"/" cluster.toml
+sed -i "s/^version = \"latest\"/version = \"$version\"/; s/ubuntu@192\.0\.2\.10/$USER@$addr/; s/192\.0\.2\.10/$addr/g; s/^outside = .*/outside = \"$card\"/; s/^size = \"64GiB\"/size = \"${pool}GiB\"/" cluster.toml
 ./virtax-install up cluster.toml > install.log 2>&1 || { tail -30 install.log; exit 1; }
 curl -fsSL "$base/install-vx.sh" | VIRTAX_VERSION=$version sh >/dev/null
 export PATH="$HOME/.local/bin:$PATH" VIRTAX_API=$addr; VIRTAX_API_KEY=$(cat .virtax-state/api-key); export VIRTAX_API_KEY
@@ -58,12 +62,12 @@ net=$(vx network create --name tributary --json | jq -r .id)
 # virtax fetches a disk from a private address only for a registry it keeps a credential for; this one asks for none
 credential=$(printf none | vx registry-credential create "$addr:5000" --username none --password-stdin --name here --json | jq -r .id)
 boot=$(vx disk from-image "$addr:5000/guest:1" --credentials "$credential" --name guest --json | jq -r .id); vx disk wait "$boot"
-machine=$(vx machine create "$boot" --name original --cpus 1 --memory 256M --net "eth0=$net" --wait --json -- /bin/fork "$service" "$rounds" "$copies" | jq -r .id)
-for _ in $(seq "${WAIT:-240}"); do
+machine=$(timeout 60 vx machine create "$boot" --name original --cpus 1 --memory 256M --net "eth0=$net" --wait --json -- /bin/fork "$service" "$rounds" "$copies" | jq -r .id)
+for _ in $(seq "${WAIT:-150}"); do
   [ "$(sudo grep -c '"round"' $log || true)" -ge "$rounds" ] && break; sleep 1
 done
 sleep 2
-sudo cat $log > service.log; vx machine logs "$machine" > original.log 2>&1 || true
+sudo cat $log > service.log; timeout 20 vx machine logs "$machine" > original.log 2>&1 || true
 grep '"right"' service.log > rounds.jsonl || true
 jq -r '"round \(.round): right \(.right), all back in \(.back_ms) ms, each \(.each_ms), \(.steps)"' rounds.jsonl
 grep -v '"right"' service.log | tail -20 || true
