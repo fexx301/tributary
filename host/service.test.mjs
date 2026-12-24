@@ -133,6 +133,26 @@ test("a machine that virtax takes no more points of is told so soon, and is let 
   assert.equal(asked, 1); assert.deepEqual(removed, ["pnt_1"]);
   server.close();
 });
+test("a copy that cannot be stopped at first is swept away later, and a machine is forked only so often", async () => {
+  const cluster = await control({});
+  const client = await connect({ endpoint: "api.virtax.example", apiKey: "k" });
+  const network = await client.network.create({ name: "n" });
+  const original = await client.machine.create({ name: "original", from: await client.image.oci("docker.io/library/busybox:1.37"), devices: [client.machine.device.net({ name: "eth0", network })] });
+  let refuse = 1; const lines = [];
+  const machine = new Proxy(client.machine, { get: (of, name) => name === "stop" ? async (...given) => { if (refuse-- > 0) throw new Error("the worker is slow"); return of.stop(...given); } : typeof of[name] === "function" ? of[name].bind(of) : of[name] });
+  const slow = new Proxy(client, { get: (of, name) => name === "machine" ? machine : typeof of[name] === "function" ? of[name].bind(of) : of[name] });
+  const server = serve({ control: slow, listen: "127.0.0.1", port: 0, log: (line) => lines.push(JSON.parse(line)), sweepEvery: 50, most: 1, runtime: { whoIs: async () => original } });
+  server.unref(); await once(server, "listening");
+  const ask = async (path) => (await fetch(`http://127.0.0.1:${server.address().port}${path}`)).text();
+  const role = async (round) => { let role; for (let i = 0; i < 500 && (role = await ask(`/role?round=${round}`)) === "wait"; i++) await new Promise((r) => setTimeout(r, 5)); return role; };
+  await ask("/fork?round=0&copies=2"); assert.equal(await role(0), "original");
+  await ask("/done?round=0&copies=");
+  for (let i = 0; i < 300 && (await client.machine.list()).length > 1; i++) await new Promise((r) => setTimeout(r, 10));
+  assert.equal((await client.machine.list()).length, 1); assert.equal((await client.point.list()).length, 0);
+  assert.equal(lines.find((line) => line.left).why, "the worker is slow");
+  await ask("/fork?round=1&copies=2"); assert.equal(await role(1), "failed");
+  server.close(); await client.close(); await cluster.close();
+});
 test("an early point that is refused at first is asked for again", async () => {
   let asked = 0; const lines = [];
   const client = { machine: { capture: async () => { if (++asked < 3) throw new Error("disk-not-whole"); return { id: "p" }; } }, point: { remove: async () => {} } };

@@ -7,7 +7,7 @@ on:
 permissions: { contents: read }
 jobs:
   virtax:
-    strategy: { fail-fast: false, matrix: { include: [ { os: ubuntu-24.04, run: test }, { os: ubuntu-26.04, run: test }, { os: ubuntu-26.04, run: programs }, { os: ubuntu-26.04, run: loops, longest: 8 }, { os: ubuntu-26.04, run: loops, longest: 32 } ] } }
+    strategy: { fail-fast: false, matrix: { include: [ { os: ubuntu-24.04, run: test }, { os: ubuntu-26.04, run: test }, { os: ubuntu-26.04, run: programs }, { os: ubuntu-26.04, run: loops, longest: 8 }, { os: ubuntu-26.04, run: loops, longest: 8, always: 1, loops: 80, pool: 18 } ] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 14
     steps:
@@ -21,13 +21,13 @@ jobs:
       - if: matrix.run != 'test'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq clang libomp-dev >/dev/null
       - run: ./${{ matrix.run }}.sh
-        env: { LONGEST: "${{ matrix.longest || 32 }}" }
+        env: { LONGEST: "${{ matrix.longest || 32 }}", ALWAYS: "${{ matrix.always }}", LOOPS: "${{ matrix.loops || (matrix.run == 'loops' && 100) || '' }}", POOL_GIB: "${{ matrix.pool || 16 }}" }
       - if: failure()
         run: sudo journalctl --no-pager -n 120 -u 'virtax-*' || true
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.run }}-${{ matrix.os }}${{ matrix.longest && format('-{0}', matrix.longest) }}
+          name: ${{ matrix.run }}-${{ matrix.os }}${{ matrix.always && '-always' }}
           path: |
             work/*.jsonl
             work/summary.json

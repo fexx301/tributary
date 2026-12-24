@@ -7,9 +7,10 @@ import { hostname } from "node:os";
 const FULL = /as many as a region may have/; // what virtax says of a machine whose memory has 64 layers: it takes no point of it then
 const COPY = /^round-(\d+)-copy-(\d+)(?:-try-\d+)?-of-(mch_\w+)$/;
 
-export function serve({ runtime, control, listen, port = 80, log = console.log, host = hostname(), watchEvery = 1000 }) {
+export function serve({ runtime, control, listen, port = 80, log = console.log, host = hostname(), watchEvery = 1000, sweepEvery = 30_000, most = 500 }) {
   const rounds = new Map(); // `${original's id} ${round}` -> what is known of that fork
   const since = new Map(); // a machine's id -> points taken of it since there last was nothing left of any
+  const taken = new Map(); // a machine's id -> points taken of it in all
   const full = new Map(); // a machine's id -> until when no point is asked for, as it was refused
   const early = new Map(); // a machine's id -> its early point: taken, once that is settled, and over
 
@@ -27,6 +28,9 @@ export function serve({ runtime, control, listen, port = 80, log = console.log, 
     const at = (what) => (round.steps[what] = Math.round(performance.now() - round.asked));
     await early.get(original)?.taken;
     if (full.get(original) > performance.now()) throw new Error("virtax takes no point of this machine for now");
+    // For each point virtax keeps 64 MiB of the pool for the machine's disk, until the machine is gone. Others need room too.
+    if ((taken.get(original) ?? 0) >= most) throw new Error(`this machine has been forked ${most} times, which is all it may`);
+    taken.set(original, (taken.get(original) ?? 0) + 1);
     // Each point leaves the machine a layer of memory, and virtax merges them only while no point and no copy has them too. So
     // now and then a round waits for all that earlier ones left; else for all but the last, so that copies do not pile up.
     const before = [...rounds.values()].filter((other) => other.original === original && other.finishing).map((other) => other.finishing);
@@ -120,8 +124,12 @@ export function serve({ runtime, control, listen, port = 80, log = console.log, 
       });
     log(JSON.stringify({ round: number, right, back_ms: Number(asked.get("back")), merged_ms: Number(asked.get("merged")),
       returned_ms: Number(asked.get("returned")), wrong_words: Number(asked.get("wrong")), elsewhere: copies.filter((c) => c.on !== on).length, steps, original, on, copies }));
-    const left = (await Promise.allSettled(made.map(({ id }) => clearOne(client, id)))).flatMap((done, i) => done.status === "rejected" ? [made[i].id] : []);
-    if (left.length) log(JSON.stringify({ round: number, left, why: "on a worker that does not answer" }));
+    const left = (await Promise.allSettled(made.map(({ id }) => clearOne(client, id)))).flatMap((done, i) => done.status === "rejected" ? [{ id: made[i].id, why: done.reason.message }] : []);
+    if (left.length) { // on a worker that is gone, or a cluster that is slow: until they are, they hold memory, and layers of the original's
+      log(JSON.stringify({ round: number, left: left.map(({ id }) => id), why: left[0].why }));
+      const again = setInterval(() => sweep(original, number).then((over) => { if (over) clearInterval(again); }, () => {}), sweepEvery);
+      again.unref();
+    }
     if (round.point) await client.point.remove(round.point);
     round.cleared = true;
   }
@@ -131,8 +139,10 @@ export function serve({ runtime, control, listen, port = 80, log = console.log, 
     const client = await control;
     const left = async () => (await client.machine.list()).filter(({ name }) => { const [, of, , from] = COPY.exec(name ?? "") ?? []; return from === original && Number(of) === number; });
     await Promise.allSettled((await left()).filter(({ id }) => !only || id === only).map(({ id }) => clearOne(client, id)));
-    if (!(await left()).length) for (const point of await client.point.list()) if (point.of === original && point.name === `round ${number}`) await client.point.remove(point);
-    log(JSON.stringify({ round: number, swept: only ?? "all", original }));
+    const over = !(await left()).length;
+    if (over) for (const point of await client.point.list()) if (point.of === original && point.name === `round ${number}`) await client.point.remove(point);
+    if (over) log(JSON.stringify({ round: number, swept: only ?? "all", original }));
+    return over;
   }
 
   const server = createServer(async (request, response) => {

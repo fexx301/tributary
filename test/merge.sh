@@ -11,11 +11,15 @@ one() { # one PROGRAM COPIES THREADS
   local p=$1 want got err=build/t/$1.$2.$3 merged home rc=0; export OMP_NUM_THREADS=$3 TRIBUTARY_WORD=8
   case $p in mandel|ints) TRIBUTARY_WORD=4;; esac # 4-byte numbers side by side
   want=$(build/t/"$p"); [ "$p" = max ] && want="max 512 (want 512)" # plain OpenMP may itself race here
-  got=$(timeout 20 env LD_PRELOAD=build/tributary.so LD_BIND_NOW=1 TRIBUTARY=$2 TRIBUTARY_SERVICE=fork TRIBUTARY_STATS=1 TRIBUTARY_LIMIT=8 build/t/"$p" 2> "$err") || rc=$?
+  got=$(timeout 20 env LD_PRELOAD=build/tributary.so LD_BIND_NOW=1 TRIBUTARY=$2 TRIBUTARY_SERVICE=fork TRIBUTARY_STATS=1 TRIBUTARY_ALWAYS=1 TRIBUTARY_LIMIT=8 build/t/"$p" 2> "$err") || rc=$?
   merged=$(grep -c ': merged' "$err" || true) home=$(grep -c 'ran here' "$err" || true)
   case $p in race|equal) [ "$2" = 1 ] || [ "$home" = 1 ] || rc=home;; mandel|heap|ints|shorts|strided) [ "$merged" = 1 ] || rc=merged;; dealt) [ "$merged" = 4 ] || rc=merged;; nbody) [ "$merged" = 20 ] || rc=merged;; sums) [ "$merged" = 5 ] || rc=merged;; memory) [ "$merged" = 3 ] || rc=merged;; says) [ "$merged" = 1 ] && [ "$home" = 2 ] && [ "$(grep -c "^said" "$err")" = 4 ] || rc=said;; more) [ "$merged" -ge 3 ] && [ "$home" -ge 2 ] || rc=mixed;; esac
   if [ "$rc" = 0 ] && [ "$want" = "$got" ]; then echo "ok   $p, $2 copies of $3 threads: $merged merged, $home at home"
   else echo "FAIL $p, $2 copies of $3 threads ($rc): want [$want] got [$got]"; tail -4 "$err"; fi
 }
 for p in dealt shorts strided mandel nbody heap ints race equal max more sums says memory; do for n in 1 2 3 7; do for t in 1 4; do [ $p$t = max4 ] || one $p $n $t; done; done > build/t/$p.out 2>&1 & done; wait
+for n in 2 3; do # without being told to fork always: once, then not until the loop is long, and then each time but the first
+  export OMP_NUM_THREADS=4; want=$(build/t/worth); got=$(LD_PRELOAD=build/tributary.so LD_BIND_NOW=1 TRIBUTARY=$n TRIBUTARY_SERVICE=fork TRIBUTARY_STATS=1 timeout 20 build/t/worth 2> build/t/worth.err); forks=$(grep -c ': merged' build/t/worth.err || true)
+  if [ "$want" = "$got" ] && [ "$forks" = 6 ]; then echo "ok   worth, $n copies: 206 rounds, $forks forks"; else echo "FAIL worth, $n copies: $forks forks, want [$want] got [$got]"; tail -4 build/t/worth.err; fi
+done > build/t/worth.out 2>&1
 cat build/t/*.out; ! grep -q FAIL build/t/*.out

@@ -10,7 +10,7 @@ sum() { sed -n 's/^Verification checksum: *\([0-9]*\).*/\1/p' "$1"; }
 usual=0; $work > build/t/alone || usual=$?; want=$(sum build/t/alone)
 one() { # one NAME RESTARTS SCRIPT: SCRIPT runs with p, the original, once its two copies are at work
   local name=$1 restarts=$2 out=build/t/lost.$1 p rc=0; shift 2
-  LD_PRELOAD=build/tributary.so LD_BIND_NOW=1 TRIBUTARY=2 TRIBUTARY_SERVICE=fork TRIBUTARY_STATS=1 TRIBUTARY_LIMIT=50 TRIBUTARY_LOST=1500 $work > "$out" 2>&1 & p=$!
+  LD_PRELOAD=build/tributary.so LD_BIND_NOW=1 TRIBUTARY=2 TRIBUTARY_SERVICE=fork TRIBUTARY_STATS=1 TRIBUTARY_ALWAYS=1 TRIBUTARY_LIMIT=50 TRIBUTARY_LOST=1500 $work > "$out" 2>&1 & p=$!
   for _ in $(seq 50); do [ "$(pgrep -c -P $p || true)" = 2 ] && break; sleep 0.05; done; sleep 0.5
   eval "$1"; wait $p || rc=$?
   local got again; got=$(sum "$out"); again=$(grep -c 'started again' "$out" || true)

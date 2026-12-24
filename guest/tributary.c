@@ -8,6 +8,7 @@
 //                                   8-byte number from several threads. Without it, 4-byte numbers side by side can collide
 //   TRIBUTARY_LOST=3000             ms without a sign of life after which a copy is started again, from the same point
 //   TRIBUTARY_LIMIT=900             seconds after which the original stops waiting and runs the region itself
+//   TRIBUTARY_ALWAYS=1              forks for each region. Without it, one that turned out not to be worth a fork runs at home
 //   TRIBUTARY_STATS=1               a line for each region on standard error
 //
 // The original waits while the copies run, so its memory is what they all started from. Each copy sends the pages it wrote.
@@ -65,7 +66,7 @@ enum { MOST = 16, PORT = 7001, PAGE = 4096, REDUCTIONS = 64, IMAGES = 64, MAPS =
 
 typedef void Micro(int32_t *, int32_t *, ...);
 enum { ANSWERS, LIVES, WANTS }; // what a copy calls the original for
-typedef struct { uint32_t number, pid, refused, reductions, what; uint64_t secret, chunks, bytes, used, said; char who[104], why[64]; } Hello;
+typedef struct { uint32_t number, pid, refused, reductions, what; uint64_t secret, chunks, bytes, used, said; double worked; char who[104], why[64]; } Hello;
 typedef struct { char *at; size_t size; } Chunk; // then its bytes. The last one is the stack at the reduction, if there was one
 enum { WAITED_FOR, SENDING, HERE, BROKE_OFF };
 typedef struct {
@@ -423,7 +424,9 @@ static int shut_in(void) { // the calls a computation makes, and libomp and mall
 	struct sock_fprog program = {n, f};
 	struct sigaction act = {.sa_sigaction = trapped, .sa_flags = SA_SIGINFO | SA_NODEFER};
 	sigaction(SIGSYS, &act, NULL);
-	return !prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) && !syscall(SYS_seccomp, SECCOMP_SET_MODE_FILTER, SECCOMP_FILTER_FLAG_TSYNC, &program);
+	if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0)) return 0;
+	for (int tries = 0; tries < 100; tries++, usleep(2000)) if (!syscall(SYS_seccomp, SECCOMP_SET_MODE_FILTER, SECCOMP_FILTER_FLAG_TSYNC, &program)) return 1; // the kernel may have no room for a filter just now
+	return 0;
 }
 
 static void listen_in(void) {
@@ -435,6 +438,7 @@ static void listen_in(void) {
 /* From a copy to the original. */
 
 static uint64_t secret;
+static double began; // when the copy's own work did
 
 static void *live(void *unused) {
 	Hello hello = {.number = number, .pid = getpid(), .secret = secret, .what = LIVES};
@@ -482,6 +486,7 @@ static _Noreturn void tell(const char *refused) { // sends what this copy did, o
 	char *text = NULL;
 	if (!refused) {
 		hello.used = (used[part] + 7) & ~7ul;
+		hello.worked = now() - began;
 		EACH((hello.chunks++, hello.bytes += q - p))
 		hello.chunks += 1 + (new > 0) + (reduction != NULL);
 		hello.bytes += frames + new + reduction_size;
@@ -791,6 +796,16 @@ static void hold(int on) {
 	}
 }
 
+// Whether a region is worth a fork is known once it has had one: its copies say how long they worked, and at home it would take
+// as long as all of them together. One that took longer than that with its fork runs at home from then on, and is timed there:
+// when it has grown long enough for a fork to pay, it gets one again.
+typedef struct { Micro *f; double cost; int home; } Habit; // cost: ms that a fork of it took beyond the work
+static Habit habit[256];
+static Habit *habit_of(Micro *f) {
+	for (size_t i = 0; i < sizeof habit / sizeof *habit; i++) if (habit[i].f == f || !habit[i].f) return habit[i].f = f, &habit[i];
+	return NULL; // shortcut: with more regions than that, the rest fork each time
+}
+
 __attribute__((noinline)) void __kmpc_fork_call(void *loc, int32_t n, Micro *f, ...) {
 	Fork *real = (Fork *)REAL(__kmpc_fork_call);
 	if (n > VARIABLES) { fprintf(stderr, "tributary: a region with %d shared variables\n", n); abort(); } // shortcut: more than libomp's own Fortran limit, and never met
@@ -805,6 +820,16 @@ __attribute__((noinline)) void __kmpc_fork_call(void *loc, int32_t n, Micro *f, 
 	}
 
 	double called = now();
+	static int always = -1;
+	if (always < 0) always = getenv("TRIBUTARY_ALWAYS") != NULL;
+	Habit *known = always || copies < 2 ? NULL : habit_of(f);
+	if (known && known->home) {
+		in_region = 1;
+		call(real, loc, n, f, a);
+		in_region = pushed = bound = 0;
+		if (now() - called > 1.2 * known->cost * copies / (copies - 1)) known->home = 0;
+		return;
+	}
 	frame = __builtin_dwarf_cfa();
 	fflush(NULL); // or each copy would hold what was not out yet, and flush it as its own
 	REAL(omp_get_max_threads)(); // libomp reads what it needs of the system now, not in a copy
@@ -827,9 +852,12 @@ as_a_copy:
 		listen_in();
 		call(real, loc, 0, nothing, a); // libomp starts its threads, and itself in a copy of a process, before it is shut in too
 		track();
-		if (!shut_in()) tell("no way to shut it in");
+		static char open[64];
+		errno = 0;
+		if (!shut_in()) { snprintf(open, sizeof open, "no way to shut it in (error %d)", errno); tell(open); }
 		rehearse(real, loc, n, f, a);
 		if (pushed) REAL(__kmpc_push_num_threads)(loc, REAL(__kmpc_global_thread_num)(loc), pushed);
+		began = now();
 		call(real, loc, 0, followed, a);
 		tell(NULL);
 	}
@@ -916,6 +944,12 @@ as_a_copy:
 		at += wrote;
 	}
 	note("region %d: %s%s; split %.0f ms, heard all %.0f ms, merged in %.0f ms, done %.0f ms; %zu bytes sent, %zu pages\n", regions, why ? "ran here: " : "merged", why ? why : "", split_at, heard_at, merging, done, sent, pages);
+	double work = 0;
+	for (int i = 0; i < copies; i++) work += c[i].hello.worked;
+	if (known && !why && done > work) {
+		known->home = 1; known->cost = done - work / copies;
+		note("region %d: from now on it runs here, where it takes about %.0f ms, and a fork costs %.0f ms\n", regions, work, known->cost);
+	}
 	if (!local && number != -3) {
 		char text[3900], body[64];
 		int at = snprintf(text, sizeof text, "/done?round=%d&secret=%016llx&pid=%d&returned=%.0f&back=%.0f&merged=%.0f&wrong=0&copies=", round_number, (unsigned long long)secret, getpid(), split_at, heard_at, done);

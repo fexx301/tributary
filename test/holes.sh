@@ -14,7 +14,7 @@ done
 one() { # one PROGRAM COPIES
   local d want got rc=0 err=$here/build/h/$1.$2.err; d=$(mktemp -d); cd "$d"; cp "$here/build/h/plug.so" .
   want=$(timeout 40 "$here/build/h/$1" 2>/dev/null) || want="$want (rc $?)"
-  got=$(timeout 40 env LD_PRELOAD="$here/build/tributary.so" LD_BIND_NOW=1 TRIBUTARY=$2 TRIBUTARY_SERVICE=fork TRIBUTARY_STATS=1 TRIBUTARY_LIMIT=15 "$here/build/h/$1" 2>"$err") || got="$got (rc $?)"
+  got=$(timeout 40 env LD_PRELOAD="$here/build/tributary.so" LD_BIND_NOW=1 TRIBUTARY=$2 TRIBUTARY_SERVICE=fork TRIBUTARY_STATS=1 TRIBUTARY_ALWAYS=1 TRIBUTARY_LIMIT=15 "$here/build/h/$1" 2>"$err") || got="$got (rc $?)"
   local how; how="$(grep -c ': merged' "$err" || true) merged, $(grep 'ran here' "$err" | sed 's/.*ran here: //; s/;.*//' | sort -u | paste -s -d, -)$(grep -o 'off: .*' "$err" | head -1)" || true
   [ "$want" = "$got" ] && echo "ok   $1, $2 copies: [$got] $how" || echo "WRONG $1, $2 copies: want [$want] got [$got] $how"
 }
