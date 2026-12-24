@@ -20,6 +20,7 @@ export function serve({ runtime, control, listen, port = 80, log = console.log, 
   const taken = new Map(); // a machine's id -> points taken of it in all
   const full = new Map(); // a machine's id -> until when no point is asked for, as it was refused
   const heirs = new Set(); // `${original's id} ${round}` that a new original is being made for, or was, by this service
+  const due = new Map(); // the same -> when it is this service's turn to make one
   const settled = new Set(); // `${a new original's id} ${round}` that this service knows nothing of, but that those before it are stopped
   const orphans = new Map(); // the same -> since when copies have asked for one here
   const early = new Map(); // a machine's id -> its early point: taken, once that is settled, and over
@@ -146,7 +147,10 @@ export function serve({ runtime, control, listen, port = 80, log = console.log, 
         }
         if (ended) return void (quiet > endedFor && (await sweep(original, number, caller.id)));
       }
-      if (!point || turn < 0 || quiet < turn * turnsEvery) return;
+      if (!point || turn < 0) return;
+      // All of them see at about the same moment that it is lost, so each counts its turn from when it did itself
+      if (!due.has(key)) due.set(key, performance.now() + turn * turnsEvery);
+      if (performance.now() < due.get(key)) return;
       if (Object.keys(point.disks).length > 1) { made = "none"; return void log(JSON.stringify({ round: number, failed: "heir: a machine with more than its boot disk" })); }
       const { network } = await client.machine.net(caller.id, "eth0"), asked = performance.now();
       const disk = await client.disk.copy(point.disks.boot, {}, { wait: true }), name = `round-${number}-heir-${Math.max(nth, ...later.map((one) => line(one, number).nth)) + 1}-of-${first}`;
@@ -154,6 +158,7 @@ export function serve({ runtime, control, listen, port = 80, log = console.log, 
         .catch(async (error) => { await client.disk.remove(disk).catch(() => {}); throw error; });
       made = heir.id;
       if ((await client.machine.list()).some((machine) => machine.name === name && machine.id !== heir.id)) { // of two, at least one sees the other. If both do, both begin again
+        due.set(key, performance.now() + Math.random() * copies.length * turnsEvery);
         await clearOne(client, heir.id);
         made = undefined;
         return;

@@ -233,20 +233,22 @@ test("the worker is asked over its socket, with what the image holds", async () 
     assert.doesNotMatch(said, /ENOENT[^"]*(proto|node_modules)|Cannot find/);
   } finally { rmSync(at, { recursive: true }); }
 });
+const HEIRS = /-heir-/;
 // A machine that was forked in round 7 and then is not reached any more: three workers, with a service beside each
-async function orphaned({ copies: wanted = 2, disks } = {}) {
+async function orphaned({ copies: wanted = 2, disks, slow = 0 } = {}) { // slow: ms that each call to the cluster takes. The same for all, so that they stay in step
   const cluster = await control({}), client = await connect({ endpoint: "api.virtax.example", apiKey: "k" });
   const network = await client.network.create({ name: "n" });
   const made = await client.machine.create({ name: "original", from: await client.image.oci("docker.io/library/busybox:1.37"), devices: [client.machine.device.net({ name: "eth0", network })] });
   const world = { client, network, boots: new Map(), dead: new Set(), on: new Map([[made.id, "one"]]), as: new Map(), lines: [], servers: [], asks: {} };
   const seen = (machine) => ({ ...machine, on: world.on.get(machine.id) ?? machine.on, wanted: machine.wanted, ...world.as.get(machine.id) });
+  const late = () => slow && new Promise((r) => setTimeout(r, slow));
   const over = (of, changed) => new Proxy(of, { get: (_, key) => changed[key] ?? (typeof of[key] === "function" ? of[key].bind(of) : of[key]) });
   const wrapped = over(client, {
     node: { list: async () => ["one", "two", "three"].map((name) => ({ name, kind: "worker", health: world.dead.has(name) ? "dead" : "alive" })) },
     point: over(client.point, { list: async () => (await client.point.list()).map((point) => (disks ? { ...point, disks } : point)) }),
     machine: over(client.machine, {
-      list: async () => (await client.machine.list()).map(seen), get: async (id) => seen(await client.machine.get(id)),
-      create: async ({ on, ...rest }) => { const machine = await client.machine.create(rest); world.on.set(machine.id, on); return seen(machine); },
+      list: async () => { await late(); const all = (await client.machine.list()).map(seen); await late(); return all; }, get: async (id) => seen(await client.machine.get(id)),
+      create: async ({ on, ...rest }) => { if (HEIRS.test(rest.name)) world.tried = (world.tried ?? 0) + 1; await late(); const machine = await client.machine.create(rest); world.on.set(machine.id, on); return seen(machine); },
       fs: { readText: async (id) => { const boot = world.boots.has(id) ? world.boots.get(id) : "first"; if (!boot) throw new Error("unreachable"); return `${boot}\n`; } },
     }),
   });
@@ -270,7 +272,6 @@ async function orphaned({ copies: wanted = 2, disks } = {}) {
   await world.copiesOf(made);
   return Object.assign(world, { original: made });
 }
-const HEIRS = /-heir-/;
 
 for (const how of ["dies", "loses its power and is back", "is back, but the machine there answers nobody"]) test(`the worker of an original ${how}: one new original goes on from the point, with copies that know where it is`, async () => {
   const world = await orphaned({ copies: 3 }), { original, client } = world, before = await world.copiesOf(original);
@@ -344,4 +345,17 @@ test("a new original whose service has forgotten it goes on alone, once the old 
   await world.wait("told to go on alone", async () => (await world.ask(heir, "/role?round=7")) === "failed");
   assert.equal((await client.machine.get(original.id)).phase, "stopped");
   await world.close();
+});
+test("services that decide at the same moment, on a slow cluster, do not get in each other's way for ever", async () => {
+  for (const how of ["dead", "silent"]) for (let k = 0; k < 3; k++) {
+    const world = await orphaned({ copies: 5, slow: 25 });
+    if (how === "dead") world.dead.add("one"); else world.boots.set(world.original.id, "");
+    const asking = (async () => { while (!world.over) { await Promise.all((await world.named(/-copy-/)).filter((copy) => copy.name.endsWith(world.original.id) && world.on.get(copy.id) !== "one").map((copy) => world.ask(copy, "/heir?round=7&copies=5&boot=first"))); await new Promise((r) => setTimeout(r, 20)); } })();
+    await world.wait("one that goes on", async () => world.lines.some((line) => line.heir));
+    await new Promise((r) => setTimeout(r, 400)); world.over = true; await asking;
+    assert.equal(world.tried, 1, `${world.tried} were made, to keep one`);
+    assert.equal(world.lines.filter((line) => line.heir).length, 1);
+    await world.wait("only one", async () => (await world.named(HEIRS)).length === 1);
+    await world.close();
+  }
 });
