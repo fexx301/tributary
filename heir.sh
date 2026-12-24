@@ -17,9 +17,12 @@ start() { # start NAME DISK ENVIRONMENT: the program as the machine's own comman
 }
 said() { timeout 10 vx machine logs "$1" 2>/dev/null | tr '\r' '\n' || true; }
 ended() { for _ in $(seq "${LIMIT:-300}"); do said "$1" | grep -q ENDED && return; sleep 1; done; return 1; }
-sum() { sed -n "s/.*Verification checksum: *\([0-9a-f]*\).*/\1/p; ${file:+s/^\([0-9a-f]\{64\}\)  .*/\1/p}" | tail -1; }
-mkdir -p work; echo "== without a cut"; alone=$(start alone "$boot" ""); ended "$alone"; said "$alone" > work/heir-alone.txt; want=$(sum < work/heir-alone.txt); grep -E "^took" work/heir-alone.txt | awk '{printf "%.1f s, ", $3 - $2}'; echo "checksum $want"
-vx machine stop "$alone" --force --wait >/dev/null 2>&1; vx machine remove "$alone" --disks all >/dev/null 2>&1
+sum() { if [ -n "$file" ]; then grep -aoE '^[0-9a-f]{64}' | tail -1; else sed -n 's/.*Verification checksum: *\([0-9]*\).*/\1/p' | tail -1; fi; }
+mkdir -p work; want=${WANT:-}
+if [ -z "$want" ]; then
+  echo "== without a cut"; alone=$(start alone "$boot" ""); ended "$alone"; said "$alone" > work/heir-alone.txt; want=$(sum < work/heir-alone.txt); grep -E "^took" work/heir-alone.txt | awk '{printf "%.1f s, ", $3 - $2}'; echo "checksum $want"
+  vx machine stop "$alone" --force --wait >/dev/null 2>&1; vx machine remove "$alone" --disks all >/dev/null 2>&1
+fi
 echo "== the power of its own server is cut $after s after a copy runs elsewhere"
 from=$(date +%s.%N); at() { printf '%6.1f s  ' "$(echo "$(date +%s.%N) - $from" | bc)"; }
 old=$(start program "$second" "LD_PRELOAD=/tributary.so LD_BIND_NOW=1 TRIBUTARY=${COPIES:-2} TRIBUTARY_SERVICE=$service TRIBUTARY_HEIR=1 TRIBUTARY_ALWAYS=1 TRIBUTARY_STATS=1 TRIBUTARY_LIMIT=${LIMIT:-300}"); at; echo "the program runs in $old"
@@ -34,6 +37,6 @@ dead= heir=; for _ in $(seq 400); do
 [ -n "$heir" ] || { echo "NOT PASSED: nobody took its place"; exit 1; }; at; echo "it goes on in $heir"
 ended "$heir" || true; at; echo "ended"; said "$heir" > work/heir-said.txt; grep -E "tributary|^took" work/heir-said.txt | tail -5 | cut -c1-200
 for _ in $(seq 60); do [ "$(vx node list | grep -c ' alive ')" -ge "${WORKERS:-2}" ] && break; sleep 2; done; sleep 40; at; echo "the server is back"; vx machine list | cut -c1-150 | tee work/heir-machines.txt
-got=$(sum < work/heir-said.txt); heirs=$(vx machine list --json | jq '[.machines[] | select(.name | test("-heir-[0-9]+-of-"))] | length'); phase=$(vx machine get "$old" --json | jq -r .phase)
-echo "checksum $got (alone $want), $heirs new original, the old one is $phase"
-[ -n "$want" ] && [ "$got" = "$want" ] && [ "$heirs" = 1 ] && [ "$phase" != running ] && grep -q ': merged' work/heir-said.txt && echo PASSED || { echo "NOT PASSED"; exit 1; }
+got=$(sum < work/heir-said.txt); heirs=$(vx machine list --json | jq '[.machines[] | select(.name | test("-heir-[0-9]+-of-"))] | length'); phase=$(vx machine get "$old" --json | jq -r .phase); left=$(vx machine list --json | jq '[.machines[] | select(.name | test("-copy-"))] | length')
+echo "checksum $got (alone $want), $heirs new original, the old one is $phase, $left copies left"
+[ -n "$want" ] && [ "$got" = "$want" ] && [ "$heirs" = 1 ] && [ "$phase" != running ] && [ "$left" = 0 ] && grep -q ': merged' work/heir-said.txt && echo PASSED || { echo "NOT PASSED"; exit 1; }
