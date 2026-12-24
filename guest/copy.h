@@ -122,7 +122,7 @@ static void *live(void *unused) {
 	const int heir = boot[0] != 0;
 	double reached = now();
 	for (;; usleep(50000)) {
-		int s = dial(&original, 2000), most = 3000;
+		int s = dial(&original, 2000), most = 3000, open = s >= 0; // a port that is open is a program that lives
 		uint64_t theirs = 0;
 		if (s >= 0) {
 			// A server that is off refuses nothing, and what is sent there would wait for a quarter of an hour
@@ -138,7 +138,7 @@ static void *live(void *unused) {
 		// heir is to go on in its place: the service finds out which, and clears this copy away if it is no longer needed
 		if (local || now() - reached < (heir ? 3000 : 30000)) continue;
 		char path[128], body[16];
-		if (heir) snprintf(path, sizeof path, "/heir?round=%d&copies=%d&boot=%s", round_number, copies, boot);
+		if (heir) snprintf(path, sizeof path, "/heir?round=%d&copies=%d&boot=%s&open=%d", round_number, copies, boot, open);
 		else snprintf(path, sizeof path, "/alone?round=%d", round_number);
 		ask(path, body, sizeof body);
 		usleep(heir ? 500000 : 1000000);

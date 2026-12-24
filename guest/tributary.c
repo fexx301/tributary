@@ -553,7 +553,11 @@ static void free_theirs(const Copy *c) { // what of the original's a copy freed
 // its connection does, so those are not closed until the service has others stay. Nobody reads what comes on them: Linux answers
 static void watched_by(Copy *c) {
 	static int kept[MOST], keeps;
-	while (keeps) hang_up(kept[--keeps]);
+	while (keeps--) { // unless the program has closed it, and the number is a file of its own now
+		struct sockaddr_in at; socklen_t size = sizeof at;
+		if (!getsockname(kept[keeps], (void *)&at, &size) && at.sin_family == AF_INET && at.sin_port == original.sin_port) hang_up(kept[keeps]);
+	}
+	keeps = 0;
 	for (int i = 0; i < copies; i++) if (c[i].pulse >= 0) kept[keeps++] = c[i].pulse, c[i].pulse = -1;
 }
 

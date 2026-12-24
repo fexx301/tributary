@@ -259,8 +259,8 @@ const region = async (w, original, number, { watch = 1, copies: wanted = 3, end 
   await w.wait(`round ${number} cleared`, async () => (await w.ask(original, `/cleared?round=${number}`)) === "yes");
   return copies;
 };
-const asks = async (w, original, times = 1) => { // every copy that lives off its original's worker, of whatever region
-  for (let k = 0; k < times; k++) { for (const copy of await w.named(new RegExp(`-copy-.*-of-${original.id}(-at-|$)`))) if (!w.dead.has(w.on.get(copy.id)) && w.on.get(copy.id) !== w.on.get(original.id)) await w.ask(copy, `/heir?round=${/^round-(\d+)/.exec(copy.name)[1]}&copies=3&boot=first`); await nap(25); }
+const asks = async (w, original, times = 1, open = 0) => { // every copy that lives off its original's worker, of whatever region
+  for (let k = 0; k < times; k++) { for (const copy of await w.named(new RegExp(`-copy-.*-of-${original.id}(-at-|$)`))) if (!w.dead.has(w.on.get(copy.id)) && w.on.get(copy.id) !== w.on.get(original.id)) await w.ask(copy, `/heir?round=${/^round-(\d+)/.exec(copy.name)[1]}&copies=3&boot=first&open=${open}`); await nap(25); }
 };
 const points = async (w) => (await w.client.point.list()).map((point) => point.name).sort();
 const start = () => orphaned({ copies: 3 }); // which has begun round 7
@@ -317,4 +317,119 @@ test("only once in many changes does the watch go before the next is there, for 
   w.before.one = async (call) => { if (call === "machine.capture") { all++; if (!(await w.client.point.list()).length && !(await w.named(/-copy-/)).length) none++; } };
   for (let number = 8; number < 24; number++) await region(w, w.original, number);
   assert.equal(all, 16); assert.equal(none, 4); await w.close();
+});
+
+// What a second reader found in the watch
+const only = async (w, original, n, times) => { for (let k = 0; k < times; k++) { for (const c of await w.named(new RegExp(`^round-${n}-copy-.*-of-${original.id}$`))) await w.ask(c, `/heir?round=${n}&copies=3&boot=first`); await nap(25); } }; // of the others the connection stands
+const HE = (w) => w.lines.filter((l) => l.heir);
+const watchOf = async (w, n) => (await w.named(new RegExp(`^round-${n}-copy-`)))[0];
+const heirAfter = async (w, original, times = 30) => { for (let k = 0; k < times && !HE(w).length; k++) await asks(w, original); return HE(w).length; };
+test("the original's service restarts, next region's watch takes over: the old watch goes", async () => {
+  const w = await start(); await region(w, w.original, 7); await w.start("one"); await region(w, w.original, 8);
+  await only(w, w.original, 7, 80); // 2 s, ten times endedFor
+  assert.deepEqual(await points(w), ["round 8"], await state(w)); await w.close();
+});
+test("one failed machine.get in finish: its copies go", async () => {
+  const w = await start(); let f = 0;
+  w.before.one = async (c) => { if (c === "machine.get" && f === 1) { f = 2; throw new Error("no leader"); } };
+  const o = w.original, cs = await region(w, o, 7, { end: false }), said = [];
+  for (const c of cs) { const [, n, who] = (await w.ask(c, "/role?round=7")).split(" "); said.push(`${n}_${who}_aa_7_5_6`); }
+  f = 1; const answer = await w.ask(o, `/done?round=7&secret=aa&pid=7&returned=4&back=5&merged=6&wrong=0&watch=1&copies=${said.join(",")}`);
+  await nap(200); assert.equal(f, 2); const mid = (await w.named(/-copy-/)).length;
+  await region(w, o, 8); await only(w, o, 7, 80);
+  assert.equal((await w.named(/^round-7-/)).length, 0, `answer ${answer}, ${mid} left after done; ${await state(w)} ${await points(w)}`); await w.close();
+});
+test("watch and a later region's copies act at the same moment: the later goes on", async () => {
+  const w = await start(); await region(w, w.original, 7); const watch = await watchOf(w, 7), on = w.on.get(watch.id), other = on === "two" ? "three" : "two";
+  const cs = await region(w, w.original, 8, { end: false });
+  for (const c of cs) w.as.set(c.id, { phase: "starting" });
+  let hold, held = new Promise((r) => (hold = r)), waiting = false;
+  w.before[on] = async (c) => { if (c === "disk.copy" && !waiting) { waiting = true; await held; } };
+  // both creates overlap: three's answer comes 100 ms after, as a real create takes long
+  w.after[other] = async (c, [a]) => { if (c === "machine.create" && /-heir-/.test(a.name)) { hold(); await nap(100); } };
+  w.dead.add("one");
+  await w.wait("7 decides", async () => { await w.ask(watch, "/heir?round=7&copies=3&boot=first"); return waiting; });
+  for (const c of cs) w.as.delete(c.id);
+  const mine = cs.find((c) => w.on.get(c.id) === other);
+  await w.wait("8 goes on", async () => { await w.ask(mine, "/heir?round=8&copies=3&boot=first"); return HE(w).length; });
+  await nap(600); for (let k = 0; k < 20; k++) await asks(w, w.original);
+  const up = (await w.named(HEIRS)).filter((h) => h.phase === "running");
+  assert.match(HE(w)[0].name, /^round-8/);
+  assert.equal(HE(w).length, 1, JSON.stringify(HE(w)) + up.map((h) => h.name)); await w.close();
+});
+test("both creates end together: watch and a later region's copies act at the same moment: one goes on", async () => {
+  const w = await orphaned({ copies: 3, slow: 25 }); await region(w, w.original, 7); const watch = await watchOf(w, 7), on = w.on.get(watch.id), other = on === "two" ? "three" : "two";
+  const cs = await region(w, w.original, 8, { end: false });
+  for (const c of cs) w.as.set(c.id, { phase: "starting" });
+  let both = 0, open, gate = new Promise((r) => (open = r)), hold, held = new Promise((r) => (hold = r)), waiting = false;
+  w.before[on] = async (c) => { if (c === "disk.copy" && !waiting) { waiting = true; await held; } };
+  // both creates overlap: three's answer comes 100 ms after, as a real create takes long
+  w.after[other] = async (c, [a]) => { if (c === "machine.create" && /-heir-/.test(a.name)) { hold(); if (++both === 2) open(); await gate; } };
+  w.after[on] = async (c, [a]) => { if (c === "machine.create" && /-heir-/.test(a.name)) { if (++both === 2) open(); await gate; } };
+  w.dead.add("one");
+  await w.wait("7 decides", async () => { await w.ask(watch, "/heir?round=7&copies=3&boot=first"); return waiting; });
+  for (const c of cs) w.as.delete(c.id);
+  const mine = cs.find((c) => w.on.get(c.id) === other);
+  await w.wait("8 goes on", async () => { await w.ask(mine, "/heir?round=8&copies=3&boot=first"); return HE(w).length; });
+  await nap(600); for (let k = 0; k < 20; k++) await asks(w, w.original);
+  const up = (await w.named(HEIRS)).filter((h) => h.phase === "running");
+  const went = []; for (const l of HE(w)) went.push(`${l.name}: ${await w.ask({ ...(await w.client.machine.get(l.heir)) }, `/role?round=${l.round}`)}`);
+  assert.equal(HE(w).length, 1, JSON.stringify(HE(w)) + up.map((h) => h.name)); await w.close();
+});
+test("a copy that is not the watch could not be cleared at once: the watch stays", async () => {
+  const w = await start(); let f = 0;
+  const cs = await region(w, w.original, 7, { end: false });
+  const own = cs.find((c) => w.on.get(c.id) === "one");
+  w.before.one = async (c, [id]) => { if (c === "machine.stop" && (id.id ?? id) === own.id && !f++) throw new Error("slow"); };
+  await region(w, w.original, 7); await nap(400); assert.ok(f);
+  assert.equal((await w.named(/^round-7-copy/)).length, 1, `${await state(w)} points ${await points(w)}`); await w.close();
+});
+test("after an heir's own first region there is a watch too", async () => {
+  const w = await start(); await region(w, w.original, 7); w.dead.add("one"); await heirAfter(w, w.original);
+  const heir = (await w.named(HEIRS))[0]; await w.wait("round", async () => (await role(w, heir)) === "original"); await w.copiesOf(heir);
+  w.dead.clear(); await region(w, heir, 7);
+  const left = (await w.named(new RegExp(`-of-${heir.id}`))).length;
+  w.dead.add(w.on.get(heir.id)); const before = HE(w).length; for (let k = 0; k < 40; k++) { await asks(w, heir); await asks(w, w.original); }
+  assert.ok(HE(w).length > before, `copies left of the heir: ${left}; ${await state(w)}; points ${await points(w)}`); await w.close();
+});
+test("stopped by its user between regions, seen so, then started by its user: nobody takes its place", async () => {
+  const w = await start(); await region(w, w.original, 7); w.as.set(w.original.id, { phase: "stopped", wanted: "stopped" });
+  await asks(w, w.original, 4); w.as.delete(w.original.id); w.boots.set(w.original.id, "second"); await heirAfter(w, w.original);
+  assert.equal(HE(w).length, 0, await state(w)); await w.close();
+});
+test("one failed point.remove as the watch changes: no point stays", async () => {
+  const w = await orphaned({ copies: 3, options: { watchFor: 1 } }); await region(w, w.original, 7); let f = 0;
+  w.before.one = async (c) => { if (c === "point.remove" && !f++) throw new Error("no leader"); };
+  await region(w, w.original, 8); await region(w, w.original, 9); await nap(500);
+  assert.ok(f); assert.deepEqual(await points(w), ["round 9"]); await w.close();
+});
+test("the program ends, one failed point.remove: no point stays", async () => {
+  const w = await start(); await region(w, w.original, 7); let f = 0;
+  w.before.two = w.before.three = async (c) => { if (c === "point.remove" && !f++) throw new Error("no leader"); };
+  for (let k = 0; k < 60; k++) await asks(w, w.original); await nap(500);
+  assert.ok(f); assert.deepEqual(await points(w), [], await state(w)); await w.close();
+});
+test("the watch lost its connection for a moment (pause, stall), the program lives and forks on, then its server dies", async () => {
+  const w = await start(); await region(w, w.original, 7); w.as.set(w.original.id, { phase: "paused", wanted: "paused" }); await asks(w, w.original, 4); w.as.delete(w.original.id);
+  await asks(w, w.original, 20, 1); await region(w, w.original, 8); await region(w, w.original, 9); // no change of the watch
+  w.dead.add("one"); await heirAfter(w, w.original);
+  assert.equal(HE(w).length, 1, await state(w)); await w.close();
+});
+test("the watch's own worker dies, a region later the original's: goes on", async () => {
+  const w = await start(); await region(w, w.original, 7); const on = w.on.get((await watchOf(w, 7)).id);
+  w.dead.add(on); await region(w, w.original, 8); const left = (await w.named(/-copy-/)).filter((c) => !w.dead.has(w.on.get(c.id))).length; w.dead.add("one"); await heirAfter(w, w.original);
+  assert.equal(HE(w).length, 1, `${left} living copies; ${await state(w)}`); await w.close();
+});
+test("in 500 regions never more than one copy and one point stay", { timeout: 200000 }, async () => {
+  const w = await start(); let most = 0; for (let n = 7; n < 500; n++) { await region(w, w.original, n); most = Math.max(most, (await points(w)).length + (await w.named(/-copy-/)).length); }
+  assert.equal(most, 2); await w.close();
+});
+test("a third server dies in the region: the watch of it stays, and the program outlives its own server after", async () => {
+  const w = await start(); const cs = await region(w, w.original, 7, { end: false }), at = cs.map((c) => w.on.get(c.id));
+  const guard = cs.find((c) => w.on.get(c.id) !== "one"), gone = guard && (w.on.get(guard.id) === "two" ? "three" : "two"), theirs = cs.find((c) => w.on.get(c.id) === gone);
+  w.before.one = async (c, [id]) => { if (c === "machine.stop" && (id.id ?? id) === theirs.id) throw new Error("its worker is gone"); };
+  const said = []; for (const c of cs) { const [, n, who] = (await w.ask(c, "/role?round=7")).split(" "); said.push(`${n}_${who}_aa_7_5_6`); }
+  w.dead.add(gone); await w.ask(w.original, `/done?round=7&secret=aa&pid=7&returned=4&back=5&merged=6&wrong=0&watch=1&copies=${said.join(",")}`);
+  await nap(400); const kept = (await w.named(/-copy-/)).map((c) => `${c.name} on ${w.on.get(c.id)}`);
+  w.dead.add("one"); await heirAfter(w, w.original); assert.equal(HE(w).length, 1, `gone ${gone}; left ${kept}`); await w.close();
 });

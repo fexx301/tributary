@@ -60,6 +60,7 @@ export function serve({ runtime, control, listen, port = 80, log = console.log, 
     since.set(original, (since.get(original) ?? 0) + 1);
     const [{ network }, { on }] = await Promise.all([client.machine.net(original, "eth0"), client.machine.get(original)]);
     const workers = await usable(client, on);
+    if (guard && !workers.includes(guard.on)) round.changes = true; // the watch's own server is gone
     Object.assign(round, { network, on });
     round.point = await client.machine.capture(original, { name: `round ${number}` });
     at("point taken");
@@ -132,7 +133,7 @@ export function serve({ runtime, control, listen, port = 80, log = console.log, 
   // Any service beside a copy can do it, and they take turns. An heir is held still (/role says "wait") until its service has
   // written its round down, and one that finds another beside it goes away: of two, at least one sees the other. Whatever fails
   // before that, the heir is removed, and it begins again with the next time a copy asks.
-  async function inherit(caller, original, number, wanted, boot) {
+  async function inherit(caller, original, number, wanted, boot, open) {
     const client = await control, key = `${original} ${number}`, now = performance.now();
     let seen = lost.get(key); // since when copies ask here, without a pause, and what was learned
     if (!seen || now - seen.last > forgetAfter) lost.set(key, (seen = { since: now }));
@@ -144,22 +145,27 @@ export function serve({ runtime, control, listen, port = 80, log = console.log, 
       const [nodes, machines, points] = await Promise.all([client.node.list(), client.machine.list(), client.point.list()]);
       const dead = new Set(nodes.filter((node) => node.health === "dead").map((node) => node.name));
       const old = machines.find(({ id }) => id === original);
-      const leave = async () => { if (now - seen.since > endedFor) await sweep(original, number, caller.id); };
+      const leave = async () => { if (now - seen.since > endedFor) insist(() => sweep(original, number, caller.id)); };
       if (!old) return void (await leave());
       const lives = (machine) => machine.on && !dead.has(machine.on);
-      // Copies of two of its regions can be left. The later one's act; and once it goes on, the others are of no use
-      if (machines.some((machine) => { const [, of, , whose] = HEIR.exec(machine.name ?? "") ?? []; return whose === original && Number(of) !== number && lives(machine); })) return void (await sweep(original, number, caller.id));
+      // Copies of two of its regions can be left, and each could make an heir. The later one's act, and an heir that finds one of
+      // another region beside it goes away too. Once one goes on, which the old one's being stopped tells, the others are of no use
+      const its = HEIR.exec(old.name ?? "") ?? [];
+      const rival = (machine) => { const [, of, th, whose] = HEIR.exec(machine.name ?? "") ?? []; return of && Number(of) !== number && lives(machine) && (whose === original || (whose === its[3] && of === its[1] && Number(th) > Number(its[2]))); };
+      if (machines.some(rival)) return void (old.wanted !== "running" && (await sweep(original, number, caller.id)));
       const order = (machine) => Number(machine.labels?.[ORDER] ?? 0), mine = order(machines.find(({ id }) => id === caller.id) ?? {});
-      if (machines.some((machine) => COPY.exec(machine.name ?? "")?.[3] === original && lives(machine) && machine.on !== old.on && machine.phase === "running" && order(machine) > mine)) return;
+      if (machines.some((machine) => COPY.exec(machine.name ?? "")?.[3] === original && lives(machine) && machine.on !== old.on && machine.phase === "running" && order(machine) > mine)) return void (!dead.has(old.on) && (await leave()));
       const { first, nth } = line(old, number), point = points.find((one) => one.of === first && one.name === `round ${number}`);
       const later = heirsOf(machines, first, number).filter((machine) => line(machine, number).nth > nth);
       if (later.some((machine) => machine.on && !dead.has(machine.on) && !machine.calledOff)) return;
       const never = old.calledOff?.doing === "start"; // an heir that virtax could not start: "stopped" says nothing of its program then
       if (!later.length && !never) { // nobody has decided yet that it is lost
+        if (old.wanted === "stopped") seen.ended = true;
         if (old.wanted !== "running") return void (old.wanted === "stopped" && (await leave()));
         if (!seen.ended && !dead.has(old.on)) {
           if (old.phase !== "running" || old.moving || old.arriving) return void (seen.since = now); // it may be back
           const is = (await client.machine.fs.readText(original, "/proc/sys/kernel/random/boot_id", { signal: AbortSignal.timeout(5000) }).catch(() => "")).trim();
+          if (boot && is === boot && open) return void (seen.since = now); // it lives, and is only not listening between two regions
           seen.ended = !boot || is === boot;
           // After a power cut virtax 0.1.19 can start a machine on a disk that is not whole any more (its issue 2009). It never answers
           if (!is && now - seen.since < silentFor) return;
@@ -177,7 +183,7 @@ export function serve({ runtime, control, listen, port = 80, log = console.log, 
       heir = await client.machine.create({ name, on: caller.on, from: { kind: point.kind, point: point.id, disk: disk.id }, devices: [client.machine.device.net({ name: "eth0", network, egress, names })] })
         .catch(async (error) => { await client.disk.remove(disk).catch(() => {}); throw error; });
       const beside = await client.machine.list();
-      if (beside.some((machine) => machine.name === name && machine.id !== heir.id)) return void (seen.due = performance.now() + Math.random() * copies.length * turnsEvery);
+      if (beside.some((machine) => machine.id !== heir.id && (machine.name === name || rival(machine)))) return void (seen.due = performance.now() + Math.random() * copies.length * turnsEvery);
       if (!later.length && !never && beside.find(({ id }) => id === original)?.wanted !== "running") return; // stopped by somebody meanwhile
       // The old one runs from the start again, or could. It is stopped for good, before the heir goes on if its worker lives
       const stop = ({ id }) => client.machine.stop(id, { force: true, wait: true, signal: AbortSignal.timeout(10_000) }).then(() => true, (error) => error.failure?.class === "missing");
@@ -185,7 +191,7 @@ export function serve({ runtime, control, listen, port = 80, log = console.log, 
         await sleep(500);
         if ((await client.node.list()).some((node) => node.name === old.on && node.health === "dead")) break;
       }
-      const round = { number, wanted, original: heir.id, order: Date.now(), asked, steps: {}, made: [], tries: new Set(), work: [], network, on: caller.on, point, ready: Promise.resolve(), taken: true };
+      const round = { number, wanted, original: heir.id, order: Date.now(), asked, steps: {}, made: [], tries: new Set(), work: [], changes: true, network, on: caller.on, point, ready: Promise.resolve(), taken: true };
       round.address = (await client.machine.net(heir.id, "eth0")).ip;
       rounds.set(`${heir.id} ${number}`, round);
       done = true;
@@ -239,8 +245,7 @@ export function serve({ runtime, control, listen, port = 80, log = console.log, 
     const watch = watches.get(original);
     if (next) watches.set(original, next); else watches.delete(original);
     if (!watch) return;
-    if (await cleared(client, watch.id)) await client.point.remove(watch.point).catch(() => {});
-    else insist(() => sweep(original, watch.number));
+    if (!(await cleared(client, watch.id)) || !(await client.point.remove(watch.point).then(() => true, () => false))) insist(() => sweep(original, watch.number));
   }
 
   async function finish(round, asked) {
@@ -266,10 +271,9 @@ export function serve({ runtime, control, listen, port = 80, log = console.log, 
     const left = (await Promise.allSettled(over.map(({ id }) => clearOne(client, id)))).flatMap((done, i) => done.status === "rejected" ? [{ id: over[i].id, why: done.reason.message }] : []);
     if (left.length) { // on a worker that is gone, or a cluster that is slow: until they are, they hold memory, and layers of the original's
       log(JSON.stringify({ round: number, left: left.map(({ id }) => id), why: left[0].why }));
-      const again = setInterval(() => sweep(original, number).then((over) => { if (over) clearInterval(again); }, () => {}), sweepEvery);
-      again.unref();
+      insist(async () => (await Promise.all(left.map(({ id }) => cleared(client, id)))).every(Boolean));
     }
-    if (watch) await relieve(client, original, { id: watch.id, number, point: round.point, since: performance.now(), regions: 0, nth: (watches.get(original)?.nth ?? 0) + 1 });
+    if (watch) await relieve(client, original, { id: watch.id, on: watch.on, number, point: round.point, since: performance.now(), regions: 0, nth: (watches.get(original)?.nth ?? 0) + 1 });
     else if (round.point) await client.point.remove(round.point);
     round.cleared = true;
   }
@@ -307,7 +311,7 @@ export function serve({ runtime, control, listen, port = 80, log = console.log, 
         if (url.pathname === "/heir") {
           const wanted = Number(url.searchParams.get("copies"));
           if (!(Number.isInteger(wanted) && wanted >= 1 && wanted <= 16)) return say("1 to 16 copies", 400);
-          inherit(caller, from, number, wanted, url.searchParams.get("boot")).catch(failed("heir"));
+          inherit(caller, from, number, wanted, url.searchParams.get("boot"), url.searchParams.get("open") === "1").catch(failed("heir"));
           return say("yes");
         }
         const round = rounds.get(`${from} ${number}`);
