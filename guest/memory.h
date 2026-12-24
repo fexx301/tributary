@@ -8,7 +8,8 @@ extern void *__libc_realloc(void *, size_t); extern void *__libc_memalign(size_t
 static int mine(void *p) { return (char *)p >= ARENA && (char *)p < ARENA + PART * (MOST + 1); }
 
 // No two blocks lie on one line of a processor's cache, or threads that write to their own would hold each other up. A block
-// begins 16 bytes into a line, after its size. They come 64 bytes apart up to 1 KiB, then four to each doubling. What the original frees is used again for
+// begins 16 bytes into a line, after its size. They come 64 bytes apart up to 1 KiB, then four to each doubling. What the
+// original frees is used again for
 // its size; a copy only takes what is new, from its own part, so that no two copies give out the same bytes.
 enum { SIZES = 16 + 4 * 26 + 1 };
 static void *freed[SIZES];
@@ -23,7 +24,8 @@ static void *take(size_t size, size_t align) { // new memory is zero; what is us
 	size_t room = 0; int c = size <= PART ? size_class(size, &room) : SIZES;
 	char *at = NULL;
 	pthread_mutex_lock(&arena_lock);
-	if (number < 0 && c < SIZES && align == 16 && (at = freed[c])) memcpy(&freed[c], at, sizeof(void *)), memset(at, 0, sizeof(void *));
+	if (number < 0 && c < SIZES && align == 16 && (at = freed[c]))
+		memcpy(&freed[c], at, sizeof(void *)), memset(at, 0, sizeof(void *));
 	else if (c < SIZES) {
 		at = (char *)((((uintptr_t)ARENA + part * PART + ((used[part] + 63) & ~63ul) + 16) + align - 1) & ~(align - 1));
 		if ((size_t)(at - (ARENA + part * PART)) + room > PART) at = NULL; else used[part] = at + room - (ARENA + part * PART);
@@ -37,7 +39,11 @@ static void *take(size_t size, size_t align) { // new memory is zero; what is us
 	((size_t *)at)[-1] = size;
 	return at;
 }
-static int within(const char *at, const Range *r, int n) { for (int i = 0; i < n; i++) if (at >= r[i].from && at < r[i].to) return 1; return 0; }
+static int within(const char *at, const Range *r, int n) {
+	for (int i = 0; i < n; i++)
+		if (at >= r[i].from && at < r[i].to) return 1;
+	return 0;
+}
 static int is_programs(char *caller) {
 	if (!started && earlies < EARLY) early[earlies++] = caller;
 	return copies && !within(caller, runtime, runtimes);
@@ -50,7 +56,16 @@ static void *zeroed(char *p, size_t n) { // without touching the pages of a larg
 	return p;
 }
 void *malloc(size_t n) { return PROGRAMS() ? take(n, 16) : __libc_malloc(n); }
-void *calloc(size_t a, size_t b) { size_t n; if (!PROGRAMS()) return __libc_calloc(a, b); if (__builtin_mul_overflow(a, b, &n)) { errno = ENOMEM; return NULL; } void *got = take(n, 16); return number < 0 ? zeroed(got, n) : got; }
+void *calloc(size_t a, size_t b) {
+	size_t n;
+	if (!PROGRAMS()) return __libc_calloc(a, b);
+	if (__builtin_mul_overflow(a, b, &n)) {
+		errno = ENOMEM;
+		return NULL;
+	}
+	void *got = take(n, 16);
+	return number < 0 ? zeroed(got, n) : got;
+}
 static void let_go(void *p) { // large pieces give their pages back too: a point would keep them, and copies carry them
 	size_t size = ((size_t *)p)[-1], room; int was = errno, c = size_class(size, &room);
 	char *from = (char *)UP((uintptr_t)p), *to = (char *)(((uintptr_t)p + room) & ~(uintptr_t)(PAGE - 1));
@@ -73,20 +88,40 @@ static void *grow(void *p, size_t n) {
 	return to;
 }
 void *realloc(void *p, size_t n) { return (p ? !mine(p) : !PROGRAMS()) ? __libc_realloc(p, n) : grow(p, n); }
-void *reallocarray(void *p, size_t a, size_t b) { size_t n; if (__builtin_mul_overflow(a, b, &n)) { errno = ENOMEM; return NULL; } return (p ? !mine(p) : !PROGRAMS()) ? __libc_realloc(p, n) : grow(p, n); }
+void *reallocarray(void *p, size_t a, size_t b) {
+	size_t n;
+	if (__builtin_mul_overflow(a, b, &n)) {
+		errno = ENOMEM;
+		return NULL;
+	}
+	return (p ? !mine(p) : !PROGRAMS()) ? __libc_realloc(p, n) : grow(p, n);
+}
 #define ALIGNED(a, n) (PROGRAMS() ? take(n, (a) < 16 ? 16 : (a)) : __libc_memalign(a, n))
 void *memalign(size_t a, size_t n) { return ALIGNED(a, n); }
 void *aligned_alloc(size_t a, size_t n) { return ALIGNED(a, n); }
 void *valloc(size_t n) { return ALIGNED(PAGE, n); }
 void *pvalloc(size_t n) { return ALIGNED(PAGE, UP(n)); }
-int posix_memalign(void **to, size_t a, size_t n) { // the program's whoever seems to call: libc does not, and a call at the very end of a constructor comes from there
+// The program's whoever seems to call: libc does not, and a call at the very end of a constructor comes from there
+int posix_memalign(void **to, size_t a, size_t n) {
 	if (a < sizeof(void *) || a & (a - 1)) return EINVAL;
 	if (!started) off = "a library of its allocated before this one started";
 	*to = copies ? take(n, a < 16 ? 16 : a) : __libc_memalign(a, n);
 	return *to ? 0 : ENOMEM;
 }
-char *strdup(const char *from) { size_t n = strlen(from) + 1; char *to = PROGRAMS() ? take(n, 16) : __libc_malloc(n); return to ? memcpy(to, from, n) : NULL; }
-char *strndup(const char *from, size_t most) { size_t n = strnlen(from, most); char *to = PROGRAMS() ? take(n + 1, 16) : __libc_malloc(n + 1); if (to) { memcpy(to, from, n); to[n] = 0; } return to; }
+char *strdup(const char *from) {
+	size_t n = strlen(from) + 1;
+	char *to = PROGRAMS() ? take(n, 16) : __libc_malloc(n);
+	return to ? memcpy(to, from, n) : NULL;
+}
+char *strndup(const char *from, size_t most) {
+	size_t n = strnlen(from, most);
+	char *to = PROGRAMS() ? take(n + 1, 16) : __libc_malloc(n + 1);
+	if (to) {
+		memcpy(to, from, n);
+		to[n] = 0;
+	}
+	return to;
+}
 
 static int print_new(char **to, const char *format, va_list given, int programs) {
 	va_list again; va_copy(again, given);
@@ -97,8 +132,20 @@ static int print_new(char **to, const char *format, va_list given, int programs)
 }
 int vasprintf(char **to, const char *format, va_list given) { return print_new(to, format, given, PROGRAMS()); }
 int __vasprintf_chk(char **to, int flag, const char *format, va_list given) { return print_new(to, format, given, PROGRAMS()); }
-int asprintf(char **to, const char *format, ...) { va_list v; va_start(v, format); int n = print_new(to, format, v, PROGRAMS()); va_end(v); return n; }
-int __asprintf_chk(char **to, int flag, const char *format, ...) { va_list v; va_start(v, format); int n = print_new(to, format, v, PROGRAMS()); va_end(v); return n; }
+int asprintf(char **to, const char *format, ...) {
+	va_list v;
+	va_start(v, format);
+	int n = print_new(to, format, v, PROGRAMS());
+	va_end(v);
+	return n;
+}
+int __asprintf_chk(char **to, int flag, const char *format, ...) {
+	va_list v;
+	va_start(v, format);
+	int n = print_new(to, format, v, PROGRAMS());
+	va_end(v);
+	return n;
+}
 static ssize_t line_of(char **line, size_t *room, int end, FILE *f, int programs) {
 	size_t n = 0; int c;
 	if (!line || !room) { errno = EINVAL; return -1; }
@@ -107,7 +154,9 @@ static ssize_t line_of(char **line, size_t *room, int end, FILE *f, int programs
 	while ((c = getc_unlocked(f)) != EOF) {
 		if (n + 2 > *room) {
 			size_t more = *room < 60 ? 120 : *room * 2;
-			char *to = *line && !mine(*line) ? __libc_realloc(*line, more) : programs || mine(*line) ? grow(*line, more) : __libc_malloc(more);
+			char *to = *line && !mine(*line) ? __libc_realloc(*line, more)
+				: programs || mine(*line)    ? grow(*line, more)
+											 : __libc_malloc(more);
 			if (!to) { funlockfile(f); return -1; }
 			*line = to; *room = more;
 		}
@@ -123,7 +172,13 @@ ssize_t getdelim(char **line, size_t *room, int end, FILE *f) { return line_of(l
 ssize_t __getdelim(char **line, size_t *room, int end, FILE *f) { return line_of(line, room, end, f, PROGRAMS()); }
 ssize_t getline(char **line, size_t *room, FILE *f) { return line_of(line, room, '\n', f, PROGRAMS()); }
 
-static void add_map(char *from, char *to) { if (from >= to) return; if (maps == MAPS) off = "more mappings than it follows"; else map[maps++] = (Range){from, to}; }
+static void add_map(char *from, char *to) {
+	if (from >= to) return;
+	if (maps == MAPS)
+		off = "more mappings than it follows";
+	else
+		map[maps++] = (Range){from, to};
+}
 static void forget(char *from, char *to) {
 	for (int i = 0; i < maps; i++) if (map[i].from < to && map[i].to > from) {
 		Range was = map[i];
@@ -157,17 +212,24 @@ int munmap(void *at, size_t size) {
 	return syscall(SYS_munmap, at, size);
 }
 int madvise(void *at, size_t size, int how) { // these empty pages without a write to see
-	if (number >= 0 && PROGRAMS() && (how == MADV_DONTNEED || how == MADV_FREE || how == MADV_REMOVE)) tell("memory emptied inside a region");
+	if (number >= 0 && PROGRAMS() && (how == MADV_DONTNEED || how == MADV_FREE || how == MADV_REMOVE))
+		tell("memory emptied inside a region");
 	return syscall(SYS_madvise, at, size, how);
 }
 int mprotect(void *at, size_t size, int prot) {
 	if (copies) { // as with posix_memalign
 		if (number >= 0) tell("memory protected inside a region");
 		if ((prot & PROT_WRITE) && (prot & PROT_EXEC)) off = "it writes code";
-		if (mine(at) || within(at, image, images)) { if (!(prot & PROT_WRITE) || size > PAGE) off = "it changes the protection of its memory"; } // shortcut: the range may be watched in part only
-		else if ((prot & PROT_WRITE) && shares) off = "it shares mapped memory";
+		// Shortcut: the range may be watched in part only
+		if (mine(at) || within(at, image, images)) {
+			if (!(prot & PROT_WRITE) || size > PAGE) off = "it changes the protection of its memory";
+		} else if ((prot & PROT_WRITE) && shares)
+			off = "it shares mapped memory";
 		else { // what cannot be written is not followed: it may be a guard, or code
-			pthread_mutex_lock(&arena_lock); forget(at, (char *)at + UP(size)); if (prot & PROT_WRITE) add_map(at, (char *)at + UP(size)); pthread_mutex_unlock(&arena_lock);
+			pthread_mutex_lock(&arena_lock);
+			forget(at, (char *)at + UP(size));
+			if (prot & PROT_WRITE) add_map(at, (char *)at + UP(size));
+			pthread_mutex_unlock(&arena_lock);
 		}
 	}
 	return syscall(SYS_mprotect, at, size, prot);

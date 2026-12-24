@@ -6,7 +6,8 @@ static void *hear(void *of) { // one copy's answer, each on a thread of its own
 	Copy *c = of;
 	int state = BROKE_OFF;
 	if (!all(c->socket, c->values, sizeof c->values, 0)) goto end;
-	c->data = (char *)syscall(SYS_mmap, NULL, size_of(&c->hello) + PAGE, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
+	c->data = (char *)syscall(
+		SYS_mmap, NULL, size_of(&c->hello) + PAGE, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
 	if (c->data == MAP_FAILED || !all(c->socket, c->data, size_of(&c->hello), 0) || !all(c->socket, "k", 1, 1)) goto end;
 	c->merged = now();
 	state = HERE;
@@ -27,14 +28,19 @@ enum { HALVES = PAGE / 4, BUCKETS = 1 << 14 };
 typedef struct Piece { uint32_t *page; char *from; uint16_t first, halves; uint8_t copy, shared; struct Piece *next; } Piece;
 static Piece *bucket[BUCKETS];
 
-static const char *settle(Piece *first, int write) { // one page that several copies sent: whether they agree, and then what they make of it
+// One page that several copies sent: whether they agree, and then what they make of it
+static const char *settle(Piece *first, int write) {
 	static char said[80];
 	uint8_t owner[HALVES] = {0}; uint32_t value[HALVES];
 	for (Piece *p = first; p; p = p->next) if (p->page == first->page) for (int w = 0; w < p->halves; w++) {
 		int half = p->first + w; uint32_t new; memcpy(&new, p->from + 4 * w, 4);
 		if (new == first->page[half]) continue;
 		int other = owner[half] ? owner[half] : word == 8 ? owner[half ^ 1] : 0;
-		if (other && other != p->copy + 1) { snprintf(said, sizeof said, "copies %d and %d both changed the word at %p", other - 1, p->copy, (void *)(first->page + half)); return said; }
+		if (other && other != p->copy + 1) {
+			snprintf(said, sizeof said, "copies %d and %d both changed the word at %p", other - 1, p->copy,
+				(void *)(first->page + half));
+			return said;
+		}
 		owner[half] = p->copy + 1; value[half] = new;
 	}
 	if (write) for (int w = 0; w < HALVES; w++) if (owner[w]) first->page[w] = value[w];
@@ -42,9 +48,14 @@ static const char *settle(Piece *first, int write) { // one page that several co
 }
 
 typedef struct { Piece *from, *to; pthread_t thread; } Batch;
-static void *lay(void *of) { // the first write to each page after a point costs the machine a fault, so several processors share them
+// The first write to each page after a point costs the machine a fault, so several processors share them
+static void *lay(void *of) {
 	Batch *b = of;
-	for (Piece *p = b->from; p < b->to; p++) if (p->shared == 2) settle(p, 1); else if (!p->shared) memcpy(p->page + p->first, p->from, 4 * p->halves);
+	for (Piece *p = b->from; p < b->to; p++)
+		if (p->shared == 2)
+			settle(p, 1);
+		else if (!p->shared)
+			memcpy(p->page + p->first, p->from, 4 * p->halves);
 	return NULL;
 }
 
@@ -59,7 +70,8 @@ static int room_for(size_t bytes) { // what the copies send is held beside the p
 static const char *merge(Copy *all_of, size_t *pages, size_t *sent) {
 	const char *why = NULL;
 	size_t most = 0, n = 0;
-	for (int i = 0; i < copies; i++) *sent += all_of[i].hello.bytes, most += all_of[i].hello.bytes / PAGE + 2 * all_of[i].hello.chunks + 2;
+	for (int i = 0; i < copies; i++)
+		*sent += all_of[i].hello.bytes, most += all_of[i].hello.bytes / PAGE + 2 * all_of[i].hello.chunks + 2;
 	Piece *piece = __libc_malloc(most * sizeof *piece);
 	if (!piece) return "no memory to merge in";
 	for (int i = 0; i < copies; i++) {
@@ -78,9 +90,11 @@ static const char *merge(Copy *all_of, size_t *pages, size_t *sent) {
 			p += c.size;
 		}
 	}
-	for (size_t i = n; i-- > 0 && !why;) if (piece[i].shared) { // the last sent comes first in its bucket, and has all others of its page after it
+	// The last sent comes first in its bucket, and has all others of its page after it
+	for (size_t i = n; i-- > 0 && !why;) if (piece[i].shared) {
 		int seen = 0;
-		for (Piece *q = bucket[((uintptr_t)piece[i].page / PAGE * 0x9e3779b97f4a7c15) >> 50]; q != &piece[i]; q = q->next) seen |= q->page == piece[i].page;
+		for (Piece *q = bucket[((uintptr_t)piece[i].page / PAGE * 0x9e3779b97f4a7c15) >> 50]; q != &piece[i]; q = q->next)
+			seen |= q->page == piece[i].page;
 		if (!seen) { piece[i].shared = 2; why = settle(&piece[i], 0); }
 	}
 	if (!why) {

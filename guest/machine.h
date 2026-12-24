@@ -22,7 +22,8 @@ static inline __attribute__((always_inline)) long sys(long n, long a, long b, lo
 	__asm__ volatile("syscall" : "+a"(n) : "D"(a), "S"(b), "d"(c), "r"(r10), "r"(r8), "r"(r9) : "rcx", "r11", "memory");
 	return n;
 #elif defined __aarch64__
-	register long x8 __asm__("x8") = n, x0 __asm__("x0") = a, x1 __asm__("x1") = b, x2 __asm__("x2") = c, x3 __asm__("x3") = d, x4 __asm__("x4") = e, x5 __asm__("x5") = f;
+	register long x8 __asm__("x8") = n, x0 __asm__("x0") = a, x1 __asm__("x1") = b, x2 __asm__("x2") = c, x3 __asm__("x3") = d,
+					 x4 __asm__("x4") = e, x5 __asm__("x5") = f;
 	__asm__ volatile("svc 0" : "+r"(x0) : "r"(x8), "r"(x1), "r"(x2), "r"(x3), "r"(x4), "r"(x5) : "memory");
 	return x0;
 #endif
@@ -60,7 +61,9 @@ static int ask(const char *path, char *body, size_t room) {
 	int got = -1, have = 0, n = snprintf(text, sizeof text, "GET %s HTTP/1.0\r\n\r\n", path), s = dial(&to, 100);
 	if (s < 0) return -1;
 	if (all(s, text, n, 1)) {
-		while (have < (int)sizeof text - 1 && (n = sys(SYS_recvfrom, s, (long)(text + have), sizeof text - 1 - have, 0, 0, 0)) > 0) have += n;
+		while (
+			have < (int)sizeof text - 1 && (n = sys(SYS_recvfrom, s, (long)(text + have), sizeof text - 1 - have, 0, 0, 0)) > 0)
+			have += n;
 		text[have] = 0;
 		char *start = strstr(text, "\r\n\r\n");
 		if (n == 0 && start && !strncmp(text + 9, "200", 3)) got = snprintf(body, room, "%s", start + 4);
@@ -104,6 +107,8 @@ static int machine_fork(int round, int copies, double ms) {
 			else if (sscanf(body, "copy %d %103s", &number, who) == 2) return number;
 		}
 		// A copy that gave up would go on as a second original, so only the one that still has its address may.
-		if ((now() - heard > 10000 || now() - called > ms) && own.sin_family && own_address().sin_addr.s_addr == own.sin_addr.s_addr) return -2;
+		if ((now() - heard > 10000 || now() - called > ms) && own.sin_family &&
+			own_address().sin_addr.s_addr == own.sin_addr.s_addr)
+			return -2;
 	}
 }

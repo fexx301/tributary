@@ -30,10 +30,13 @@ static void track(void) {
 	used[part] = UP(used[part]); // what this copy allocates begins on a page that is not watched
 	for (int i = 0; i < images; i++) tracked[tracking++] = image[i];
 	for (int i = 0; i < maps; i++) tracked[tracking++] = map[i];
-	for (int i = 0; i <= MOST; i++) if ((used_before[i] = used[i])) tracked[tracking++] = (Range){ARENA + i * PART, ARENA + i * PART + UP(used[i])}; // what earlier copies allocated is anyone's to write now
+	// What earlier copies allocated is anyone's to write now
+	for (int i = 0; i <= MOST; i++)
+		if ((used_before[i] = used[i])) tracked[tracking++] = (Range){ARENA + i * PART, ARENA + i * PART + UP(used[i])};
 	for (int i = 0; i < tracking; i++) {
 		written[i] = __libc_calloc((tracked[i].to - tracked[i].from) / PAGE, 1);
-		if (!written[i] || syscall(SYS_mprotect, tracked[i].from, tracked[i].to - tracked[i].from, PROT_READ)) tell("memory it cannot watch");
+		if (!written[i] || syscall(SYS_mprotect, tracked[i].from, tracked[i].to - tracked[i].from, PROT_READ))
+			tell("memory it cannot watch");
 	}
 }
 
@@ -46,7 +49,9 @@ extern FILE *_IO_list_all;
 static uint64_t files(void) { // changes when an open FILE is read, written or opened, buffered or not
 	uint64_t h = 0;
 	for (FILE *f = _IO_list_all; f; f = f->_chain) if (f != stdout && f != stderr)
-		h = (h ^ (uintptr_t)f ^ (uintptr_t)f->_IO_read_ptr << 7 ^ (uintptr_t)f->_IO_write_ptr << 13 ^ (uint64_t)f->_flags << 40) * 0x9e3779b97f4a7c15;
+			h = (h ^ (uintptr_t)f ^ (uintptr_t)f->_IO_read_ptr << 7 ^ (uintptr_t)f->_IO_write_ptr << 13 ^
+					(uint64_t)f->_flags << 40) *
+				0x9e3779b97f4a7c15;
 	return h;
 }
 
@@ -56,11 +61,14 @@ static void trapped(int sig, siginfo_t *info, void *context) {
 	tell(text);
 }
 
-static int shut_in(void) { // the calls a computation makes, and libomp and malloc for it, and no other: else SIGSYS. This library's own are let through
-	static const int let[] = {SYS_futex, SYS_sched_yield, SYS_nanosleep, SYS_clock_nanosleep, SYS_clock_gettime, SYS_clock_getres, SYS_gettimeofday, SYS_getpid, SYS_gettid,
-		SYS_sched_getaffinity, SYS_sched_setaffinity, SYS_getcpu, SYS_mmap, SYS_munmap, SYS_mprotect, SYS_madvise, SYS_mremap, SYS_brk, SYS_rt_sigprocmask, SYS_rt_sigreturn, SYS_sigaltstack,
-		SYS_clone, SYS_clone3, SYS_set_robust_list, SYS_rseq, SYS_exit, SYS_restart_syscall, SYS_membarrier};
-	static const int let_out[] = {SYS_write, SYS_writev, SYS_lseek, SYS_fstat, SYS_newfstatat, SYS_ioctl}; // to standard output and error, which are kept
+// The calls a computation makes, and libomp and malloc for it, and no other: else SIGSYS. This library's own are let through
+static int shut_in(void) {
+	static const int let[] = {SYS_futex, SYS_sched_yield, SYS_nanosleep, SYS_clock_nanosleep, SYS_clock_gettime, SYS_clock_getres,
+		SYS_gettimeofday, SYS_getpid, SYS_gettid, SYS_sched_getaffinity, SYS_sched_setaffinity, SYS_getcpu, SYS_mmap, SYS_munmap,
+		SYS_mprotect, SYS_madvise, SYS_mremap, SYS_brk, SYS_rt_sigprocmask, SYS_rt_sigreturn, SYS_sigaltstack, SYS_clone,
+		SYS_clone3, SYS_set_robust_list, SYS_rseq, SYS_exit, SYS_restart_syscall, SYS_membarrier};
+	// To standard output and error, which are kept
+	static const int let_out[] = {SYS_write, SYS_writev, SYS_lseek, SYS_fstat, SYS_newfstatat, SYS_ioctl};
 	enum { N = sizeof let / sizeof *let, M = sizeof let_out / sizeof *let_out };
 	struct sock_filter f[2 * N + 2 * M + 20]; int n = 0;
 	Range own = {0};
@@ -90,7 +98,9 @@ static int shut_in(void) { // the calls a computation makes, and libomp and mall
 	struct sigaction act = {.sa_sigaction = trapped, .sa_flags = SA_SIGINFO | SA_NODEFER};
 	sigaction(SIGSYS, &act, NULL);
 	if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0)) return 0;
-	for (int tries = 0; tries < 100; tries++, usleep(2000)) if (!syscall(SYS_seccomp, SECCOMP_SET_MODE_FILTER, SECCOMP_FILTER_FLAG_TSYNC, &program)) return 1; // the kernel may have no room for a filter just now
+	// The kernel may have no room for a filter just now
+	for (int tries = 0; tries < 100; tries++, usleep(2000))
+		if (!syscall(SYS_seccomp, SECCOMP_SET_MODE_FILTER, SECCOMP_FILTER_FLAG_TSYNC, &program)) return 1;
 	return 0;
 }
 
@@ -111,7 +121,8 @@ static void *live(void *unused) {
 	for (int s;; hang_up(s), usleep(50000)) {
 		while ((s = dial(&original, 2000)) < 0) {
 			if (local && sys(SYS_getppid, 0, 0, 0, 0, 0, 0) == 1) sys(SYS_exit_group, 0, 0, 0, 0, 0, 0);
-			if (!local && now() - reached > 30000) { // the program was ended, or its machine; if not, it has long given this number to another
+			// The program was ended, or its machine; if not, it has long given this number to another
+			if (!local && now() - reached > 30000) {
 				char path[64], body[16];
 				snprintf(path, sizeof path, "/alone?round=%d", round_number);
 				ask(path, body, sizeof body);
@@ -133,7 +144,8 @@ static _Noreturn void tell(const char *refused) { // sends what this copy did, o
 	static pthread_mutex_t once = PTHREAD_MUTEX_INITIALIZER;
 	static __thread int telling;
 	if (trying) sys(SYS_exit_group, REFUSED, 0, 0, 0, 0, 0);
-	if (telling++) sys(SYS_exit_group, 1, 0, 0, 0, 0, 0); // it went wrong in here: the original hears nothing, and in the end runs the region itself
+	// It went wrong in here: the original hears nothing, and in the end runs the region itself
+	if (telling++) sys(SYS_exit_group, 1, 0, 0, 0, 0, 0);
 	pthread_mutex_lock(&once);
 	if (!refused) {
 		if (files() != files_before) refused = "a file used inside a region";
@@ -160,7 +172,10 @@ static _Noreturn void tell(const char *refused) { // sends what this copy did, o
 		if (said > 0 && (long)(text = (char *)sys(SYS_mmap, 0, said, PROT_READ, MAP_SHARED, said_err, 0)) > 0) hello.said = said;
 	}
 	for (int s;; hang_up(s), usleep(20000)) {
-		while ((s = dial(&original, 20000)) < 0) { if (local && sys(SYS_getppid, 0, 0, 0, 0, 0, 0) == 1) sys(SYS_exit_group, 0, 0, 0, 0, 0, 0); usleep(3000); }
+		while ((s = dial(&original, 20000)) < 0) {
+			if (local && sys(SYS_getppid, 0, 0, 0, 0, 0, 0) == 1) sys(SYS_exit_group, 0, 0, 0, 0, 0, 0);
+			usleep(3000);
+		}
 		char heard;
 		int ok = all(s, &hello, sizeof hello, 1) && all(s, values, sizeof values, 1);
 		if (!refused) {

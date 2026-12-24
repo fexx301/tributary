@@ -15,7 +15,11 @@ static void deal(int s, uint32_t copy) { // in the original
 	Want w; Deal d = {0};
 	if (!all(s, &w, sizeof w, 0) || w.loop >= DEALT) return;
 	uint32_t nth = w.nth;
-	for (size_t i = 0; i < givens; i++) if (given[i].copy == copy && given[i].loop == w.loop && !nth--) { all(s, &given[i].deal, sizeof d, 1); return; }
+	for (size_t i = 0; i < givens; i++)
+		if (given[i].copy == copy && given[i].loop == w.loop && !nth--) {
+			all(s, &given[i].deal, sizeof d, 1);
+			return;
+		}
 	if (givens == given_room) {
 		void *more = __libc_realloc(given, (given_room * 2 + 256) * sizeof *given);
 		if (!more) return; // it asks again
@@ -36,7 +40,8 @@ typedef struct { uint32_t asked; int over; uint64_t at, to; } Pile; // in a copy
 static Pile pile[DEALT];
 static pthread_mutex_t pile_lock = PTHREAD_MUTEX_INITIALIZER;
 static __thread uint32_t loops_met;
-static __thread struct { int on, guided; uint32_t loop; uint64_t trip, chunk, at, to, base, step; } turn; // the loop this thread is in, and what it has taken of the pile
+// The loop this thread is in, and what it has taken of the pile
+static __thread struct { int on, guided; uint32_t loop; uint64_t trip, chunk, at, to, base, step; } turn;
 
 static void tried_loop(uint64_t trip);
 static int take_turn(uint64_t *first, uint64_t *last) { // the next chunk for this thread, or 0
@@ -47,12 +52,16 @@ static int take_turn(uint64_t *first, uint64_t *last) { // the next chunk for th
 		pthread_mutex_lock(&pile_lock);
 		if (p->at == p->to && !p->over && turn.trip) {
 			Hello hello = {.number = number, .pid = getpid(), .secret = secret, .what = WANTS};
-			Want w = {turn.loop, p->asked++, turn.trip, turn.chunk > turn.trip / threads ? turn.chunk : turn.chunk * threads, turn.chunk < turn.trip ? turn.chunk : turn.trip};
+			Want w = {turn.loop, p->asked++, turn.trip, turn.chunk > turn.trip / threads ? turn.chunk : turn.chunk * threads,
+				turn.chunk < turn.trip ? turn.chunk : turn.trip};
 			Deal d;
 			double asked = now();
 			for (int s, ok = 0; !ok;) {
-				if ((s = dial(&original, 2000)) >= 0) { ok = all(s, &hello, sizeof hello, 1) && all(s, &w, sizeof w, 1) && all(s, &d, sizeof d, 0); hang_up(s); }
-				else if (local && sys(SYS_getppid, 0, 0, 0, 0, 0, 0) == 1) sys(SYS_exit_group, 0, 0, 0, 0, 0, 0);
+				if ((s = dial(&original, 2000)) >= 0) {
+					ok = all(s, &hello, sizeof hello, 1) && all(s, &w, sizeof w, 1) && all(s, &d, sizeof d, 0);
+					hang_up(s);
+				} else if (local && sys(SYS_getppid, 0, 0, 0, 0, 0, 0) == 1)
+					sys(SYS_exit_group, 0, 0, 0, 0, 0, 0);
 				if (!ok) usleep(3000);
 			}
 			p->at = d.first; p->to = d.first + d.count; p->over = !d.count;
@@ -71,4 +80,10 @@ static int take_turn(uint64_t *first, uint64_t *last) { // the next chunk for th
 	return 1;
 }
 
-static void deal_pieces(uint64_t of) { turn.guided = 0; turn.loop = loops_met++; turn.trip = of; turn.chunk = 1; turn.at = turn.to = 0; }
+static void deal_pieces(uint64_t of) {
+	turn.guided = 0;
+	turn.loop = loops_met++;
+	turn.trip = of;
+	turn.chunk = 1;
+	turn.at = turn.to = 0;
+}

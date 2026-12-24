@@ -3,7 +3,9 @@
 static int empty(void) { return phantom || rehearsing; }
 static int sharing(void) { return number >= 0 || phantom; }
 
-static uint64_t cut(uint64_t trip, uint64_t n, uint64_t of) { // where share n of so many begins: at a multiple of 8 if there are many, so that small numbers side by side in 8 bytes stay with one copy
+// Where share n of so many begins: at a multiple of 8 if there are many, so that small numbers side by side in 8 bytes stay with
+// one copy
+static uint64_t cut(uint64_t trip, uint64_t n, uint64_t of) {
 	uint64_t at = (__uint128_t)trip * n / of;
 	return n < of && trip >= 512ul * copies ? at & ~7ul : at;
 }
@@ -12,7 +14,11 @@ static uint64_t try_loop(uint64_t trip, uint64_t *n) { // where in the loop a tr
 	loop_trip = trip; loop_began = now();
 	return (trip - *n) * trial_at / 63;
 }
-static void tried_loop(uint64_t trip) { double took = now() - loop_began; loop_ran += took; if (trip) estimate += took / (trial_n < trip ? trial_n : trip) * trip; }
+static void tried_loop(uint64_t trip) {
+	double took = now() - loop_began;
+	loop_ran += took;
+	if (trip) estimate += took / (trial_n < trip ? trial_n : trip) * trip;
+}
 void __kmpc_for_static_fini(void *l, int32_t g) { if (trying) tried_loop(loop_trip); else REAL(__kmpc_for_static_fini)(l, g); }
 #define TRIP(from, to, step) (step > 0 ? (to < from ? 0 : ((uint64_t)to - (uint64_t)from) / (uint64_t)step + 1) : (to > from ? 0 : ((uint64_t)from - (uint64_t)to) / (uint64_t)-(int64_t)step + 1))
 #define SHARE(T, S) static int share_##T(T *from, T *to, S step) { /* 0 when it holds the loop's last iteration */ \
@@ -31,12 +37,18 @@ SHARE(int32_t, int32_t) SHARE(uint32_t, int32_t) SHARE(int64_t, int64_t) SHARE(u
 extern int omp_in_parallel(void), omp_get_active_level(void), omp_get_team_size(int);
 static int team(void) { return pushed ? pushed : REAL(omp_get_max_threads)(); }
 int omp_get_num_threads(void) { return (empty() || trying) && PROGRAMS() ? team() : REAL(omp_get_num_threads)(); }
-int omp_get_team_size(int level) { return (empty() || trying) && PROGRAMS() && level == 1 ? team() : REAL(omp_get_team_size)(level); }
+int omp_get_team_size(int level) {
+	return (empty() || trying) && PROGRAMS() && level == 1 ? team() : REAL(omp_get_team_size)(level);
+}
 int omp_in_parallel(void) { return (empty() || trying) && PROGRAMS() ? team() > 1 : REAL(omp_in_parallel)(); }
 int omp_get_active_level(void) { return (empty() || trying) && PROGRAMS() ? team() > 1 : REAL(omp_get_active_level)(); }
-int omp_get_thread_num(void) { if (number >= 0 && PROGRAMS()) tell("a region that asks which thread it is on"); return REAL(omp_get_thread_num)(); }
+int omp_get_thread_num(void) {
+	if (number >= 0 && PROGRAMS()) tell("a region that asks which thread it is on");
+	return REAL(omp_get_thread_num)();
+}
 
-enum { MARKS = 3 << 29, CHUNKED = 33, STATIC = 34, DYNAMIC = 35, GUIDED = 36, ORDERED = 64 }; // libomp's kinds of schedule; the marks are for monotonic or not
+// Libomp's kinds of schedule; the marks are for monotonic or not
+enum { MARKS = 3 << 29, CHUNKED = 33, STATIC = 34, DYNAMIC = 35, GUIDED = 36, ORDERED = 64 };
 static __thread int not_last;
 #define LOOPS(N, T, S) \
 	void __kmpc_dispatch_init_##N(void *l, int32_t g, int32_t kind, T from, T to, S step, S chunk) { \
@@ -123,7 +135,9 @@ __attribute__((noinline)) static int32_t reduce(int32_t got, int32_t n, void *da
 	if (rehearsing) rehearsed = fold, folds = 1;
 	else if (fold != rehearsed) tell("a reduction that its loops choose");
 	char *at = (char *)((uintptr_t)__builtin_frame_address(0) & ~15ul);
-	for (int i = 0; i < n; i++) if ((char *)ours[i] < at || (char *)ours[i] >= frame) tell("a reduction off the main thread's stack, or of an array of its own length");
+	for (int i = 0; i < n; i++)
+		if ((char *)ours[i] < at || (char *)ours[i] >= frame)
+			tell("a reduction off the main thread's stack, or of an array of its own length");
 	size_t size = frame - at;
 	if (rehearsing) { // nothing has been done, so the values must be ones that change nothing: the original folds into such
 		char *kept = __libc_malloc(size), *top = __builtin_dwarf_cfa(); // all above this function's own frame
