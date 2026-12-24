@@ -1,0 +1,9 @@
+alone 61.86 181708a2de56e0f4 
+2 64.92 181708a2de56e0f4 region 0: ran here: a barrier inside a region, done 644 ms;region 1: merged, done 2761 ms;region 2: merged, done 3887 ms;region 3: merged, done 43460 ms;region 4: merged, done 3865 ms;region 5: merged, done 3956 ms;region 6: ran here: a barrier inside a region, done 573 ms
+3 54.07 181708a2de56e0f4 region 0: ran here: a barrier inside a region, done 559 ms;region 1: merged, done 3822 ms;region 2: merged, done 4720 ms;region 3: merged, done 28562 ms;region 4: merged, done 5073 ms;region 5: merged, done 5539 ms;region 6: ran here: a barrier inside a region, done 564 ms
+alone 62.80 181708a2de56e0f4 
+2 69.91 181708a2de56e0f4 region 0: ran here: a barrier inside a region, done 623 ms;region 1: merged, done 3766 ms;region 2: merged, done 4663 ms;region 3: merged, done 46237 ms;region 4: merged, done 4564 ms;region 5: merged, done 4801 ms;region 6: ran here: a barrier inside a region, done 577 ms
+3 61.23 181708a2de56e0f4 region 0: ran here: a barrier inside a region, done 519 ms;region 1: merged, done 4179 ms;region 2: merged, done 4768 ms;region 3: merged, done 34135 ms;region 4: merged, done 5517 ms;region 5: merged, done 5829 ms;region 6: ran here: a barrier inside a region, done 585 ms
+alone 62.37 181708a2de56e0f4 
+2 70.00 181708a2de56e0f4 region 0: ran here: a barrier inside a region, done 619 ms;region 1: merged, done 3823 ms;region 2: merged, done 4684 ms;region 3: merged, done 46373 ms;region 4: merged, done 4617 ms;region 5: merged, done 4706 ms;region 6: ran here: a barrier inside a region, done 658 ms
+3 60.58 181708a2de56e0f4 region 0: ran here: a barrier inside a region, done 530 ms;region 1: merged, done 4082 ms;region 2: merged, done 4624 ms;region 3: merged, done 33881 ms;region 4: merged, done 5317 ms;region 5: merged, done 5791 ms;region 6: ran here: a barrier inside a region, done 606 ms

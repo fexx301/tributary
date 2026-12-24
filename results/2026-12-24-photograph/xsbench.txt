@@ -1,0 +1,9 @@
+alone 53.996 952131 
+2 29.850 952131 region 0: merged; split 399 ms, heard all 29825 ms, merged in 4 ms, done 29832 ms; 42336 bytes sent, 4 pages
+3 21.230 952131 region 0: merged; split 435 ms, heard all 21218 ms, merged in 2 ms, done 21222 ms; 67728 bytes sent, 6 pages
+alone 53.838 952131 
+2 29.298 952131 region 0: merged; split 405 ms, heard all 29276 ms, merged in 3 ms, done 29281 ms; 41056 bytes sent, 4 pages
+3 21.202 952131 region 0: merged; split 407 ms, heard all 21187 ms, merged in 2 ms, done 21192 ms; 55824 bytes sent, 3 pages
+alone 53.622 952131 
+2 29.409 952131 region 0: merged; split 451 ms, heard all 29395 ms, merged in 3 ms, done 29399 ms; 49248 bytes sent, 6 pages
+3 21.884 952131 region 0: merged; split 424 ms, heard all 21870 ms, merged in 2 ms, done 21874 ms; 62736 bytes sent, 6 pages

@@ -154,11 +154,33 @@ Written on 24 December 2026, before its servers were made: three workers and a p
 - **The power of one of three servers cut** while it works: the same file, and the original never restarted.
 - **XSBench once more,** as the library has changed: three servers at least 1.9 times as fast as the fastest of them, every checksum the same.
 
+**It failed, on the photograph's speed.** 24 December 2026. [The records](../results/2026-12-24-photograph).
+
+| | The fastest server alone | Two | Three | |
+|---|---|---|---|---|
+| The photograph | 60.1 s | 64.9, **69.9**, 70.0 s | 54.1, **60.6**, 61.2 s | The same file in all. **Not passed:** no faster at all |
+| One of three servers cut | | | 72.2 s | The same file. Passed |
+| XSBench | 53.3 s | 29.3, **29.4**, 29.9 s | 21.2, **21.2**, 21.9 s | 2.5 times, the same checksum. Passed |
+
+The first attempt at this test tested nothing: the script that was to run it ended with the session that had started it, and was started again 50 minutes later. Alone, the three servers took 60.1, 60.5 and 60.6 s for the photograph, and 53.3, 56.2 and 57.6 s for XSBench: this time they were nearly alike.
+
 ## Eighth test: the photograph again
 
 Written on 24 December 2026, shortly before noon. The seventh test had failed: the photograph was the same in every run, but three servers took 60.6 s and the fastest of them alone 60.1 s. Two things in the library were why. It gave each copy one half or third of the rows, though some rows take much longer than others; and it forked each of four short loops once, at 4 to 5 s, to learn that they were short. Since then a loop like that is cut into many pieces and dealt out, and a child of the process tries a few iterations first. Changed on these very servers, and tried there three times before this was written: the best of those runs took 35.7 s on three.
 
 The rule is the seventh's: the same file in every run, three servers at least 1.5 times as fast as the fastest of them alone, by turns and three times each; a server's power cut in the middle, with the same file; and XSBench at least 1.9 times as fast, twice each for want of time.
+
+**Passed, all three,** the same day. [The records](../results/2026-12-24-photograph-again).
+
+| | The fastest server alone | Two | Three | |
+|---|---|---|---|---|
+| The photograph | 60.1 s | 39.6, **40.2**, 40.6 s | 29.5, **30.0**, 30.9 s | 1.5 and **2.0 times**, the same file in all |
+| One of three servers cut | | | 42.4 s | The same file |
+| XSBench | 53.3 s | 29.4, 29.5 s | 21.0, 21.3 s | 1.8 and **2.5 times**, the same checksum in all |
+
+- **Uneven rows were the main reason.** A static loop gives each thread one stretch, and a program may count on that: what a thread keeps for itself goes from one iteration to the next. So the library does not hand a thread several. If such a loop is all there is in a region, it cuts it into 16 stretches for each thread of each copy, and runs the whole region anew for each, as one more thread would. `test/uneven.c` has both: rows that take a thousand times as long, and a loop that counts on its stretch.
+- **Four short loops were the other.** Now a child of the process, which may do nothing but compute, first tries a few iterations here and there, and is thrown away with all it wrote. So a loop that is short, or that would be refused, costs a fraction of a second and no fork.
+- What is left: the photograph is read and written by one server, 88 MB come back, and a copy's first write to each page costs it a fault.
 
 ## Never a wrong answer without a word
 
@@ -193,7 +215,7 @@ It also wrote 420 programs by script: every type of index, schedule and reductio
 
 What is left is said at the head of the [library](../guest/tributary.c). The most likely to be met is a program whose answer depends on the number of threads: two copies of four threads are eight.
 
-There are now 118 merge runs, 104 of 52 programs, and 6 with copies that die.
+There are now 126 merge runs, 104 of 52 programs, and 6 with copies that die.
 
 What it still does not see is in the head of [guest/tributary.c](../guest/tributary.c): mainly atomics that read in one iteration what another writes. A sum of floating-point numbers may round differently, as it may from one plain OpenMP run to the next.
 
@@ -214,9 +236,9 @@ A copy tells the original every 300 ms that it lives. When one falls silent for 
 [G'MIC](https://gmic.eu) 4.1.2 is an image processor of some 90,000 lines of C++, and what works behind plug-ins for GIMP and Krita. [test/gmic.sh](../test/gmic.sh) builds it from its own sources, at a fixed commit and unchanged. `programs.sh` has it take the noise out of a picture, alone and then on two copies of its machine, on a one-server virtax at GitHub, 24 December 2026:
 
 - the two files are the same, byte for byte;
-- it comes to five loops, all different. Each got a fork and was merged. Four took less than 0.6 s of work, which did not pay, so another picture in the same run would find them at home. The one that compares each patch of the picture with those around it is where the time goes.
+- it comes to five loops, all different. Each got a fork then and was merged, though four took less than 0.6 s of work: since the eighth test those stay at home. The one that compares each patch of the picture with those around it is where the time goes.
 
-This says that it works. How fast it is on several servers we have not measured yet.
+How fast it is on several servers is in the [seventh](#seventh-test-a-photograph) and the [eighth test](#eighth-test-the-photograph-again).
 
 One thing had to change in the library for it. Each thread makes itself some memory before the loop, and that was taken for a write outside the loops. It is none, as long as no other thread is told where that memory is: program 52 tells, and runs at home.
 
@@ -226,7 +248,7 @@ One thing had to change in the library for it. Each thread makes itself some mem
 
 - **It stood still after 62 loops.** Each fork leaves the machine a layer of memory, 64 is virtax's limit, and it merges them only while no point and no copy has them too. We always started a fork while the last one's copies were still being cleared. Then each loop waited for its time limit, 60 s here and 900 s unless told otherwise, and ran at home.
 - **Now a fork waits, once in eight, until nothing is left of the earlier ones.** With that all 100 were merged, but the last ones took up to 11.5 s: virtax also keeps 64 MiB of the pool for each point of a machine, for as long as the machine is there ([its issue 1936](https://github.com/boxd-sh/virtax/issues/1936)), and the test's 16 GiB were running out. So a machine is forked 500 times at most.
-- **Above all, such a loop should not be forked.** A fork took a second for less than a millisecond of work. The copies say how long they worked, so after its first fork the library knows whether it paid. If not, the loop runs at home, is timed there, and gets another once that would pay.
+- **Above all, such a loop should not be forked.** A fork took a second for less than a millisecond of work. The copies say how long they worked, so after its first fork the library knows whether it paid. If not, the loop runs at home, is timed there, and gets another once that would pay. (Since the eighth test such a loop does not get even the one.)
 
 | | Loops | Forks | Time | |
 |---|---|---|---|---|

@@ -1,0 +1,6 @@
+worker-0 try 1: 61.76 s from start to end 
+worker-1 try 1: 61.84 s from start to end 
+worker-2 try 1: 62.40 s from start to end 
+worker-0 try 2: 60.09 s from start to end 
+worker-1 try 2: 60.46 s from start to end 
+worker-2 try 2: 60.61 s from start to end 

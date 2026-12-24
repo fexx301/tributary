@@ -26,31 +26,31 @@ A program that needs more processors than its server has two bad options. It can
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/timeline-dark.svg">
-  <img alt="Timeline of one run of XSBench: 20.4 seconds on three servers with Tributary; without, 58.9 on the first of them and 44.1 on the fastest" src="docs/assets/timeline-light.svg" width="100%">
+  <img alt="Timeline of one run of XSBench: 21.0 seconds on three servers with Tributary, 53.7 on the fastest of them without" src="docs/assets/timeline-light.svg" width="100%">
 </picture>
 
 The program is not rebuilt and not told:
 
 ```console
 $ TRIBUTARY=3 LD_PRELOAD=/tributary.so LD_BIND_NOW=1 ./XSBench -t 8 -m event -s large -G nuclide
-Runtime:     20.376 seconds                       # 58.933 without the first three words
+Runtime:     21.019 seconds                       # 53.709 without the first three words
 Verification checksum: 952131 (Valid)
 ```
 
 <sub>Shortened: the path to its libraries is left out, and `KMP_AFFINITY=disabled`, which both runs had, since libomp 21 stops at an assertion of its own as it reads the processors of an x86-64 virtax machine.</sub>
 
-**2.2 times as fast on three servers as on the fastest of them,** with everything counted: the point, the copies' start, their work, sending it back and the merge. Against the server the program was on it is 2.9 times, but that was a slow one, so we do not count from there. It is 86% of all that the three can do together.
+**2.5 times as fast on three servers as on the fastest of them,** with everything counted: the point, the copies' start, their work, sending it back and the merge.
 
-| Unchanged program | One server | Two | Three |
+<p align="center"><img alt="The Earth over the edge of the Moon's shadow, on the left full of noise, on the right clean" src="docs/assets/earthrise.png" width="100%"></p>
+<p align="center"><sub>A part of <a href="https://commons.wikimedia.org/wiki/File:NASA-Apollo8-Dec24-Earthrise.jpg">Earthrise</a>, taken by Bill Anders of Apollo 8 on 24 December 1968, with noise added by us; and cleaned on three servers by <a href="https://gmic.eu">G'MIC</a>, the image processor behind plug-ins for GIMP and Krita, unchanged. The same file as from one server, byte for byte.</sub></p>
+
+| Unchanged program | The fastest server alone | Two servers | Three |
 |---|---|---|---|
-| XSBench, neutron transport | 58.4 s; the fastest 44.1 s | 27.0 s | **20.4 s** |
-| smallpt, a picture, the same byte for byte | 59.0 s | 29.3 s | **20.8 s** |
-| XSBench, **the power of one server cut** in the middle | 58.2 s | | **35.5 s**, the same checksum |
+| G'MIC cleans a photograph | 60.1 s | 40.2 s | **30.0 s**, the same file |
+| The same, and **the power of one server cut** in the middle | 60.1 s | | **42.4 s**, the same file |
+| XSBench, neutron transport | 53.3 s | 29.4 s | **21.0 s**, the same checksum |
 
-Medians of three, but for the power cut. The [rules were committed before the servers existed](docs/tests.md#sixth-test-the-same-with-a-pool-that-is-not-the-slowest-part), and the page has the runs that missed them too: with virtax's pool on one slow disk, three servers did little more than two.
-
-<p align="center"><img alt="A rendered room with a mirror ball and a glass ball" src="docs/assets/picture.png" width="480"></p>
-<p align="center"><sub>A picture by <a href="https://www.kevinbeason.com/smallpt/">smallpt</a>, unchanged, rendered on two servers: the same file as from one, byte for byte.</sub></p>
+The photograph's times are medians of three from start to end, XSBench's the better of two by its own count, and each server was timed alone twice. The [rules were committed before the runs](docs/tests.md#eighth-test-the-photograph-again), and the page has the runs that missed them too: that morning, three servers were no faster with the photograph than one.
 
 - **It is right, or it does nothing.** What the library cannot vouch for runs where it was, as if Tributary were not there.
 - **It survives a server.** Cut one's power in the middle of the loop, and the answer is the same.
@@ -62,7 +62,7 @@ Built for the [virtax holiday hackathon](https://virtax.dev/hackathon/). All of 
 
 1. The program calls `__kmpc_fork_call`, as every program built with Clang's OpenMP does. [tributary.so](guest/tributary.c), preloaded, takes the call and asks the host service for copies.
 2. The [host service](host/service.mjs) learns from its worker who is asking, takes a point, and starts one machine from it on each worker. No machine holds a key, and none can fork another.
-3. Each copy wakes inside the same call and learns its number from its own name. It runs its share of the iterations with the program's own OpenMP, on all its processors. A `dynamic` or `guided` loop is dealt out by the original, piece by piece, so the copy that woke first does more.
+3. Each copy wakes inside the same call and learns its number from its own name. It runs its share of the iterations with the program's own OpenMP, on all its processors. Loops are dealt out by the original, piece by piece, so the copy that woke first does more, and none waits for the one with the hardest part.
 4. It sends the pages it wrote straight to the original, whose address it still has in memory.
 5. The original has been waiting, so its memory is exactly what every copy started from. It takes each page from the copy that wrote it, folds the reductions, and returns from the call.
 
@@ -100,7 +100,7 @@ Then we did it again, three times. Each time there was more: 27 programs that we
 
 ## A server dies in the middle
 
-A copy says every 300 ms that it lives. After 3 seconds of silence, the original has it started again from the same point, on a server that did not lose it. The original has not changed while it waited, so the new copy does the very same work. We cut the power of one of three servers in the middle of a run. It ended after 35.5 s with [the same checksum](docs/tests.md#when-a-server-dies); without Tributary, the first server takes 58.2 s. The original's own server is not covered. If the program itself is ended in the middle, its copies notice within 30 seconds and have themselves removed.
+A copy says every 300 ms that it lives. After 3 seconds of silence, the original has it started again from the same point, on a server that did not lose it. The original has not changed while it waited, so the new copy does the very same work. We cut the power of one of three servers while G'MIC worked on the photograph. The file was [the same](docs/tests.md#eighth-test-the-photograph-again), after 42.4 s; one server without Tributary takes 60.1 s. The original's own server is not covered. If the program itself is ended in the middle, its copies notice within 30 seconds and have themselves removed.
 
 ## For judges
 
@@ -108,16 +108,15 @@ A copy says every 300 ms that it lives. After 3 seconds of silence, the original
 |---|---|
 | **What it does with virtax** | [What each part of virtax does here](#what-each-part-of-virtax-does-here), and the [host service](host/service.mjs): points, placement, private networks, `WhoIs` and the control API, in 220 lines |
 | **How hard the problem is** | [guest/tributary.c](guest/tributary.c), from `merge` on. [We attacked it](#we-attacked-it) is what makes it hard |
-| **How well it is built** | `test/merge.sh`, `test/holes.sh` and `test/lost.sh`: 228 checks in about two minutes, with no virtax. [docs/tests.md](docs/tests.md) has each rule and the date it was set, and the runs that failed |
+| **How well it is built** | `test/merge.sh`, `test/holes.sh` and `test/lost.sh`: 236 checks in about two minutes, with no virtax. [docs/tests.md](docs/tests.md) has each rule and the date it was set, and the runs that failed |
 | **virtax itself** | [What we ran into](docs/virtax-notes.md): what cost us time and may cost the next person the same |
 
 ## Where it helps, and where it does not
 
 - Programs built with **Clang's** OpenMP. GCC's makes other calls, which Tributary does not take.
-- Real ones, too: [G'MIC](https://gmic.eu), the image processor behind plug-ins for GIMP and Krita, takes the noise out of a picture on copies of its machine and writes [the same file](docs/tests.md#a-program-that-people-use), byte for byte.
 - Loops that take **some 5 seconds or more** on one server. One of 6.0 s took 4.1 s on two, and no less on three.
 - **A fast pool.** Each copy on another server brings the machine's memory over from it. With the pool on one cloud disk of 165 MB/s, the same loop took 6.5 s on two servers and 12.2 s on three.
-- Short loops do no harm: each gets one fork, and if that did not pay, the loop runs at home until it has grown long enough. A program with [100 loops of under a millisecond](docs/tests.md#many-loops-in-quick-turn) takes 2 to 3 s in all. A machine is forked 500 times at most, since virtax keeps 64 MiB of its pool for each.
+- Short loops do no harm. Before a loop's first fork, a child of the process tries a few of its iterations: if it is short, or would be refused, it stays at home, until it has grown long enough. A machine is forked 500 times at most, since virtax keeps 64 MiB of its pool for each.
 - Loops that work more than they write. One that filled a gigabyte in 46.2 s took 35.3 s on two servers, and 38.5 s on three.
 - Programs that are right with any number of threads, as OpenMP programs should be. One that counts on having four gets the answer of eight.
 - Regions written for one thread, or where one thread waits for another, run at home. So does all of a program with timers or threads of its own.

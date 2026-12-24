@@ -1,0 +1,4 @@
+pictures: all the same; one server, fastest 61.86 s
+2 servers: median 69.91 s, 0.88 times as fast
+3 servers: median 60.58 s, 1.02 times as fast
+NOT PASSED

@@ -1,0 +1,9 @@
+alone 61.86 181708a2de56e0f4 
+2 40.62 181708a2de56e0f4 region 0: merged, done 34045 ms
+3 29.48 181708a2de56e0f4 region 0: merged, done 24644 ms
+alone 60.64 181708a2de56e0f4 
+2 40.23 181708a2de56e0f4 region 0: merged, done 34456 ms
+3 29.98 181708a2de56e0f4 region 0: merged, done 25151 ms
+alone 60.32 181708a2de56e0f4 
+2 39.60 181708a2de56e0f4 region 0: merged, done 34782 ms
+3 30.86 181708a2de56e0f4 region 0: merged, done 26268 ms

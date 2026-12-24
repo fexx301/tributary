@@ -1,0 +1,23 @@
+== without a cut
+Runtime: 61.46 seconds
+Verification checksum: 181708a2de56e0f4b85ad416725fcc450bc33df6d319a62fa4272c89fe1797fb
+== power of worker-1 cut 8 s after its copy runs
+ID                        NAME                                                KIND  PHASE    CPUS  MEMORY  WORKER
+mch_b57fe6f52db67aba2cd8  program                                             oci   running  8     4 GiB   worker-0
+mch_c9d0280f6306633794bd  round-633725018-copy-0-of-mch_b57fe6f52db67aba2cd8  oci   running  8     4 GiB   worker-0
+mch_43fe3d6f3888e9c979f4  round-633725018-copy-2-of-mch_b57fe6f52db67aba2cd8  oci   running  8     4 GiB   worker-2
+mch_c35766a599420da56253  round-633725018-copy-1-of-mch_b57fe6f52db67aba2cd8  oci   running  8     4 GiB   worker-1
+cut at 43 s
+[gmic]./ Denoise image [0] with 7x7 patches, standard deviations (10,45), lookup size 15 and smoothness 1.tributary: a region of this program cannot be shared out, and stays here
+tributary: a region of this program takes about 43 ms, and a fork about 3980 ms: it stays here
+tributary: a region of this program takes about 54 ms, and a fork about 3981 ms: it stays here
+tributary: copy 1 is lost, 14482 ms after the call; started again
+tributary: region 0: merged; split 867 ms, heard all 35263 ms, merged in 643 ms, done 35906 ms; 87995840 bytes sent, 21487 pages
+tributary: a region of this program takes about 1 ms, and a fork about 10652 ms: it stays here
+[gmic]./ Round values of image [0] to the nearest 1, using nearest rounding.tributary: a region of this program takes about 7 ms, and a fork about 10652 ms: it stays here
+Runtime: 42.43 seconds
+Verification checksum: 181708a2de56e0f4b85ad416725fcc450bc33df6d319a62fa4272c89fe1797fb
+{"round":51799733,"right":true,"back_ms":25544,"merged_ms":26268,"returned_ms":898,"wrong_words":0,"elsewhere":2,"steps":{"point taken":9,"copy 0 asked for":177,"point ready":647,"copy 1 asked for":661,"copy 2 asked for":662,"copies placed":662},"original":"mch_5b2d9b5fede65e6334f6","on":"worker-0","copies":[{"copy":0,"id":"mch_695ef58cd915cd794d6a","host":"tributary-w0","secret":"0c599ad6e18af471","pid":"177","back":25163,"merged":25541,"on":"worker-0"},{"copy":1,"id":"mch_4f0ab5ee6bbacf386dbe","host":"tributary-w1","secret":"0c599ad6e18af471","pid":"177","back":24215,"merged":24756,"on":"worker-1"},{"copy":2,"id":"mch_65cd38c67541272aa53f","host":"tributary-w2","secret":"0c599ad6e18af471",
+{"round":633725018,"again":1,"tried":1,"lost_on":["worker-1"],"on":"worker-2","ms":14188}
+{"round":633725018,"right":true,"back_ms":35263,"merged_ms":35906,"returned_ms":867,"wrong_words":0,"elsewhere":2,"steps":{"point taken":11,"copy 0 asked for":136,"point ready":563,"copy 1 asked for":578,"copy 2 asked for":578,"copies placed":578},"original":"mch_b57fe6f52db67aba2cd8","on":"worker-0","copies":[{"copy":0,"id":"mch_c9d0280f6306633794bd","host":"tributary-w0","secret":"9717816bf3c8040b","pid":"17","back":29008,"merged":29444,"on":"worker-0"},{"copy":1,"id":"mch_bfe7925a4e51faf62872","host":"tributary-w2","secret":"9717816bf3c8040b","pid":"17","back":35017,"merged":35189,"on":"worker-2"},{"copy":2,"id":"mch_43fe3d6f3888e9c979f4","host":"tributary-w2","secret":"9717816bf3c8040b",
+PASSED
