@@ -154,6 +154,12 @@ Written on 24 December 2026, before its servers were made: three workers and a p
 - **The power of one of three servers cut** while it works: the same file, and the original never restarted.
 - **XSBench once more,** as the library has changed: three servers at least 1.9 times as fast as the fastest of them, every checksum the same.
 
+## Eighth test: the photograph again
+
+Written on 24 December 2026, shortly before noon. The seventh test had failed: the photograph was the same in every run, but three servers took 60.6 s and the fastest of them alone 60.1 s. Two things in the library were why. It gave each copy one half or third of the rows, though some rows take much longer than others; and it forked each of four short loops once, at 4 to 5 s, to learn that they were short. Since then a loop like that is cut into many pieces and dealt out, and a child of the process tries a few iterations first. Changed on these very servers, and tried there three times before this was written: the best of those runs took 35.7 s on three.
+
+The rule is the seventh's: the same file in every run, three servers at least 1.5 times as fast as the fastest of them alone, by turns and three times each; a server's power cut in the middle, with the same file; and XSBench at least 1.9 times as fast, twice each for want of time.
+
 ## Never a wrong answer without a word
 
 A region is merged only if the library can vouch for it. Everything else runs in the original, as if the library were not there.

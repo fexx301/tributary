@@ -69,6 +69,7 @@ enum { ANSWERS, LIVES, WANTS }; // what a copy calls the original for
 typedef struct { uint32_t number, pid, refused, reductions, what; uint64_t secret, chunks, bytes, used, said; double worked; char who[104], why[64]; } Hello;
 typedef struct { char *at; size_t size; } Chunk; // then its bytes. The last one is the stack at the reduction, if there was one
 enum { WAITED_FOR, SENDING, HERE, BROKE_OFF };
+enum { REFUSED = 2, UNKNOWN = 3 }; // how a trial ends that has no time to tell
 typedef struct {
 	Hello hello; char *data; char *values[REDUCTIONS]; double back, merged; int socket; pthread_t thread;
 	int state;             // the thread that hears its answer sets the last two
@@ -79,7 +80,7 @@ typedef struct { char *from, *to; } Range;
 
 static int copies, local, stats, port = PORT, word = 8;
 static const char *off;                 // why the library leaves this program alone, once it does
-static int number = -1, in_region, phantom, rehearsing; // number: in a copy, its own
+static int number = -1, in_region, phantom, rehearsing, trying; // number: in a copy, its own
 static volatile int looped;
 static char *frame, *stack_top;         // the program's frames on the main thread's stack
 static Range image[IMAGES], runtime[RUNTIMES], cxx, map[MAPS]; // written data of the program and its libraries; the code of what runs it; of libstdc++; what the program mapped
@@ -110,15 +111,17 @@ extern void *__libc_realloc(void *, size_t); extern void *__libc_memalign(size_t
 
 static int mine(void *p) { return (char *)p >= ARENA && (char *)p < ARENA + PART * (MOST + 1); }
 
-// Blocks come in sizes of 16 bytes apart up to 1 KiB, then four to each doubling. What the original frees is used again for
+// No two blocks lie on one line of a processor's cache, or threads that write to their own would hold each other up. A block
+// begins 16 bytes into a line, after its size. They come 64 bytes apart up to 1 KiB, then four to each doubling. What the original frees is used again for
 // its size; a copy only takes what is new, from its own part, so that no two copies give out the same bytes.
-enum { SIZES = 64 + 4 * 26 + 1 };
+enum { SIZES = 16 + 4 * 26 + 1 };
 static void *freed[SIZES];
 static int size_class(size_t size, size_t *room) {
-	if (size <= 1024) { int c = size ? (size - 1) / 16 : 0; *room = (c + 1) * 16ul; return c; }
+	if (size <= 1008) { int c = (size + 15) / 64; *room = c * 64ul + 48; return c; }
+	if (size <= 1024) size = 1025;
 	int top = 63 - __builtin_clzl(size - 1); size_t step = 1ul << (top - 2), steps = (size - 1) / step + 1; // 5 to 8 steps
 	*room = steps * step;
-	return 64 + 4 * (top - 10) + (int)steps - 5;
+	return 16 + 4 * (top - 10) + (int)steps - 5;
 }
 static void *take(size_t size, size_t align) { // new memory is zero; what is used again is not: see calloc
 	size_t room = 0; int c = size <= PART ? size_class(size, &room) : SIZES;
@@ -126,7 +129,7 @@ static void *take(size_t size, size_t align) { // new memory is zero; what is us
 	pthread_mutex_lock(&arena_lock);
 	if (number < 0 && c < SIZES && align == 16 && (at = freed[c])) memcpy(&freed[c], at, sizeof(void *)), memset(at, 0, sizeof(void *));
 	else if (c < SIZES) {
-		at = (char *)(((uintptr_t)ARENA + part * PART + used[part] + 16 + align - 1) & ~(align - 1));
+		at = (char *)((((uintptr_t)ARENA + part * PART + ((used[part] + 63) & ~63ul) + 16) + align - 1) & ~(align - 1));
 		if ((size_t)(at - (ARENA + part * PART)) + room > PART) at = NULL; else used[part] = at + room - (ARENA + part * PART);
 	}
 	pthread_mutex_unlock(&arena_lock);
@@ -439,7 +442,7 @@ static void listen_in(void) {
 /* From a copy to the original. */
 
 static uint64_t secret;
-static double began; // when the copy's own work did
+static double began, waited; // when the copy's own work did, and the ms since that it waited to be dealt more
 
 static void *live(void *unused) {
 	Hello hello = {.number = number, .pid = getpid(), .secret = secret, .what = LIVES};
@@ -468,6 +471,7 @@ static int put(int s, void *at, size_t size) { Chunk c = {at, size}; return all(
 static _Noreturn void tell(const char *refused) { // sends what this copy did, or why it did not, and ends it
 	static pthread_mutex_t once = PTHREAD_MUTEX_INITIALIZER;
 	static __thread int telling;
+	if (trying) sys(SYS_exit_group, REFUSED, 0, 0, 0, 0, 0);
 	if (telling++) sys(SYS_exit_group, 1, 0, 0, 0, 0, 0); // it went wrong in here: the original hears nothing, and in the end runs the region itself
 	pthread_mutex_lock(&once);
 	if (!refused) {
@@ -487,7 +491,7 @@ static _Noreturn void tell(const char *refused) { // sends what this copy did, o
 	char *text = NULL;
 	if (!refused) {
 		hello.used = (used[part] + 7) & ~7ul;
-		hello.worked = now() - began;
+		hello.worked = now() - began - waited;
 		EACH((hello.chunks++, hello.bytes += q - p))
 		hello.chunks += 1 + (new > 0) + (reduction != NULL);
 		hello.bytes += frames + new + reduction_size;
@@ -516,6 +520,7 @@ static _Noreturn void tell(const char *refused) { // sends what this copy did, o
    and gets the same answers, so its iterations are the lost one's, and nobody else's. */
 
 extern int omp_get_num_threads(void), omp_get_max_threads(void), omp_get_num_teams(void);
+extern void __kmpc_for_static_fini(void *, int32_t);
 enum { DEALT = 64 }; // loops of this kind in one region
 typedef struct { uint32_t loop, nth; uint64_t trip, least, chunk; } Want; // a copy's nth question about a loop
 typedef struct { uint64_t first, count; } Deal;                    // count 0: nothing is left
@@ -550,8 +555,10 @@ static pthread_mutex_t pile_lock = PTHREAD_MUTEX_INITIALIZER;
 static __thread uint32_t loops_met;
 static __thread struct { int on, guided; uint32_t loop; uint64_t trip, chunk, at, to, base, step; } turn; // the loop this thread is in, and what it has taken of the pile
 
+static void tried_loop(uint64_t trip);
 static int take_turn(uint64_t *first, uint64_t *last) { // the next chunk for this thread, or 0
 	if (turn.at == turn.to) {
+		if (trying) { tried_loop(turn.trip); return 0; }
 		Pile *p = &pile[turn.loop];
 		uint64_t threads = REAL(omp_get_num_threads)();
 		pthread_mutex_lock(&pile_lock);
@@ -559,12 +566,14 @@ static int take_turn(uint64_t *first, uint64_t *last) { // the next chunk for th
 			Hello hello = {.number = number, .pid = getpid(), .secret = secret, .what = WANTS};
 			Want w = {turn.loop, p->asked++, turn.trip, turn.chunk > turn.trip / threads ? turn.chunk : turn.chunk * threads, turn.chunk < turn.trip ? turn.chunk : turn.trip};
 			Deal d;
+			double asked = now();
 			for (int s, ok = 0; !ok;) {
 				if ((s = dial(&original, 2000)) >= 0) { ok = all(s, &hello, sizeof hello, 1) && all(s, &w, sizeof w, 1) && all(s, &d, sizeof d, 0); hang_up(s); }
 				else if (local && sys(SYS_getppid, 0, 0, 0, 0, 0, 0) == 1) sys(SYS_exit_group, 0, 0, 0, 0, 0, 0);
 				if (!ok) usleep(3000);
 			}
 			p->at = d.first; p->to = d.first + d.count; p->over = !d.count;
+			waited += now() - asked;
 		}
 		uint64_t left = p->to - p->at, chunks = left / turn.chunk / (16 * threads); // several at a time, while there are many
 		uint64_t n = chunks > 1 ? chunks * turn.chunk : turn.chunk;
@@ -818,11 +827,60 @@ static void hold(int on) {
 // Whether a region is worth a fork is known once it has had one: its copies say how long they worked, and at home it would take
 // as long as all of them together. One that took longer than that with its fork runs at home from then on, and is timed there:
 // when it has grown long enough for a fork to pay, it gets one again.
-typedef struct { Micro *f; double cost; int home; } Habit; // cost: ms that a fork of it took beyond the work
+typedef struct { Micro *f; double cost; int home, tried; } Habit; // cost: ms that a fork of it took beyond the work
+static double learned; // what a fork cost last
+static double usual(void) { // before the first: more, the more memory the program has to bring along. Measured: 1.2 s for little, 4 to 6 s for 250 MB
+	long all = 0, held = 0;
+	if (learned) return learned;
+	if (local) return 5;
+	FILE *f = fopen("/proc/self/statm", "re");
+	if (!f || fscanf(f, "%ld %ld", &all, &held) != 2) held = 0;
+	if (f) fclose(f);
+	return 1200 + held * 4096.0 / 1e6 * 12;
+}
 static Habit habit[256];
 static Habit *habit_of(Micro *f) {
 	for (size_t i = 0; i < sizeof habit / sizeof *habit; i++) if (habit[i].f == f || !habit[i].f) return habit[i].f = f, &habit[i];
 	return NULL; // shortcut: with more regions than that, the rest fork each time
+}
+
+// How long would the region take here? A child of the process tries some of its iterations, on one thread and here and there
+// in the loop, and is thrown away with all it wrote. So a short region, or one that would be refused, does not cost a fork.
+static double loop_began, loop_trip, loop_ran, estimate; static uint64_t trial_at, trial_n = 1;
+static double trial(void *loc, Micro *f, void **a) { // ms, or -REFUSED, or -UNKNOWN
+	int way[2], end = 0; double ms = -UNKNOWN; int32_t g = REAL(__kmpc_global_thread_num)(loc), b = 0;
+	if (pipe2(way, O_CLOEXEC)) return ms;
+	pid_t child = syscall(SYS_clone, 0, 0, 0, 0, 0); // not fork(): libomp would begin anew in it
+	if (!child) {
+		double from = now(), sum = 0; int n = 0;
+		number = 0; trying = 1; frame = NULL;
+		listen_in();
+		if (!shut_in()) sys(SYS_exit_group, UNKNOWN, 0, 0, 0, 0, 0);
+		for (int k = 0; k < 64 && now() - from < 60; k++) {
+			trial_at = (k * 37 + 11) % 64;
+			for (int twice = 0; twice < 2; twice++) { // the first time brings in the memory, which here costs more than the work
+				estimate = loop_ran = 0;
+				((void (*)(int32_t *, int32_t *, ...))f)(&g, &b, SOME(0), SOME(64), SOME(128), SOME(192));
+			}
+			if (loop_ran < 1 && trial_n < 1 << 20) trial_n *= 8, sum = n = 0; // too short to time well
+			sum += estimate; n++;
+		}
+		sum /= n;
+		sys(SYS_write, way[1], (long)&sum, sizeof sum, 0, 0, 0);
+		sys(SYS_exit_group, 0, 0, 0, 0, 0, 0);
+	}
+	close(way[1]);
+	if (child > 0) {
+		struct pollfd wait = {way[0], POLLIN, 0};
+		if (poll(&wait, 1, 1000) == 0) ms = 1e9; // it takes longer than that for a few iterations
+		else if (read(way[0], &ms, sizeof ms) == sizeof ms) ms /= pushed ? pushed : REAL(omp_get_max_threads)();
+		else ms = -UNKNOWN;
+		kill(child, SIGKILL);
+		waitpid(child, &end, __WALL);
+		if (ms == -UNKNOWN && WIFEXITED(end) && WEXITSTATUS(end) == REFUSED) ms = -REFUSED;
+	}
+	close(way[0]);
+	return ms;
 }
 
 __attribute__((noinline)) void __kmpc_fork_call(void *loc, int32_t n, Micro *f, ...) {
@@ -842,11 +900,18 @@ __attribute__((noinline)) void __kmpc_fork_call(void *loc, int32_t n, Micro *f, 
 	static int always = -1;
 	if (always < 0) always = getenv("TRIBUTARY_ALWAYS") != NULL;
 	Habit *known = always || copies < 2 ? NULL : habit_of(f);
+	if (known && !known->tried++) {
+		double ms = trial(loc, f, a), cost = usual();
+		if (ms == -REFUSED || (ms >= 0 && ms * (copies - 1) / copies < cost)) {
+			known->home = ms < 0 ? 2 : 1; known->cost = cost;
+			if (ms < 0) note("a region of this program cannot be shared out, and stays here\n"); else note("a region of this program takes about %.0f ms, and a fork about %.0f ms: it stays here\n", ms, cost);
+		}
+	}
 	if (known && known->home) {
 		in_region = 1;
 		call(real, loc, n, f, a);
 		in_region = pushed = bound = 0;
-		if (now() - called > 1.2 * known->cost * copies / (copies - 1)) known->home = 0;
+		if (known->home == 1 && now() - called > 1.2 * known->cost * copies / (copies - 1)) known->home = 0;
 		return;
 	}
 	frame = __builtin_dwarf_cfa();
@@ -965,6 +1030,7 @@ as_a_copy:
 	note("region %d: %s%s; split %.0f ms, heard all %.0f ms, merged in %.0f ms, done %.0f ms; %zu bytes sent, %zu pages\n", regions, why ? "ran here: " : "merged", why ? why : "", split_at, heard_at, merging, done, sent, pages);
 	double work = 0;
 	for (int i = 0; i < copies; i++) work += c[i].hello.worked;
+	if (!why && copies > 1) learned = done - work / copies;
 	if (known && !why && done > work) {
 		known->home = 1; known->cost = done - work / copies;
 		note("region %d: from now on it runs here, where it takes about %.0f ms, and a fork costs %.0f ms\n", regions, work, known->cost);
@@ -994,6 +1060,14 @@ static uint64_t cut(uint64_t trip, uint64_t n, uint64_t of) { // where share n o
 	uint64_t at = (__uint128_t)trip * n / of;
 	return n < of && trip >= 512ul * copies ? at & ~7ul : at;
 }
+static uint64_t try_loop(uint64_t trip, uint64_t *n) { // where in the loop a trial runs, and how many iterations
+	*n = trial_n < trip ? trial_n : trip;
+	loop_trip = trip; loop_began = now();
+	return (trip - *n) * trial_at / 63;
+}
+static void tried_loop(uint64_t trip) { double took = now() - loop_began; loop_ran += took; if (trip) estimate += took / (trial_n < trip ? trial_n : trip) * trip; }
+void __kmpc_for_static_fini(void *l, int32_t g) { if (trying) tried_loop(loop_trip); else REAL(__kmpc_for_static_fini)(l, g); }
+#define TRIP(from, to, step) (step > 0 ? (to < from ? 0 : ((uint64_t)to - (uint64_t)from) / (uint64_t)step + 1) : (to > from ? 0 : ((uint64_t)from - (uint64_t)to) / (uint64_t)-(int64_t)step + 1))
 #define SHARE(T, S) static int share_##T(T *from, T *to, S step) { /* 0 when it holds the loop's last iteration */ \
 	looped = 1; \
 	if (empty()) { *from = step > 0; *to = step > 0 ? 0 : 1; return 1; } \
@@ -1009,10 +1083,10 @@ SHARE(int32_t, int32_t) SHARE(uint32_t, int32_t) SHARE(int64_t, int64_t) SHARE(u
 // A region is rehearsed, and its reduction folded, on one thread: it must not see that, or it may take another way through.
 extern int omp_in_parallel(void), omp_get_active_level(void), omp_get_team_size(int);
 static int team(void) { return pushed ? pushed : REAL(omp_get_max_threads)(); }
-int omp_get_num_threads(void) { return empty() && PROGRAMS() ? team() : REAL(omp_get_num_threads)(); }
-int omp_get_team_size(int level) { return empty() && PROGRAMS() && level == 1 ? team() : REAL(omp_get_team_size)(level); }
-int omp_in_parallel(void) { return empty() && PROGRAMS() ? team() > 1 : REAL(omp_in_parallel)(); }
-int omp_get_active_level(void) { return empty() && PROGRAMS() ? team() > 1 : REAL(omp_get_active_level)(); }
+int omp_get_num_threads(void) { return (empty() || trying) && PROGRAMS() ? team() : REAL(omp_get_num_threads)(); }
+int omp_get_team_size(int level) { return (empty() || trying) && PROGRAMS() && level == 1 ? team() : REAL(omp_get_team_size)(level); }
+int omp_in_parallel(void) { return (empty() || trying) && PROGRAMS() ? team() > 1 : REAL(omp_in_parallel)(); }
+int omp_get_active_level(void) { return (empty() || trying) && PROGRAMS() ? team() > 1 : REAL(omp_get_active_level)(); }
 int omp_get_thread_num(void) { if (number >= 0 && PROGRAMS()) tell("a region that asks which thread it is on"); return REAL(omp_get_thread_num)(); }
 
 enum { MARKS = 3 << 29, CHUNKED = 33, STATIC = 34, DYNAMIC = 35, GUIDED = 36, ORDERED = 64 }; // libomp's kinds of schedule; the marks are for monotonic or not
@@ -1021,6 +1095,11 @@ static __thread int not_last;
 	void __kmpc_dispatch_init_##N(void *l, int32_t g, int32_t kind, T from, T to, S step, S chunk) { \
 		if (number >= 0 && (kind & ~MARKS) >= ORDERED) tell("an ordered loop"); \
 		int plain = kind & ~MARKS; \
+		if (trying) { \
+			if (plain >= ORDERED) tell("an ordered loop"); \
+			uint64_t trip = TRIP(from, to, step), n, at = try_loop(trip, &n); \
+			turn.on = 1; turn.guided = 1; turn.trip = trip; turn.chunk = 1; turn.at = at; turn.to = at + n; turn.base = from; turn.step = (int64_t)step; \
+			return; } \
 		if (sharing()) met(__builtin_return_address(0)); \
 		other_loops += rehearsing; \
 		turn.on = number >= 0 && !empty() && (plain == DYNAMIC || plain == GUIDED); \
@@ -1044,6 +1123,13 @@ static __thread int not_last;
 		return more; } \
 	void __kmpc_for_static_init_##N(void *l, int32_t g, int32_t kind, int32_t *last, T *from, T *to, S *stride, S step, S chunk) { \
 		int plain = kind & ~MARKS; \
+		if (trying) { \
+			uint64_t trip = TRIP(*from, *to, step), n, at = try_loop(trip, &n); const T start = *from; \
+			if (last) *last = 0; \
+			if (stride) *stride = (S)(trip * (uint64_t)(int64_t)step); \
+			*from = start + (T)(at * (uint64_t)(int64_t)step); *to = start + (T)((at + n - 1) * (uint64_t)(int64_t)step); \
+			if (!trip) { *from = step > 0; *to = step > 0 ? 0 : 1; } \
+			return; } \
 		if (sharing()) met(__builtin_return_address(0)); \
 		if (rehearsing) { if (plain == STATIC) static_loops++; else other_loops++; } \
 		if (number >= 0 && !empty() && plain == CHUNKED) { /* the program steps from chunk to chunk itself, to the end of the whole loop: deal the chunks to the threads of all copies */ \
@@ -1107,6 +1193,7 @@ __attribute__((noinline)) static int32_t reduce(int32_t got, int32_t n, void *da
 }
 extern void __kmpc_end_reduce_nowait(void *, int32_t, void *);
 int32_t __kmpc_reduce_nowait(void *l, int32_t g, int32_t n, size_t size, void *data, Fold *fold, void *lock) {
+	if (trying) return 0;
 	int32_t got = REAL(__kmpc_reduce_nowait)(l, g, n, size, data, fold, lock);
 	if (!sharing()) return got;
 	got = reduce(got, n, data, fold);
