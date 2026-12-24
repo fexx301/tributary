@@ -19,7 +19,7 @@ jobs:
           for d in /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift /opt/hostedtoolcache/CodeQL; do sudo rm -rf "$d" & done; wait
           df -h /
       - if: matrix.run != 'test'
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq clang libomp-dev >/dev/null
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq clang libomp-dev libpng-dev >/dev/null
       - run: ./${{ matrix.run }}.sh
         env: { LONGEST: "${{ matrix.longest || 32 }}", ALWAYS: "${{ matrix.always }}", LOOPS: "${{ matrix.loops || (matrix.run == 'loops' && 100) || '' }}", POOL_GIB: "${{ matrix.pool || 16 }}" }
       - if: failure()

@@ -5,8 +5,10 @@ cd "$(dirname "$0")" && . ./one-server.sh
 cd ..
 clang -O2 -Wall -fPIC -shared -o build/tributary.so guest/tributary.c -ldl -lpthread
 MARCH=x86-64-v2 ./test/xsbench.sh; MARCH=x86-64-v2 ./test/smallpt.sh; clang -O2 -march=x86-64-v2 -fopenmp test/hundred.c -o build/hundred
-mkdir -p build/lib; for b in XSBench smallpt.bin hundred tributary.so; do ldd build/$b | awk '$3 ~ /^\// {print $3}'; done | sort -u | while read -r l; do cp -L "$l" build/lib/; done; cp -L "$(ldd build/XSBench | awk '$1 ~ /^\// {print $1}')" build/lib/loader
-printf 'FROM busybox:1.37-glibc\nCOPY lib /l\nCOPY XSBench smallpt.bin hundred tributary.so /\n' | docker build -q -t localhost:5000/programs:1 -f - build >/dev/null; docker push -q localhost:5000/programs:1
+[ -n "${LOOPS:-}" ] || MARCH=x86-64-v2 ./test/gmic.sh
+mkdir -p build/lib; [ -x build/gmic.bin ] || cp build/hundred build/gmic.bin # loops.sh has no use for it
+for b in XSBench smallpt.bin gmic.bin hundred tributary.so; do ldd build/$b | awk '$3 ~ /^\// {print $3}'; done | sort -u | while read -r l; do cp -L "$l" build/lib/; done; cp -L "$(ldd build/XSBench | awk '$1 ~ /^\// {print $1}')" build/lib/loader
+printf 'FROM busybox:1.37-glibc\nCOPY lib /l\nCOPY XSBench smallpt.bin gmic.bin hundred tributary.so /\n' | docker build -q -t localhost:5000/programs:1 -f - build >/dev/null; docker push -q localhost:5000/programs:1
 cd work
 net=$(vx network create --name programs --json | jq -r .id)
 credential=$(printf none | vx registry-credential create "$addr:5000" --username none --password-stdin --json | jq -r .id)
@@ -35,6 +37,12 @@ sum() { sed -n 's/^Verification checksum: *\(.*\)/\1/p'; }
   p="LD_LIBRARY_PATH=/l /l/loader /smallpt.bin 8"
   in_it $p | tail -c 200 >/dev/null; a=$(in_it sha256sum image.ppm | cut -d' ' -f1); in_it rm image.ppm
   two=$(in_it $with $p | tr '\r' '\n'); check smallpt "$a" "$(in_it sha256sum image.ppm | cut -d' ' -f1)" "$two"; }
+# a photograph's noise taken away by G'MIC, on a picture it makes itself: no two loops of it are alike, and one takes nearly all the time
+# shellcheck disable=SC2086
+{ g="HOME=/tmp LD_LIBRARY_PATH=/l /l/loader /gmic.bin"; in_it $g 900,600,1,3 rand 0,255 blur 12 normalize 0,255 round o noisy.png > /dev/null
+  in_it $g noisy.png denoise 25,25,7,11,1,0 round o clean.png > /dev/null; a=$(in_it sha256sum clean.png | cut -d' ' -f1); in_it rm clean.png
+  two=$(in_it $with $g noisy.png denoise 25,25,7,11,1,0 round o clean.png | tr '\r' '\n'); grep -oE "region [0-9]*: (merged|ran here|from now).*" <<<"$two" | cut -c1-150
+  check "G'MIC" "$a" "$(in_it sha256sum clean.png | cut -d' ' -f1)" "$two"; }
 # a program that is ended in the middle of a region: its copies find nobody there, and have themselves taken away
 count() { echo "$(vx machine list --json | jq '.machines | length') $(vx point list --json | jq '.points | length')"; }
 for _ in $(seq 30); do [ "$(count)" = "1 0" ] && break; sleep 1; done; before=$(count)

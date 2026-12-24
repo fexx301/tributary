@@ -363,6 +363,7 @@ static void fault(int sig, siginfo_t *info, void *context) {
 static void track(void) {
 	struct sigaction now = {.sa_sigaction = fault, .sa_flags = SA_SIGINFO | SA_NODEFER};
 	sigaction(SIGSEGV, &now, &before);
+	used[part] = UP(used[part]); // what this copy allocates begins on a page that is not watched
 	for (int i = 0; i < images; i++) tracked[tracking++] = image[i];
 	for (int i = 0; i < maps; i++) tracked[tracking++] = map[i];
 	for (int i = 0; i <= MOST; i++) if ((used_before[i] = used[i])) tracked[tracking++] = (Range){ARENA + i * PART, ARENA + i * PART + UP(used[i])}; // what earlier copies allocated is anyone's to write now
@@ -740,7 +741,8 @@ static void rehearse(Fork *real, void *loc, int n, Micro *f, void **a) { // on o
 	if (!looped) tell("a region with no loop to share out");
 	if (sys(SYS_lseek, said_err, 0, SEEK_END, 0, 0, 0) > 0) tell("standard error written outside the loops");
 	for (int i = 0; i < tracking; i++) if (memchr(written[i], 1, (tracked[i].to - tracked[i].from) / PAGE)) tell("a region that writes outside its loops");
-	if (memcmp(kept, frame, frames) || used[part] != used_before[part]) tell("a region that writes outside its loops");
+	// What a thread allocates for itself is no write yet: nobody else can come to it, unless its address is written somewhere that is watched.
+	if (memcmp(kept, frame, frames)) tell("a region that writes outside its loops");
 }
 
 static int copy_here(int i) { snprintf(who, sizeof who, "mch_local%d@here", i); return i; }
