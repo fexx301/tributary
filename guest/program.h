@@ -1,0 +1,59 @@
+/* What the program is made of, and what in it the library cannot follow. */
+
+static int look(struct dl_phdr_info *info, size_t size, void *unused) { // each object that is loaded, the program first
+	static const char *const those[] = {"libc.so", "ld-linux", "libomp.so", "tributary.so", "libgcc_s.so", "libpthread.so", "libdl.so", "linux-vdso.so"};
+	const char *name = strrchr(info->dlpi_name, '/');
+	name = name ? name + 1 : info->dlpi_name;
+	int is_runtime = 0, is_cxx = !strncmp(name, "libstdc++", 9);
+	loaded = info->dlpi_adds;
+	if (*info->dlpi_name) for (size_t i = 0; i < sizeof those / sizeof *those; i++) is_runtime |= !strncmp(name, those[i], strlen(those[i]));
+	is_runtime |= !strcmp(name, "loader"); // ld-linux by the name our images give it
+	uintptr_t fixed = 0;
+	for (int i = 0; i < info->dlpi_phnum; i++) if (info->dlpi_phdr[i].p_type == PT_GNU_RELRO) fixed = info->dlpi_addr + info->dlpi_phdr[i].p_vaddr + info->dlpi_phdr[i].p_memsz;
+	for (int i = 0; i < info->dlpi_phnum; i++) {
+		const ElfW(Phdr) *p = &info->dlpi_phdr[i];
+		uintptr_t from = info->dlpi_addr + p->p_vaddr, to = from + p->p_memsz;
+		if (p->p_type == PT_TLS && p->p_memsz && !is_runtime && !is_cxx) off = "it has thread-local variables";
+		if (p->p_type != PT_LOAD) continue;
+		if (is_runtime) {
+			if (!(p->p_flags & PF_X)) continue;
+			if (runtimes == RUNTIMES) off = "it is run by more than the library knows"; else runtime[runtimes++] = (Range){(char *)from, (char *)to};
+			continue;
+		}
+		if (is_cxx && (p->p_flags & PF_X)) cxx = (Range){(char *)from, (char *)to};
+		if (!(p->p_flags & PF_W)) continue;
+		if (from < fixed && fixed <= to) from = fixed; // read-only once it is linked
+		from &= ~(uintptr_t)(PAGE - 1); to = UP(to);
+		if (from >= to) continue;
+		if (images == IMAGES) off = "it has more libraries than it follows"; else image[images++] = (Range){(char *)from, (char *)to};
+	}
+	return 0;
+}
+static int count_loaded(struct dl_phdr_info *info, size_t size, void *to) { *(unsigned long long *)to = info->dlpi_adds; return 1; }
+
+extern void *__libc_stack_end;
+
+__attribute__((constructor)) static void start(void) {
+	const char *n = getenv("TRIBUTARY"), *at = getenv("TRIBUTARY_SERVICE");
+	int wanted = n ? atoi(n) : 0, by_cxx = 0;
+	started = 1;
+	if (wanted < 1 || wanted > MOST) return;
+	stats = getenv("TRIBUTARY_STATS") != NULL;
+	service = at ? at : "10.64.255.200";
+	local = !strcmp(service, "fork");
+	if (getenv("TRIBUTARY_WORD") && atoi(getenv("TRIBUTARY_WORD")) == 4) word = 4;
+	stack_top = __libc_stack_end;
+	FILE *all = fopen("/proc/self/maps", "re"); char line[512]; unsigned long from, to;
+	while (all && fgets(line, sizeof line, all)) if (sscanf(line, "%lx-%lx", &from, &to) == 2 && (char *)from <= stack_top && stack_top < (char *)to) { stack_top = (char *)to; break; } // the program's arguments lie above
+	if (all) fclose(all);
+	dl_iterate_phdr(look, NULL);
+	// Constructors of the program's libraries run before this one. libstdc++ allocates once for itself; more is for one of them.
+	for (int i = 0; i < earlies; i++) if (!within(early[i], runtime, runtimes) && !(within(early[i], &cxx, 1) && !by_cxx++)) off = "a library of its allocated before this one started";
+	if (earlies == EARLY) off = "a library of its allocated before this one started";
+	if (sysconf(_SC_PAGESIZE) != PAGE) off = "pages are not of 4 KiB here";
+	if ((void *)syscall(SYS_mmap, ARENA, PART * (MOST + 1), PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0) != ARENA) { fprintf(stderr, "tributary: off: no room for its arena\n"); return; }
+	setenv("KMP_FORCE_REDUCTION", "tree", 1); // one thread of a copy then ends up with all of that copy's values
+	copies = wanted; // from here on, what the program allocates is in the arena
+	char body[16];
+	if (!local && !off) ask("/soon", body, sizeof body); // has the machine's memory saved once now, so that the first region's point holds only what changed since
+}
