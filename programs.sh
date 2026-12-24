@@ -4,9 +4,9 @@
 cd "$(dirname "$0")" && . ./one-server.sh
 cd ..
 clang -O2 -Wall -fPIC -shared -o build/tributary.so guest/tributary.c -ldl -lpthread
-MARCH=x86-64-v2 ./test/xsbench.sh; MARCH=x86-64-v2 ./test/smallpt.sh
-mkdir -p build/lib; for b in XSBench smallpt.bin tributary.so; do ldd build/$b | awk '$3 ~ /^\// {print $3}'; done | sort -u | while read -r l; do cp -L "$l" build/lib/; done; cp -L "$(ldd build/XSBench | awk '$1 ~ /^\// {print $1}')" build/lib/loader
-printf 'FROM busybox:1.37-glibc\nCOPY lib /l\nCOPY XSBench smallpt.bin tributary.so /\n' | docker build -q -t localhost:5000/programs:1 -f - build >/dev/null; docker push -q localhost:5000/programs:1
+MARCH=x86-64-v2 ./test/xsbench.sh; MARCH=x86-64-v2 ./test/smallpt.sh; clang -O2 -march=x86-64-v2 -fopenmp test/hundred.c -o build/hundred
+mkdir -p build/lib; for b in XSBench smallpt.bin hundred tributary.so; do ldd build/$b | awk '$3 ~ /^\// {print $3}'; done | sort -u | while read -r l; do cp -L "$l" build/lib/; done; cp -L "$(ldd build/XSBench | awk '$1 ~ /^\// {print $1}')" build/lib/loader
+printf 'FROM busybox:1.37-glibc\nCOPY lib /l\nCOPY XSBench smallpt.bin hundred tributary.so /\n' | docker build -q -t localhost:5000/programs:1 -f - build >/dev/null; docker push -q localhost:5000/programs:1
 cd work
 net=$(vx network create --name programs --json | jq -r .id)
 credential=$(printf none | vx registry-credential create "$addr:5000" --username none --password-stdin --json | jq -r .id)
@@ -18,6 +18,14 @@ bad=0
 check() { # check NAME WANT GOT OUTPUT
   if [ -n "$2" ] && [ "$2" = "$3" ] && grep -q ': merged' <<<"$4"; then echo "ok   $1: $3, $(grep -o "region.*" <<<"$4" | tail -1)"; else echo "FAIL $1: want [$2] got [$3]"; tail -5 <<<"$4"; bad=1; fi
 }
+if [ -n "${LOOPS:-}" ]; then # loops.sh: many regions in quick turn, each of them merged, and none held up
+  # shellcheck disable=SC2086
+  { h="LD_LIBRARY_PATH=/l /l/loader /hundred $LOOPS"; alone=$(in_it $h); start=$SECONDS; timeout 500 vx machine exec "$machine" --no-terminal -- env KMP_AFFINITY=disabled OMP_NUM_THREADS=2 ${with/LIMIT=180/LIMIT=60} $h > hundred.log 2>&1 || true; }
+  grep -o "region [0-9]*: .*" hundred.log | awk '{split($0, p, "done "); print $2, (/: merged/ ? "merged" : "HOME"), p[2] + 0}' > hundred.txt
+  awk '$3 > most {most = $3; at = $1} {sum += $3; home += $2 == "HOME"} NR % 10 == 0 {printf "regions %d to %d: %.0f ms each\n", NR - 10, NR - 1, sum / 10; sum = 0} END {print NR " regions, " home + 0 " at home, slowest " most " ms, region " at}' hundred.txt
+  sudo cat /var/lib/virtax/services/host/tributary/log > service.log; grep -v '"right"' service.log | sort | uniq -c | sort -rn | cut -c1-300 | head -8; sudo journalctl -u virtax-worker --no-pager -o cat | grep -E "layers|cannot be frozen|not gone through" | cut -c1-260 | tail -5; vx cluster pool
+  if [ "$(grep rounds: <<<"$alone")" = "$(grep rounds: hundred.log)" ] && [ "$(grep -c merged hundred.txt)" = "$LOOPS" ]; then echo "ok   $LOOPS regions in $((SECONDS - start)) s: $(grep rounds: hundred.log)"; exit 0; else echo "FAIL $LOOPS regions in $((SECONDS - start)) s: want [$alone] got [$(grep rounds: hundred.log)]"; tail -3 hundred.log; exit 1; fi
+fi
 x="LD_LIBRARY_PATH=/l /l/loader /XSBench -t 2 -m event -s small -G nuclide"
 sum() { sed -n 's/^Verification checksum: *\(.*\)/\1/p'; }
 # shellcheck disable=SC2086
