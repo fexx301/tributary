@@ -198,6 +198,12 @@ Written on 24 December 2026, in the afternoon, before its servers were made. Aft
 - A server was held against itself first: 61.1 s for the photograph and 60.5 s for XSBench on the one the program ran on. The table has the fastest of the three, each timed twice.
 - XSBench on each server alone did not start at first: virtax could not read the disks of a new image, three of which had been made at the same moment. We did not find out why. Its [issue 1944](https://github.com/boxd-sh/virtax/issues/1944) is about disks made at the same moment too, but with another message, and servers here had also lost their power. `each.sh` makes them one after another now, and with a new image it ran.
 
+## Tenth test: the program's own server dies, with two others left
+
+Written on 24 December 2026, in the evening, before its servers were made. With `TRIBUTARY_HEIR=1` the program goes on in another machine if its own server dies ([how](#when-a-server-dies)). On two servers there is only one left that can do it. Here there are two, which see the loss at the same moment. The servers are the ninth test's.
+
+The rule: G'MIC cleans the photograph on three servers, and the power of the one it runs on is cut in the middle, twice: each time exactly one new original goes on, and the file is the one that G'MIC makes alone. The same four times with XSBench and its checksum. Then `heir-attacks.sh regions` and `twice`. No machine but the old and the new original is left after any of them. It is not a test of speed: how long each takes is only written down.
+
 ## Never a wrong answer without a word
 
 A region is merged only if the library can vouch for it. Everything else runs in the original, as if the library were not there.
