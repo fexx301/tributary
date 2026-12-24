@@ -1,0 +1,4 @@
+alone 65.98 e438e92458eebd65 
+3 31.95 e438e92458eebd65 region 0: merged, done 25073 ms
+alone 63.97 e438e92458eebd65 
+3 32.12 e438e92458eebd65 region 0: merged, done 26031 ms

@@ -245,6 +245,19 @@ Written on 24 December 2026, shortly before midnight, before its servers were ma
 
 The rule: XSBench at least 1.9 times and the photograph at least 1.5 times as fast on three servers as on the one they run on, with the same checksum and file; a copy's server dies, and the program's own: at four random moments, twice in a row, and with the photograph, and each gives the right answer; `long`, `network`, `paused`, `stopped` and `killed` are as they should be.
 
+**Passed, all of it,** in the first hour of 25 December. [The records](../results/2026-12-25-virtax-0.1.20).
+
+| | One server, the one it runs on | Three | |
+|---|---|---|---|
+| XSBench | 59.0, 63.7 s | 21.9, 22.5 s | **2.7 times,** the same checksum |
+| The photograph | 64.0, 66.0 s | 32.0, 32.1 s | **2.0 times,** the same file |
+| A copy's server cut | 64.4 s | 45.8 s | The same file |
+
+- The program's own server: at a random moment four times of four, twice in a row, and with the photograph, the right answer each time and nothing left.
+- `long`, `network`, `paused`, `stopped` and `killed` as they should.
+- The other two servers were not timed alone here, so these numbers are not to be held against the ninth test's, which has the fastest of three. That is what the README shows.
+- The checks on one server, which run at GitHub, have not been made on 0.1.20 yet.
+
 ## Never a wrong answer without a word
 
 A region is merged only if the library can vouch for it. Everything else runs in the original, as if the library were not there.

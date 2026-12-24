@@ -1,0 +1,7 @@
+  23 s: alone: Verification checksum: 930848
+│ Creating machine mch_ad6946ac7aacc1ee373b
+  25 s: runs in mch_ad6946ac7aacc1ee373b
+  29 s: no network for 50 s
+  53 s: heir mch_a9eeb46ef82e91ee393e worker-2 running
+  60 s: said: Verification checksum: 930848 (WARNING - INVALID CHECKSUM!)
+ok   network: one new original, the old one is stopped

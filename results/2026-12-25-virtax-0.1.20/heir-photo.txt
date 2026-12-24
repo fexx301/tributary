@@ -1,0 +1,21 @@
+== without a cut
+│ Creating machine mch_7523ffd2798cd7113249
+66.6 s, checksum e438e92458eebd65bab101002090ad869066ee2aed070dd6a252de79c46cfc29
+== the power of its own server is cut 8 s after a copy runs elsewhere
+│ Creating machine mch_2ea315528a238f18a81d
+   2.8 s  the program runs in mch_2ea315528a238f18a81d
+   7.8 s  a copy runs elsewhere
+  21.9 s  power cut
+  37.2 s  it goes on in mch_d66a3c8c6be17c7a7743
+  94.1 s  ended
+tributary: region 3: merged; split 10420 ms, heard all 45881 ms, merged in 537 ms, done 46418 ms; 85886064 bytes sent, 20970 pages
+tributary: region 4: merged; split 348 ms, heard all 2919 ms, merged in 259 ms, done 3178 ms; 75443312 bytes sent, 18419 pages
+[gmic]./ Round values of image [0] to the nearest 1, using nearest rounding.tributary: region 5: merged; split 381 ms, heard all 2927 ms, merged in 443 ms, done 3370 ms; 74938016 bytes sent, 18296 pag
+[gmic]./ Output image [0] as a .png file 'clean.png'.tributary: region 6: ran here: a barrier inside a region; split 387 ms, heard all 613 ms, merged in 0 ms, done 613 ms; 0 bytes sent, 0 pages
+took 1.85 70.64
+ 134.1 s  the server is back
+ID                        NAME                                                KIND  PHASE    CPUS  MEMORY  WORKER
+mch_2ea315528a238f18a81d  program                                             oci   stopped  8     4 GiB
+mch_d66a3c8c6be17c7a7743  round-490596076-heir-1-of-mch_2ea315528a238f18a81d  oci   running  8     4 GiB   worker-2
+checksum e438e92458eebd65bab101002090ad869066ee2aed070dd6a252de79c46cfc29 (alone e438e92458eebd65bab101002090ad869066ee2aed070dd6a252de79c46cfc29), 1 new original, the old one is stopped, 0 copies left
+PASSED

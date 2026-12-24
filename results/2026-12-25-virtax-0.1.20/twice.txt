@@ -1,0 +1,10 @@
+  68 s: alone: Verification checksum: 788558
+│ Creating machine mch_331e73ff15ccb11071f4
+  69 s: runs in mch_331e73ff15ccb11071f4
+  79 s: cut the power of ubuntu@10.20.0.202
+  99 s: heir mch_97553bd25a42bc3fbfa7 worker-2 running
+  99 s: it is on worker-2
+  116 s: cut the power of ubuntu@10.20.0.204
+  136 s: heir mch_b346f4616aaa7c1ecaaa worker-1 running
+  169 s: said: Verification checksum: 788558 (WARNING - INVALID CHECKSUM!)
+ok   twice: after two cuts

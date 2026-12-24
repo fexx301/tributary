@@ -1,0 +1,116 @@
+22:54:22 cluster rc 0: worker-2  worker   x86-64        10.20.0.204  serving     included   alive   d9ad17fef3331ffd  5-9
+version = "0.1.20"
+NAME      KIND     ARCHITECTURE  ADDRESS      MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-0     control  x86-64        10.20.0.201                                 d9ad17fef3331ffd  5-9
+worker-0  worker   x86-64        10.20.0.202  serving     included   alive   d9ad17fef3331ffd  5-9
+worker-1  worker   x86-64        10.20.0.203  serving     included   alive   d9ad17fef3331ffd  5-9
+worker-2  worker   x86-64        10.20.0.204  serving     included   alive   d9ad17fef3331ffd  5-9
+01bb6301b2e474bb6ea45421a270a7b506715a6799c0552af9ada5a1b3fef798  guest/tributary.c
+8424e392f7c3763c6f895c888dc33271660c9b5cab5c737666825e31631c176e  host/service.mjs
+22:54:22 speed
+23:04:27 speed: rc 0
+alone, fastest 58.959 s of 63.657 58.959
+2 servers (median 31.806 s of 31.806 32.142) are 1.85 times as fast
+3 servers (median 21.932 s of 21.932 22.539) are 2.69 times as fast
+checksums: all the same, run at home: 0
+No machines.
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+
+sha256:9df3ce267ef9e45f3f64f4246da7694362fcc8f1e4f86143abab5f43cb1112b8
+10.20.0.201:5000/heir:1
+service 0: 8424e392f7c3, wanted 8424e392f7c3
+service 1: 8424e392f7c3, wanted 8424e392f7c3
+service 2: 8424e392f7c3, wanted 8424e392f7c3
+23:04:30 regions-1
+23:06:06 regions-1: rc 0
+  27 s: cut the power of ubuntu@10.20.0.202
+  47 s: heir mch_4a35f0b0907ec0001665 worker-1 running
+  96 s: said: 60 rounds: 15096896822407069696
+ok   regions: after the cut the new one merged 60 regions in all, 0 at home
+No machines.
+23:06:09 heir-photo
+23:09:36 heir-photo: rc 0
+mch_2ea315528a238f18a81d  program                                             oci   stopped  8     4 GiB
+mch_d66a3c8c6be17c7a7743  round-490596076-heir-1-of-mch_2ea315528a238f18a81d  oci   running  8     4 GiB   worker-2
+checksum e438e92458eebd65bab101002090ad869066ee2aed070dd6a252de79c46cfc29 (alone e438e92458eebd65bab101002090ad869066ee2aed070dd6a252de79c46cfc29), 1 new original, the old one is stopped, 0 copies lef
+PASSED
+No machines.
+23:09:38 twice
+23:12:27 twice: rc 0
+  116 s: cut the power of ubuntu@10.20.0.204
+  136 s: heir mch_b346f4616aaa7c1ecaaa worker-1 running
+  169 s: said: Verification checksum: 788558 (WARNING - INVALID CHECKSUM!)
+ok   twice: after two cuts
+No machines.
+23:12:30 regions-2
+23:13:58 regions-2: rc 0
+  31 s: cut the power of ubuntu@10.20.0.202
+  47 s: heir mch_b5ad670e015eac166f6b worker-2 running
+  88 s: said: 60 rounds: 15096896822407069696
+ok   regions: after the cut the new one merged 60 regions in all, 0 at home
+No machines.
+23:14:01 long
+23:17:22 long: rc 0
+  5 s: runs in mch_7268612865b8eef91609
+  141 s: said: 150 rounds: 15737149658536214528
+ok   long: 150 regions merged, 0 at home; copies left a minute later: 0
+No machines.
+23:17:24 photo
+23:20:44 photo: rc 0
+3 32.12 e438e92458eebd65 region 0: merged, done 26031 ms
+pictures: all the same; one server, fastest 63.97 s
+3 servers: median 31.95 s, 2.00 times as fast
+PASSED
+No machines.
+23:20:46 crash
+23:22:43 crash: rc 0
+{"round":1049581633,"right":true,"back_ms":25254,"merged_ms":26031,"returned_ms":899,"wrong_words":0,"elsewhere":2,"steps":{"point taken":8,"copy 0 asked for":179,"point ready":711,"copy 1 asked for":
+{"round":298737218,"again":1,"tried":1,"lost_on":["worker-1"],"on":"worker-2","ms":14883}
+{"round":298737218,"right":true,"back_ms":38409,"merged_ms":39082,"returned_ms":833,"wrong_words":0,"elsewhere":2,"steps":{"point taken":8,"copy 0 asked for":109,"point ready":526,"copy 1 asked for":5
+PASSED
+No machines.
+23:22:47 regions-3
+23:24:13 regions-3: rc 0
+  24 s: cut the power of ubuntu@10.20.0.202
+  40 s: heir mch_fe142eca7e2471780087 worker-2 running
+  86 s: said: 60 rounds: 15096896822407069696
+ok   regions: after the cut the new one merged 60 regions in all, 0 at home
+No machines.
+23:24:15 stopped
+23:26:01 stopped: rc 0
+  24 s: alone: Verification checksum: 930848
+  26 s: runs in mch_c1397081f91d0f3333fd
+  30 s: stopped by its user
+ok   stopped: nobody made it again; copies left: 0
+No machines.
+23:26:03 killed
+23:27:48 killed: rc 0
+  24 s: alone: Verification checksum: 930848
+  26 s: runs in mch_a0a22c61d41908a2f725
+  29 s: the program killed in its machine
+ok   killed: nobody made it again; copies left: 0
+No machines.
+23:27:51 paused
+23:29:04 paused: rc 0
+  28 s: paused
+  69 s: goes on
+  73 s: said: Verification checksum: 930848 (WARNING - INVALID CHECKSUM!)
+ok   paused: the same machine ended it: 0 copies started again
+No machines.
+23:29:07 regions-4
+23:30:35 regions-4: rc 0
+  20 s: cut the power of ubuntu@10.20.0.202
+  36 s: heir mch_2b6d27904a2bbee22542 worker-1 running
+  88 s: said: 60 rounds: 15096896822407069696
+ok   regions: after the cut the new one merged 60 regions in all, 0 at home
+No machines.
+23:30:38 network
+23:32:23 network: rc 0
+  29 s: no network for 50 s
+  53 s: heir mch_a9eeb46ef82e91ee393e worker-2 running
+  60 s: said: Verification checksum: 930848 (WARNING - INVALID CHECKSUM!)
+ok   network: one new original, the old one is stopped
+No machines.
+23:32:26 twelfth done after 42 min
