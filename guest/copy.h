@@ -119,30 +119,29 @@ static double began, waited; // when the copy's own work did, and the ms since t
 
 static void *live(void *unused) {
 	Hello hello = {.number = number, .pid = getpid(), .secret = secret, .what = LIVES};
+	const int heir = boot[0] != 0;
 	double reached = now();
-	for (int s;; hang_up(s), usleep(50000)) {
-		while ((s = dial(&original, 2000)) < 0) {
-			if (local && sys(SYS_getppid, 0, 0, 0, 0, 0, 0) == 1) sys(SYS_exit_group, 0, 0, 0, 0, 0, 0);
-			// The program was ended, or its machine; if not, it has long given this number to another
-			const int heir = boot[0] != 0;
-			if (!local && heir && now() - reached > 3000) { // or its server died, and all three can go on with another original
-				char path[128], body[16];
-				snprintf(path, sizeof path, "/heir?round=%d&copies=%d&boot=%s", round_number, copies, boot);
-				ask(path, body, sizeof body);
-				usleep(500000);
-			}
-			if (!local && now() - reached > (heir ? 120000 : 30000)) {
-				char path[64], body[16];
-				snprintf(path, sizeof path, "/alone?round=%d", round_number);
-				ask(path, body, sizeof body);
-				usleep(1000000);
-			}
-			usleep(50000);
+	for (;; usleep(50000)) {
+		int s = dial(&original, 2000), most = 3000;
+		uint64_t theirs = 0;
+		if (s >= 0) {
+			// A server that is off refuses nothing, and what is sent there would wait for a quarter of an hour
+			sys(SYS_setsockopt, s, IPPROTO_TCP, TCP_USER_TIMEOUT, (long)&most, sizeof most, 0);
+			// With an heir the program can have begun anew at that address, on the same port: who does not know the secret is not
+			// the original
+			if (all(s, &hello, sizeof hello, 1) && (!heir || (all(s, &theirs, sizeof theirs, 0) && theirs == secret)))
+				do { reached = now(); usleep(300000); } while (all(s, "l", 1, 1));
+			hang_up(s);
 		}
-		reached = now();
-		int most = 3000; // a server that is off refuses nothing, and what is sent there would wait for a quarter of an hour
-		sys(SYS_setsockopt, s, IPPROTO_TCP, TCP_USER_TIMEOUT, (long)&most, sizeof most, 0);
-		if (all(s, &hello, sizeof hello, 1)) while (all(s, "l", 1, 1)) { reached = now(); usleep(300000); }
+		if (local && sys(SYS_getppid, 0, 0, 0, 0, 0, 0) == 1) sys(SYS_exit_group, 0, 0, 0, 0, 0, 0);
+		// The program was ended, or its machine; if not, it has long given this number to another. Or its server died, and an
+		// heir is to go on in its place: the service finds out which, and clears this copy away if it is no longer needed
+		if (local || now() - reached < (heir ? 3000 : 30000)) continue;
+		char path[128], body[16];
+		if (heir) snprintf(path, sizeof path, "/heir?round=%d&copies=%d&boot=%s", round_number, copies, boot);
+		else snprintf(path, sizeof path, "/alone?round=%d", round_number);
+		ask(path, body, sizeof body);
+		usleep(heir ? 500000 : 1000000);
 	}
 	return unused;
 }

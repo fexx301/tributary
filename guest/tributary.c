@@ -458,6 +458,7 @@ static const char *answer_the_door(Copy *c) {
 	} else if (of && hello.what == LIVES) {
 		if (of->pulse >= 0) hang_up(of->pulse);
 		of->pulse = s; of->last = now();
+		all(s, &secret, sizeof secret, 1);
 	} else if (!of || of->state != WAITED_FOR) { // from a region that is over, or late with what another has answered: let it end
 		all(s, "k", 1, 1);
 		hang_up(s);
