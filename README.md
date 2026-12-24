@@ -100,7 +100,19 @@ Then we did it again, four times. Each time there was more: 32 programs that wer
 
 ## A server dies in the middle
 
-A copy says every 300 ms that it lives. After 3 seconds of silence, the original has it started again from the same point, on a server that did not lose it. The original has not changed while it waited, so the new copy does the very same work. We cut the power of one of three servers while G'MIC worked on the photograph. The file was [the same](docs/tests.md#ninth-test-the-same-after-the-fixes), after 43.9 s; one server without Tributary takes 60.7 s. The original's own server is not covered. If the program itself is ended in the middle, its copies notice within 30 seconds and have themselves removed.
+A copy says every 300 ms that it lives. After 3 seconds of silence, the original has it started again from the same point, on a server that did not lose it. The original has not changed while it waited, so the new copy does the very same work. We cut the power of one of three servers while G'MIC worked on the photograph. The file was [the same](docs/tests.md#ninth-test-the-same-after-the-fixes), after 43.9 s; one server without Tributary takes 60.7 s. The original's own server is covered too, if you ask for it: see [below](#when-the-programs-own-server-dies). If the program itself is ended in the middle, its copies notice within 30 seconds and have themselves removed.
+
+### When the program's own server dies
+
+With `TRIBUTARY_HEIR=1` the program outlives that as well, while its copies work. The point of the region is in the pool, and in it the original waits for its copies. So when the copies do not reach it any more, and its server is dead or has begun anew, the host service beside one of them starts a machine from that point on its own server. It goes on as the original, inside the same call, with new copies, and does the region again. The old machine is stopped, and kept.
+
+virtax by itself starts the program from the beginning when its server is back. In our tests on 0.1.19 it could not even do that: the machine's disk was no longer readable after the power cut ([issue 2009](https://github.com/boxd-sh/virtax/issues/2009), which others had already reported).
+
+- **Off unless you ask,** because it puts another machine in the place of yours: with a new id and address, and what it prints is in the new machine's log. Run the program as the machine's own command.
+- **Only in a region.** Between two of them nothing keeps the program.
+- **It is not quick:** some 20 s until virtax calls a server dead, or 15 s without an answer from a machine that is back, and then the region from its start.
+- **A program that ended, or that you stopped or paused, stays so.** But one whose machine you restart yourself in the middle of a region looks as after a power cut, and goes on in another.
+- **A server that is only cut off** still has the old program on it until it is back. The two do not meet, and the old one is stopped then.
 
 ## For judges
 

@@ -11,7 +11,7 @@ m=$(timeout 90 vx machine create "$boot" --name program --on worker-0 --cpus 4 -
 list() { timeout 10 vx machine list --json; }; heirs() { list | jq -r '.machines[] | select(.name | test("-heir-[0-9]+-of-")) | "\(.id) \(.on) \(.phase)"'; }
 said() { timeout 10 vx machine logs "$1" 2>/dev/null | tr '\r' '\n'; }
 copy() { for _ in $(seq 100); do list | jq -e --arg w "$1" '.machines[] | select((.name | test("-copy-")) and .on == $w and .phase == "running")' >/dev/null && return; sleep 0.3; done; echo "NOT TESTED: no copy on $1"; exit 2; }
-heir() { for _ in $(seq "${1:-60}"); do h=$(heirs | sort | tail -1); [ -n "$h" ] && [ "${h%% *}" != "$2" ] && { at "heir $h"; h=${h%% *}; return; }; sleep 1; done; h=; return 1; }
+heir() { for _ in $(seq "${1:-60}"); do h=$(heirs | grep -v "^${2:-none}" | head -1); [ -n "$h" ] && { at "heir $h"; h=${h%% *}; return; }; sleep 1; done; h=; return 1; }
 ended() { for _ in $(seq "${2:-120}"); do said "$1" | grep -q ENDED && return; sleep 1; done; return 1; }
 power_cut() { b=$(timeout 5 ssh -n "$1" cat /proc/sys/kernel/random/boot_id); timeout 8 ssh -n -o ServerAliveInterval=1 -o ServerAliveCountMax=1 "$1" 'sudo sh -c "echo 1 > /proc/sys/kernel/sysrq; echo b > /proc/sysrq-trigger"' >/dev/null 2>&1; [ "$(timeout 5 ssh -n -o ConnectTimeout=3 "$1" cat /proc/sys/kernel/random/boot_id 2>/dev/null)" != "$b" ] && at "cut the power of $1" || { echo "NOT TESTED: no power cut"; exit 2; }; }
 right() { ended "$1" "$2" || { at "no end in time"; said "$1" | grep tributary | tail -3 | cut -c1-200; }; got=$(said "$1" | grep -F "$want" | head -1); at "said: ${got:-nothing like: $want}"; [ -n "$got" ]; }

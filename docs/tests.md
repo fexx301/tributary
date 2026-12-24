@@ -252,7 +252,19 @@ A copy tells the original every 300 ms that it lives. When one falls silent for 
 
 - **`./crash.sh`, a worker's power cut in the middle of the work** (23 December 2026, three virtual servers on a Mac, `sysrq b`): the copy there was given up 11.5 s after the call, started again on the other worker 0.4 s later, and XSBench printed the same checksum as without the cut. The original never restarted. [The run](../results/2026-12-23-power-cut/run.txt). It says nothing about speed: that setup runs copies several times slower than a real server. On two servers in Google Cloud the same cut cost 3 s against one server alone: [the fourth test](#fourth-test-the-library-as-it-is-now).
 - **`test/lost.sh`, copies of the process:** one killed, both killed, one killed and then its replacement, one frozen, one frozen and back after its replacement began. All end in the right checksum.
-- **Not covered:** the original's own server. If that dies, the program is gone, as it would be without Tributary.
+- **The original's own server,** with `TRIBUTARY_HEIR=1` (24 December 2026, two virtual servers on a Mac, virtax 0.1.19). [heir-attacks.sh](../heir-attacks.sh) has six attacks, on the real thing; [the records](../results/2026-12-24-its-own-server):
+
+| What happens in the middle of a region | What came of it |
+|---|---|
+| The power of its server is cut, after 6 of 30 regions | It went on in another machine, merged the other 24, and printed the right sum |
+| The same, and then the power of the server it went on on | It went on in a third, on the first server, which was back. The right checksum |
+| Its server is cut off for 50 s, with the power on | One new original, the right checksum, and the old machine stopped once it was back |
+| Its user pauses it for 40 s | Nothing was made. The same machine ended it |
+| Its user stops the machine; the program is killed in it | Nothing was made, and the copies were cleared away |
+
+  Which machine may be made again, and that never two go on, is in `host/heir.test.mjs`: 28 tests with three servers, on virtax's own simulated cluster. The first version passed ours. A reader who had not written it then found eleven faults: two originals could go on, one failed call could lose the program for good, and the old machine could be left to start again. Ten are repaired, and the eleventh, a machine that its user restarts, is in the README. GitHub's slower runners had found another before: services that all acted at once undid each other's work.
+
+  Three things of our own said "ok" or "FAIL" wrongly on the way: a test script that took the wrong exit status, one that did not see that no power had been cut, and a server left with an older version of the host service.
 
 ## What a point costs
 
