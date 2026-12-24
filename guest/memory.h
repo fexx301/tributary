@@ -8,11 +8,12 @@ extern void *__libc_realloc(void *, size_t); extern void *__libc_memalign(size_t
 static int mine(void *p) { return (char *)p >= ARENA && (char *)p < ARENA + PART * (MOST + 1); }
 
 // No two blocks lie on one line of a processor's cache, or threads that write to their own would hold each other up. A block
-// begins 16 bytes into a line, after its size. They come 64 bytes apart up to 1 KiB, then four to each doubling. What the
-// original frees is used again for
-// its size; a copy only takes what is new, from its own part, so that no two copies give out the same bytes.
+// begins 16 bytes into a line, after its size. They come 64 bytes apart up to 1 KiB, then four to each doubling. What is freed
+// is used again for its size. A copy takes only from its own part, and uses again only what it took there itself, so that no two
+// copies give out the same bytes.
 enum { SIZES = 16 + 4 * 26 + 1 };
 static void *freed[SIZES];
+static char *own_from; // in a copy: where what it allocated itself begins
 static int size_class(size_t size, size_t *room) {
 	if (size <= 1008) { int c = (size + 15) / 64; *room = c * 64ul + 48; return c; }
 	if (size <= 1024) size = 1025;
@@ -24,7 +25,7 @@ static void *take(size_t size, size_t align) { // new memory is zero; what is us
 	size_t room = 0; int c = size <= PART ? size_class(size, &room) : SIZES;
 	char *at = NULL;
 	pthread_mutex_lock(&arena_lock);
-	if (number < 0 && c < SIZES && align == 16 && (at = freed[c]))
+	if (c < SIZES && align == 16 && (at = freed[c]))
 		memcpy(&freed[c], at, sizeof(void *)), memset(at, 0, sizeof(void *));
 	else if (c < SIZES) {
 		at = (char *)((((uintptr_t)ARENA + part * PART + ((used[part] + 63) & ~63ul) + 16) + align - 1) & ~(align - 1));
@@ -64,12 +65,13 @@ void *calloc(size_t a, size_t b) {
 		return NULL;
 	}
 	void *got = take(n, 16);
-	return number < 0 ? zeroed(got, n) : got;
+	return got ? zeroed(got, n) : NULL;
 }
 static void let_go(void *p) { // large pieces give their pages back too: a point would keep them, and copies carry them
 	size_t size = ((size_t *)p)[-1], room; int was = errno, c = size_class(size, &room);
 	char *from = (char *)UP((uintptr_t)p), *to = (char *)(((uintptr_t)p + room) & ~(uintptr_t)(PAGE - 1));
-	if (number >= 0) return; // a copy's own end with it, and the original's are not the copy's to free
+	// A copy uses again only what it allocated itself: all else the original still has
+	if (number >= 0 && !((char *)p >= own_from && (char *)p < ARENA + (part + 1) * PART)) return;
 	if (to >= from + 16 * PAGE) syscall(SYS_madvise, from, to - from, MADV_DONTNEED);
 	pthread_mutex_lock(&arena_lock);
 	memcpy(p, &freed[c], sizeof(void *)); freed[c] = p;

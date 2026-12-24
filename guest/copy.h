@@ -28,6 +28,8 @@ static void track(void) {
 	struct sigaction now = {.sa_sigaction = fault, .sa_flags = SA_SIGINFO | SA_NODEFER};
 	sigaction(SIGSEGV, &now, &before);
 	used[part] = UP(used[part]); // what this copy allocates begins on a page that is not watched
+	own_from = ARENA + part * PART + used[part];
+	memset(freed, 0, sizeof freed); // and what it frees of that it may use again, but not what the original had freed
 	for (int i = 0; i < images; i++) tracked[tracking++] = image[i];
 	for (int i = 0; i < maps; i++) tracked[tracking++] = map[i];
 	// What earlier copies allocated is anyone's to write now
@@ -138,6 +140,11 @@ static void *live(void *unused) {
 
 static char *reduction, *reduction_at, *values[REDUCTIONS]; static size_t reduction_size; static int reductions;
 
+static int blank(const char *page) {
+	const uint64_t *w = (const uint64_t *)page;
+	for (int i = 0; i < PAGE / 8; i++) if (w[i]) return 0;
+	return 1;
+}
 static int put(int s, void *at, size_t size) { Chunk c = {at, size}; return all(s, &c, sizeof c, 1) && all(s, at, size, 1); }
 
 static _Noreturn void tell(const char *refused) { // sends what this copy did, or why it did not, and ends it
@@ -158,7 +165,16 @@ static _Noreturn void tell(const char *refused) { // sends what this copy did, o
 	snprintf(hello.who, sizeof hello.who, "%s", who);
 	snprintf(hello.why, sizeof hello.why, "%s", refused ? refused : "");
 	char *new_from = ARENA + part * PART + UP(used_before[part]), *new_to = ARENA + part * PART + ((used[part] + 7) & ~7ul);
-	size_t frames = (stack_top - frame) & ~7ul, new = new_to > new_from ? new_to - new_from : 0;
+	size_t frames = (stack_top - frame) & ~7ul;
+	// Of what it allocated, the pages that are not blank: the original has never used these, so they are blank there
+#define NEW(run) \
+	for (char *p = new_from; p < new_to;) { \
+		char *q = p; \
+		while (q < new_to && !blank(q)) q += PAGE; \
+		if (q > new_to) q = new_to; \
+		if (q > p) run; \
+		p = q > p ? q : p + PAGE; \
+	}
 #define EACH(run) for (int i = 0; i < tracking; i++) for (char *p = tracked[i].from; p < tracked[i].to;) { char *q = p; while (q < tracked[i].to && written[i][(q - tracked[i].from) / PAGE]) q += PAGE; if (q > p) run; p = q > p ? q : p + PAGE; }
 	off_t said = 0;
 	char *text = NULL;
@@ -166,8 +182,9 @@ static _Noreturn void tell(const char *refused) { // sends what this copy did, o
 		hello.used = (used[part] + 7) & ~7ul;
 		hello.worked = now() - began - waited;
 		EACH((hello.chunks++, hello.bytes += q - p))
-		hello.chunks += 1 + (new > 0) + (reduction != NULL);
-		hello.bytes += frames + new + reduction_size;
+		NEW((hello.chunks++, hello.bytes += q - p))
+		hello.chunks += 1 + (reduction != NULL);
+		hello.bytes += frames + reduction_size;
 		said = sys(SYS_lseek, said_err, 0, SEEK_END, 0, 0, 0);
 		if (said > 0 && (long)(text = (char *)sys(SYS_mmap, 0, said, PROT_READ, MAP_SHARED, said_err, 0)) > 0) hello.said = said;
 	}
@@ -180,7 +197,8 @@ static _Noreturn void tell(const char *refused) { // sends what this copy did, o
 		int ok = all(s, &hello, sizeof hello, 1) && all(s, values, sizeof values, 1);
 		if (!refused) {
 			EACH(ok = ok && put(s, p, q - p))
-			ok = ok && put(s, frame, frames) && (!new || put(s, new_from, new));
+			NEW(ok = ok && put(s, p, q - p))
+			ok = ok && put(s, frame, frames);
 			Chunk c = {reduction_at, reduction_size};
 			if (reduction) ok = ok && all(s, &c, sizeof c, 1) && all(s, reduction, reduction_size, 1);
 			if (hello.said) ok = ok && all(s, text, hello.said, 1);
