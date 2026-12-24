@@ -204,8 +204,8 @@ A copy tells the original every 300 ms that it lives. When one falls silent for 
 
 | | Loops | Forks | Time | |
 |---|---|---|---|---|
-| Left to itself | 100 | 1 | 2 s | The right answer. Passed |
-| Told to fork each time, with an 18 GiB pool | 80 | 80 | 98 s, the slowest 2.5 s | The right answer, none at home. Passed |
+| Left to itself, two runs | 100 | 1 | 2 and 3 s | The right answer. Passed |
+| Told to fork each time, with an 18 GiB pool, two runs | 80 | 80 | 98 and 108 s, the slowest 2.7 s | The right answer, none at home. Passed |
 
 ## Who does how much
 

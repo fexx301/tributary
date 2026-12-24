@@ -116,7 +116,7 @@ A copy says every 300 ms that it lives. After 3 seconds of silence, the original
 - Programs built with **Clang's** OpenMP. GCC's makes other calls, which Tributary does not take.
 - Loops that take **some 5 seconds or more** on one server. One of 6.0 s took 4.1 s on two, and no less on three.
 - **A fast pool.** Each copy on another server brings the machine's memory over from it. With the pool on one cloud disk of 165 MB/s, the same loop took 6.5 s on two servers and 12.2 s on three.
-- Short loops do no harm: each gets one fork, and if that did not pay, the loop runs at home until it has grown long enough. A program with [100 loops of under a millisecond](docs/tests.md#many-loops-in-quick-turn) takes 2 s in all. A machine is forked 500 times at most, since virtax keeps 64 MiB of its pool for each.
+- Short loops do no harm: each gets one fork, and if that did not pay, the loop runs at home until it has grown long enough. A program with [100 loops of under a millisecond](docs/tests.md#many-loops-in-quick-turn) takes 2 to 3 s in all. A machine is forked 500 times at most, since virtax keeps 64 MiB of its pool for each.
 - Loops that work more than they write. One that filled a gigabyte in 46.2 s took 35.3 s on two servers, and 38.5 s on three.
 - Programs that are right with any number of threads, as OpenMP programs should be. One that counts on having four gets the answer of eight.
 - Regions written for one thread, or where one thread waits for another, run at home. So does all of a program with timers or threads of its own.
