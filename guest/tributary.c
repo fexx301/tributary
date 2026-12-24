@@ -308,7 +308,8 @@ static void hold(int on) {
 // Whether a region is worth a fork is known once it has had one: its copies say how long they worked, and at home it would take
 // as long as all of them together. One that took longer than that with its fork runs at home from then on, and is timed there:
 // when it has grown long enough for a fork to pay, it gets one again.
-typedef struct { Micro *f; double cost; int home, tried, refused; } Habit; // cost: ms that a fork of it took beyond the work
+typedef struct { Micro *f; double cost, at_home; int home, tried, refused; } Habit; // cost: ms that a fork of it took beyond the work
+static double expected; // ms that the region would take at home, if that is known
 static double learned; // what a fork cost last
 // Before the first: more, the more memory the program has to bring along. Measured: 1.2 s for little, 4 to 6 s for 250 MB
 static double usual(void) {
@@ -383,6 +384,7 @@ static int stays_here(Habit *known, const Region *r) { // whether a fork would n
 	else if (known->tried == 1) {
 		double ms = trial(r->loc, r->f, r->a), cost = usual();
 		spent += now() - r->called;
+		if (ms > 0) known->at_home = ms;
 		if (ms == -REFUSED) {
 			known->home = 2; // for good
 			note("a region of this program cannot be shared out, and stays here\n");
@@ -391,6 +393,7 @@ static int stays_here(Habit *known, const Region *r) { // whether a fork would n
 			note("a region of this program takes about %.0f ms, and a fork about %.0f ms: it stays here\n", ms, cost);
 		}
 	}
+	expected = known->at_home;
 	return known->home;
 }
 
@@ -412,7 +415,8 @@ static _Noreturn void be_a_copy(const Region *r) { // from the moment it wakes t
 	double rehearsed_at = now();
 	rehearse(r->real, r->loc, r->n, r->f, r->a);
 	double before_loop = now() - rehearsed_at; // ms that a thread needs for what comes before its loop, and again for each piece
-	int each = before_loop * PIECES < 20 ? PIECES : before_loop < 20 ? 20 / before_loop : 1;
+	double most = 20 + expected / copies / 50; // no more than a fiftieth of the time, for that
+	int each = before_loop * PIECES < most ? PIECES : before_loop < most ? most / before_loop : 1;
 	// To the program each piece is one thread more. It cannot tell, unless it knows how many there should be
 	in_pieces = static_loops == 1 && !other_loops && !folds && !asked && !pushed;
 	gone_n = 0;
@@ -613,6 +617,7 @@ __attribute__((noinline)) void __kmpc_fork_call(void *loc, int32_t n, Micro *f, 
 	// Did it pay?
 	for (int i = 0; i < copies; i++) work += c[i].hello.worked;
 	if (!why && copies > 1) learned = done - work / copies;
+	if (known && !why) known->at_home = work;
 	if (known && !why && done > work) {
 		known->home = 1; known->cost = learned;
 		note("region %d: from now on it runs here, where it takes about %.0f ms, and a fork costs %.0f ms\n", regions, work,
