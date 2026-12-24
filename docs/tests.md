@@ -208,7 +208,7 @@ The rule: G'MIC cleans the photograph on three servers, and the power of the one
 
 | The power of the program's own server is cut | |
 |---|---|
-| G'MIC and the photograph, twice, and twice more for a film | The file it makes alone, each time. Done 71 and 69 s after the program began; alone it takes 63.1 s |
+| G'MIC and the photograph, twice, and twice more for a film | The file it makes alone, each time. Done 92 and 90 s after the program began, with a fork for every loop; alone it takes 63.1 s |
 | XSBench, four times | Its checksum, each time |
 | `twice`: that server, and then the one it went on on | The right checksum |
 | `regions`: 30 regions of 0.7 s in quick turn | **The program was lost.** The cut came between two regions, when no copy was there to see it |
