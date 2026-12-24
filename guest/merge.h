@@ -1,4 +1,15 @@
-/* In the original: the merge. */
+/* In the original: the merge.
+
+   All copies started from the memory that the original still has, for it has waited and changed nothing. So what a copy sent
+   can be held against it, and what differs is what that copy wrote:
+
+       the original has   1 1 1 1
+       copy 0 sent        5 1 1 1      it wrote the first number
+       copy 1 sent        1 1 1 7      it wrote the last
+       merged             5 1 1 7
+
+   If two copies changed the same 8 bytes, nobody can say which of them is right. Then nothing at all is applied, and the
+   region runs here. That is why agree() looks at everything before apply() writes anything. */
 
 static size_t size_of(const Hello *h) { return h->bytes + h->chunks * sizeof(Chunk) + h->said; } // what it said comes last
 
@@ -67,50 +78,66 @@ static int room_for(size_t bytes) { // what the copies send is held beside the p
 	return bytes / 1024 + (64 << 10) < kib;
 }
 
-static const char *merge(Copy *all_of, size_t *pages, size_t *sent) {
-	const char *why = NULL;
-	size_t most = 0, n = 0;
-	for (int i = 0; i < copies; i++)
-		*sent += all_of[i].hello.bytes, most += all_of[i].hello.bytes / PAGE + 2 * all_of[i].hello.chunks + 2;
-	Piece *piece = __libc_malloc(most * sizeof *piece);
-	if (!piece) return "no memory to merge in";
+static Piece **bucket_of(const uint32_t *page) { return &bucket[((uintptr_t)page / PAGE * 0x9e3779b97f4a7c15) >> 50]; }
+
+static size_t sort_out(const Copy *from, Piece *piece) { // cuts what the copies sent at the ends of pages, and finds the pages that came from several
+	size_t n = 0;
 	for (int i = 0; i < copies; i++) {
-		char *p = all_of[i].data;
-		for (uint64_t k = 0; k < all_of[i].hello.chunks - (all_of[i].hello.reductions > 0); k++) {
+		char *p = from[i].data;
+		for (uint64_t k = 0; k < from[i].hello.chunks - (from[i].hello.reductions > 0); k++) {
 			Chunk c; memcpy(&c, p, sizeof c); p += sizeof c;
 			for (char *at = c.at, *end = c.at + c.size, *next; at < end; at = next) {
-				uint32_t *base = (uint32_t *)((uintptr_t)at & ~(uintptr_t)(PAGE - 1));
-				next = (char *)base + PAGE < end ? (char *)base + PAGE : end;
-				Piece **slot = &bucket[((uintptr_t)base / PAGE * 0x9e3779b97f4a7c15) >> 50];
-				Piece *new = &piece[n++];
-				*new = (Piece){base, p + (at - c.at), (uint32_t *)at - base, (next - at) / 4, i, 0, *slot};
-				for (Piece *q = *slot; q; q = q->next) if (q->page == base) new->shared = q->shared = 1;
+				uint32_t *page = (uint32_t *)((uintptr_t)at & ~(uintptr_t)(PAGE - 1));
+				next = (char *)page + PAGE < end ? (char *)page + PAGE : end;
+				Piece **slot = bucket_of(page), *new = &piece[n++];
+				*new = (Piece){page, p + (at - c.at), (uint32_t *)at - page, (next - at) / 4, i, 0, *slot};
+				for (Piece *q = *slot; q; q = q->next) if (q->page == page) new->shared = q->shared = 1;
 				*slot = new;
 			}
 			p += c.size;
 		}
 	}
-	// The last sent comes first in its bucket, and has all others of its page after it
+	return n;
+}
+
+static const char *agree(Piece *piece, size_t n) { // whether no word was changed by two copies. Writes nothing
+	const char *why = NULL;
 	for (size_t i = n; i-- > 0 && !why;) if (piece[i].shared) {
+		// The last that came stands first in its bucket, with all others of its page behind it: it speaks for the page.
 		int seen = 0;
-		for (Piece *q = bucket[((uintptr_t)piece[i].page / PAGE * 0x9e3779b97f4a7c15) >> 50]; q != &piece[i]; q = q->next)
-			seen |= q->page == piece[i].page;
+		for (Piece *q = *bucket_of(piece[i].page); q != &piece[i]; q = q->next) seen |= q->page == piece[i].page;
 		if (!seen) { piece[i].shared = 2; why = settle(&piece[i], 0); }
 	}
-	if (!why) {
-		Batch batch[8];
-		long hands = sysconf(_SC_NPROCESSORS_ONLN);
-		if (hands > 8) hands = 8;
-		if (hands > (long)(n / 128) + 1) hands = n / 128 + 1;
-		for (long h = 0; h < hands; h++) {
-			batch[h] = (Batch){piece + n * h / hands, piece + n * (h + 1) / hands, 0};
-			if (h && pthread_create(&batch[h].thread, NULL, lay, &batch[h])) batch[h].thread = 0, lay(&batch[h]);
-		}
-		lay(&batch[0]);
-		for (long h = 1; h < hands; h++) if (batch[h].thread) pthread_join(batch[h].thread, NULL);
-		for (int i = 0; i < copies; i++) if (all_of[i].hello.used > used[i + 1]) used[i + 1] = all_of[i].hello.used;
+	return why;
+}
+
+static void apply(Piece *piece, size_t n) { // writes it all, on up to 8 processors
+	Batch batch[8];
+	long hands = sysconf(_SC_NPROCESSORS_ONLN);
+	if (hands > 8) hands = 8;
+	if (hands > (long)(n / 128) + 1) hands = n / 128 + 1;
+	for (long h = 0; h < hands; h++) {
+		batch[h] = (Batch){piece + n * h / hands, piece + n * (h + 1) / hands, 0};
+		if (h && pthread_create(&batch[h].thread, NULL, lay, &batch[h])) batch[h].thread = 0, lay(&batch[h]);
 	}
-	*pages = n;
+	lay(&batch[0]);
+	for (long h = 1; h < hands; h++) if (batch[h].thread) pthread_join(batch[h].thread, NULL);
+}
+
+static const char *merge(Copy *from, size_t *pages, size_t *sent) { // says why not, if nothing was applied
+	size_t most = 0;
+	for (int i = 0; i < copies; i++) {
+		*sent += from[i].hello.bytes;
+		most += from[i].hello.bytes / PAGE + 2 * from[i].hello.chunks + 2;
+	}
+	Piece *piece = __libc_malloc(most * sizeof *piece);
+	if (!piece) return "no memory to merge in";
+	size_t n = *pages = sort_out(from, piece);
+	const char *why = agree(piece, n);
+	if (!why) {
+		apply(piece, n);
+		for (int i = 0; i < copies; i++) if (from[i].hello.used > used[i + 1]) used[i + 1] = from[i].hello.used;
+	}
 	memset(bucket, 0, sizeof bucket);
 	__libc_free(piece);
 	return why;

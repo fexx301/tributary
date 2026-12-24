@@ -21,18 +21,31 @@
 // barriers, single and master parts, tasks, regions in regions and the like are refused as they are met, and a program with
 // threads of its own, thread-local variables or shared mappings is left alone from the start.
 //
-// Not seen: atomics that read in one iteration what another writes, where the outcome depends on it, other than by both
-// changing the same word, and one that ends with the value it began with; a number of more than 8 bytes changed by atomics; and
-// what a region writes into memory that a
-// function of libc allocated for itself, other than malloc's family, strdup, asprintf and getline. A sum of floating-point
-// numbers is folded in the order of the copies, which may round differently from libomp's order, as that may from run to run.
-// A program must be right with any number of threads, as OpenMP programs are to be: one that is only with OMP_NUM_THREADS=1,
-// where an iteration can go on from the one before, is not here. Only one such program should run on a machine: a copy stops
-// what else was running as soon as it is awake, but not before.
+// Not seen:
+//   - atomics that read in one iteration what another writes, where the outcome depends on it, other than by both changing the
+//     same word; and one that ends with the value it began with
+//   - a number of more than 8 bytes that is changed by atomics
+//   - what a region writes into memory that a function of libc allocated for itself, other than malloc's family, strdup,
+//     asprintf and getline
+//   - a program that is right only with OMP_NUM_THREADS=1, where an iteration can go on from the one before. OpenMP programs
+//     are to be right with any number of threads
+//   - what else runs on the machine, for the moment between a copy's waking and its stopping all that
+// A sum of floating-point numbers is folded in the order of the copies, which may round differently from libomp's order, as
+// that may from run to run.
 //
 // A copy says every 300 ms that it lives. One that stops, with its machine, its server or the network, is started again
 // elsewhere: the original has not changed and deals it the same iterations, so the new one does the very same. The first
 // whole answer for a number counts.
+//
+// To read it: __kmpc_fork_call, near the end of this file, is what happens at a region from start to end. merge.h comes next:
+// it is what all the rest is there for. Then
+//   copy.h     how a copy finds which pages it wrote, and is kept from doing anything else
+//   deal.h     how the iterations are dealt out, so that a lost copy's are done again and none twice
+//   loops.h    what a loop is told in a copy, and how a reduction is folded
+//   memory.h   the program's malloc and mmap, so that what copies allocate never overlaps
+//   program.h  what the program is made of, and whether the library can follow it
+//   refused.h  all that a region may not do on a copy
+//   machine.h  the few calls to the host service
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <errno.h>

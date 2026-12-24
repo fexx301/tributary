@@ -107,7 +107,7 @@ A copy says every 300 ms that it lives. After 3 seconds of silence, the original
 | You look at | Where to see it |
 |---|---|
 | **What it does with virtax** | [What each part of virtax does here](#what-each-part-of-virtax-does-here), and the [host service](host/service.mjs): points, placement, private networks, `WhoIs` and the control API, in 220 lines |
-| **How hard the problem is** | [guest/merge.h](guest/merge.h), the merge, in 100 lines. Then `__kmpc_fork_call` in [guest/tributary.c](guest/tributary.c), which is what happens at a loop from start to end. [We attacked it](#we-attacked-it) is what makes it hard |
+| **How hard the problem is** | [guest/merge.h](guest/merge.h), the merge, in 140 lines. Then `__kmpc_fork_call` in [guest/tributary.c](guest/tributary.c): what happens at a loop, from start to end. The head of that file says how to read the rest. [We attacked it](#we-attacked-it) is what makes it hard |
 | **How well it is built** | `test/merge.sh`, `test/holes.sh` and `test/lost.sh`: 236 checks in about two minutes, with no virtax. [docs/tests.md](docs/tests.md) has each rule and the date it was set, and the runs that failed |
 | **virtax itself** | [What we ran into](docs/virtax-notes.md): what cost us time and may cost the next person the same |
 
