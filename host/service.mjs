@@ -43,7 +43,8 @@ export function serve({ runtime, control, listen, port = 80, log = console.log, 
     const placed = Array.from({ length: wanted }, (_, copy) => place(round, copy, 0, workers.length ? workers[copy % workers.length] : undefined));
     round.work.push(...placed.map((one) => one.catch(() => {}))); // the first to fail does not end the others
     const watch = setInterval(async () => {
-      if (round.taken || !FULL.test((await client.machine.get(original).catch(() => ({}))).waiting ?? "")) return;
+      if (round.taken) return clearInterval(watch); // then it was not refused
+      if (!FULL.test((await client.machine.get(original).catch(() => ({}))).waiting ?? "")) return;
       if ((round.refused = (round.refused ?? 0) + 1) < 5) return; // it may be about to merge them
       full.set(original, performance.now() + 60_000);
       stop.abort(new Error("the memory of this machine has as many layers as virtax allows"));
