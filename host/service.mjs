@@ -16,14 +16,14 @@ const copiesOf = (machines, original, number) => machines.filter(({ name }) => {
 const ORDER = "tributary-order"; // of two rounds of one original the later is told by this, a time of its service's
 const heirsOf = (machines, first, number) => machines.filter((machine) => line(machine, number).nth > 0 && line(machine, number).first === first);
 
-export function serve({ runtime, control, listen, port = 80, log = console.log, host = hostname(), watchEvery = 1000, sweepEvery = 30_000, turnsEvery = 5000, silentFor = 15_000, endedFor = 30_000, forgetAfter = 10_000, most = 500 }) {
+export function serve({ runtime, control, listen, port = 80, log = console.log, host = hostname(), watchEvery = 1000, sweepEvery = 30_000, turnsEvery = 5000, silentFor = 15_000, endedFor = 30_000, forgetAfter = 10_000, watchFor = 30_000, changesMost = 12, most = 500 }) {
   const rounds = new Map(); // `${original's id} ${round}` -> what is known of that fork
   const since = new Map(); // a machine's id -> points taken of it since there last was nothing left of any
   const taken = new Map(); // a machine's id -> points taken of it in all
   const full = new Map(); // a machine's id -> until when no point is asked for, as it was refused
   const heirs = new Set(); // `${original's id} ${round}` that a new original is being made for, or was, by this service
   const lost = new Map(); // the same -> what this service has learned of an original that copies do not reach
-  const watches = new Map(); // an original's id -> the copy that stays until its next region is over, and that round and point
+  const watches = new Map(); // an original's id -> the copy that stays for some of its regions, with its round, its point, since when, and how many there were
   const settling = new Set(), settled = new Set(); // `${an heir's id} ${round}` that this service has not written down, and sees to or has seen to
   const early = new Map(); // a machine's id -> its early point: taken, once that is settled, and over
 
@@ -47,7 +47,16 @@ export function serve({ runtime, control, listen, port = 80, log = console.log, 
     // Each point leaves the machine a layer of memory, and virtax merges them only while no point and no copy has them too. So
     // now and then a round waits for all that earlier ones left; else for all but the last, so that copies do not pile up.
     const before = [...rounds.values()].filter((other) => other.original === original && other.finishing).map((other) => other.finishing);
-    if ((since.get(original) ?? 0) >= 7) { await Promise.all(before); await relieve(client, original); since.set(original, 0); } else await before.at(-2);
+    // A copy on watch and its point stay meanwhile (see relieve): virtax can still merge the layers that came after that point. So
+    // the watch changes only now and then, right after such a wait. What lies under it can not be merged until it is gone, and once
+    // in many changes it has to go first: for about a second, until the new copies run, nobody would see the original's server die.
+    const guard = watches.get(original);
+    round.changes = !guard || ++guard.regions >= 8 || performance.now() - guard.since >= watchFor;
+    if ((since.get(original) ?? 0) >= 7 || (guard && round.changes)) {
+      await Promise.all(before);
+      if (guard?.nth >= changesMost && round.changes) await relieve(client, original);
+      since.set(original, 0);
+    } else await before.at(-2);
     since.set(original, (since.get(original) ?? 0) + 1);
     const [{ network }, { on }] = await Promise.all([client.machine.net(original, "eth0"), client.machine.get(original)]);
     const workers = await usable(client, on);
@@ -64,6 +73,7 @@ export function serve({ runtime, control, listen, port = 80, log = console.log, 
       if (!FULL.test((await client.machine.get(original).catch(() => ({}))).waiting ?? "")) return;
       if ((round.refused = (round.refused ?? 0) + 1) < 5) return; // it may be about to merge them
       full.set(original, performance.now() + 60_000);
+      relieve(client, original).catch(() => {});
       stop.abort(new Error("the memory of this machine has as many layers as virtax allows"));
     }, watchEvery);
     watch.unref();
@@ -223,7 +233,8 @@ export function serve({ runtime, control, listen, port = 80, log = console.log, 
   }
 
   // Between two regions nobody would see the original's server die. So if it wants an heir, one copy on another worker stays when a
-  // region is over, with its point, until the next region is over too: `inherit` finds all it needs. It does no work.
+  // region is over, with its point, and does no work: `inherit` finds all it needs. It stays for some regions, and an heir made
+  // from it does again what came after its own.
   async function relieve(client, original, next) {
     const watch = watches.get(original);
     if (next) watches.set(original, next); else watches.delete(original);
@@ -250,7 +261,7 @@ export function serve({ runtime, control, listen, port = 80, log = console.log, 
       });
     log(JSON.stringify({ round: number, right, back_ms: Number(asked.get("back")), merged_ms: Number(asked.get("merged")),
       returned_ms: Number(asked.get("returned")), wrong_words: Number(asked.get("wrong")), elsewhere: copies.filter((c) => c.on !== on).length, steps, original, on, copies }));
-    const watch = asked.get("watch") === "1" && right && made.find((one) => one.on !== on && copies.some(({ id }) => id === one.id));
+    const watch = asked.get("watch") === "1" && round.changes && right && made.find((one) => one.on !== on && copies.some(({ id }) => id === one.id));
     const over = made.filter((one) => one !== watch);
     const left = (await Promise.allSettled(over.map(({ id }) => clearOne(client, id)))).flatMap((done, i) => done.status === "rejected" ? [{ id: over[i].id, why: done.reason.message }] : []);
     if (left.length) { // on a worker that is gone, or a cluster that is slow: until they are, they hold memory, and layers of the original's
@@ -258,7 +269,7 @@ export function serve({ runtime, control, listen, port = 80, log = console.log, 
       const again = setInterval(() => sweep(original, number).then((over) => { if (over) clearInterval(again); }, () => {}), sweepEvery);
       again.unref();
     }
-    if (watch) await relieve(client, original, { id: watch.id, number, point: round.point });
+    if (watch) await relieve(client, original, { id: watch.id, number, point: round.point, since: performance.now(), regions: 0, nth: (watches.get(original)?.nth ?? 0) + 1 });
     else if (round.point) await client.point.remove(round.point);
     round.cleared = true;
   }
@@ -339,7 +350,7 @@ export function serve({ runtime, control, listen, port = 80, log = console.log, 
       }
       if (url.pathname === "/done") {
         round.finishing ??= finish(round, url.searchParams).catch(failed("finish"));
-        return say("thanks");
+        return say(round.changes ? "watch" : "thanks"); // whether one of its copies may be the watch from now on
       }
       if (url.pathname === "/cleared") return say(round.cleared ? "yes" : "no");
       return say("no such thing", 404);

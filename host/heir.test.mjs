@@ -13,7 +13,7 @@ afterEach(async () => { for (const cluster of open.splice(0)) await Promise.race
 
 const HEIRS = /-heir-/;
 // A machine that was forked in round 7 and then is not reached any more: three workers, with a service beside each
-async function orphaned({ copies: wanted = 2, slow = 0, net = {} } = {}) { // slow: ms that each call to the cluster takes. The same for all, so that they stay in step
+async function orphaned({ copies: wanted = 2, slow = 0, net = {}, options = {} } = {}) { // slow: ms that each call to the cluster takes. The same for all, so that they stay in step
   const cluster = await control({}), client = await connect({ endpoint: "api.virtax.example", apiKey: "k" });
   const network = await client.network.create({ name: "n" });
   const made = await client.machine.create({ name: "original", from: await client.image.oci("docker.io/library/busybox:1.37"), devices: [client.machine.device.net({ name: "eth0", network, ...net })] });
@@ -35,7 +35,7 @@ async function orphaned({ copies: wanted = 2, slow = 0, net = {} } = {}) { // sl
   }).map(([name, part]) => [name, watched(host, name, part)])));
   world.start = async (host) => { // or again: a service that began anew knows nothing of before
     let caller;
-    const server = serve({ control: seenFrom(host), listen: "127.0.0.1", port: 0, host, log: (line) => world.lines.push(JSON.parse(line)), runtime: { whoIs: async () => caller }, sweepEvery: 50, turnsEvery: 150, silentFor: 200, endedFor: 200, forgetAfter: 300 });
+    const server = serve({ control: seenFrom(host), listen: "127.0.0.1", port: 0, host, log: (line) => world.lines.push(JSON.parse(line)), runtime: { whoIs: async () => caller }, sweepEvery: 50, turnsEvery: 150, silentFor: 200, endedFor: 200, forgetAfter: 300, ...options });
     server.unref(); await once(server, "listening"); world.servers.push(server);
     let last = Promise.resolve(); // whoIs answers for the request that is under way
     world.asks[host] = (machine, path) => (last = last.then(async () => { caller = seen(machine); return (await fetch(`http://127.0.0.1:${server.address().port}${path}`)).text(); }));
@@ -274,10 +274,19 @@ test("between two regions one copy on another worker stays, and with it the prog
   await w.wait("the watch relieved", async () => !(await w.named(new RegExp(`-copy-.*-of-${w.original.id}$`))).length);
   assert.equal(w.lines.filter((line) => line.heir).length, 1); await w.close();
 });
-test("the next region's copy takes over the watch, and nothing piles up", async () => {
-  const w = await start(); await region(w, w.original, 7);
-  for (const number of [8, 9, 10]) { await region(w, w.original, number); assert.equal((await w.named(/-copy-/)).length, 1); assert.deepEqual(await points(w), [`round ${number}`]); assert.match((await w.named(/-copy-/))[0].name, new RegExp(`^round-${number}-`)); }
-  await w.close();
+test("the watch stays for some regions, then a later one takes over, and nothing piles up", async () => {
+  const w = await start(); await region(w, w.original, 7); const watched = [];
+  for (let number = 8; number < 34; number++) { await region(w, w.original, number); const copies = await w.named(/-copy-/), at = await points(w); assert.equal(copies.length, 1); assert.equal(at.length, 1); assert.equal(copies[0].name.split("-")[1], at[0].split(" ")[1]); watched.push(Number(at[0].split(" ")[1])); }
+  assert.deepEqual([...new Set(watched)], [7, 15, 23, 31]); await w.close();
+});
+test("in long regions the watch changes with the time", async () => {
+  const w = await orphaned({ copies: 3, options: { watchFor: 1 } }); await region(w, w.original, 7);
+  for (const number of [8, 9, 10]) { await region(w, w.original, number); assert.deepEqual(await points(w), [`round ${number}`]); } await w.close();
+});
+test("the server dies long after the watch's region: the program goes on from there", async () => {
+  const w = await start(); for (let number = 7; number < 12; number++) await region(w, w.original, number);
+  w.dead.add("one"); const heir = await w.wait("an heir", async () => { await asks(w, w.original); return (await w.named(HEIRS))[0]; });
+  assert.match(heir.name, /^round-7-/); await w.wait("its round", async () => (await role(w, heir)) === "original"); assert.equal((await w.named(HEIRS)).length, 1); await w.close();
 });
 test("without the wish for an heir nothing stays", async () => {
   const w = await start(); await region(w, w.original, 7, { watch: 0 });
@@ -303,9 +312,9 @@ test("the program ends: its watch goes too", async () => {
   await w.wait("nothing left", async () => { await asks(w, w.original); return !(await w.named(/-copy-/)).length && !(await points(w)).length; });
   assert.equal((await w.named(HEIRS)).length, 0); await w.close();
 });
-test("now and then nothing at all stays, for virtax to merge the layers of memory", async () => {
-  const w = await start(); let none = 0; await region(w, w.original, 7);
-  w.before.one = async (call) => { if (call === "machine.capture" && !(await w.client.point.list()).length && !(await w.named(/-copy-/)).length) none++; };
-  for (let number = 8; number < 26; number++) await region(w, w.original, number);
-  assert.ok(none >= 2, `${none} times`); await w.close();
+test("only once in many changes does the watch go before the next is there, for virtax to merge what lies under it", async () => {
+  const w = await orphaned({ copies: 3, options: { watchFor: 1, changesMost: 4 } }); let none = 0, all = 0; await region(w, w.original, 7);
+  w.before.one = async (call) => { if (call === "machine.capture") { all++; if (!(await w.client.point.list()).length && !(await w.named(/-copy-/)).length) none++; } };
+  for (let number = 8; number < 24; number++) await region(w, w.original, number);
+  assert.equal(all, 16); assert.equal(none, 4); await w.close();
 });
