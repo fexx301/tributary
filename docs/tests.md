@@ -239,6 +239,12 @@ The rule: a program of 60 regions of some 0.7 s loses its server at a moment cho
 
 Now all that is left of the old original goes, whatever region it is from. That is the library as it is, and it ran in the servers' last quarter of an hour: the photograph twice, two cuts at random moments, `twice` and `stopped`. **All passed, and nothing was left.** `network`, `paused`, `killed`, XSBench and the 150 regions were not repeated after this last change, which only touches what is cleared away once a new original goes on.
 
+## Twelfth test: virtax 0.1.20
+
+Written on 24 December 2026, shortly before midnight, before its servers were made. All before this was on virtax 0.1.17 to 0.1.19. 0.1.20 came out that evening, and changes how points are taken and layers merged. The servers are the ninth test's, and nothing of the library was changed for it.
+
+The rule: XSBench at least 1.9 times and the photograph at least 1.5 times as fast on three servers as on the one they run on, with the same checksum and file; a copy's server dies, and the program's own: at four random moments, twice in a row, and with the photograph, and each gives the right answer; `long`, `network`, `paused`, `stopped` and `killed` are as they should be.
+
 ## Never a wrong answer without a word
 
 A region is merged only if the library can vouch for it. Everything else runs in the original, as if the library were not there.
