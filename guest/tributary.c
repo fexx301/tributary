@@ -8,6 +8,8 @@
 //                                   8-byte number from several threads. Without it, 4-byte numbers side by side can collide
 //   TRIBUTARY_LOST=3000             ms without a sign of life after which a copy is started again, from the same point
 //   TRIBUTARY_LIMIT=900             seconds after which the original stops waiting and runs the region itself
+//   TRIBUTARY_HEIR=1                if the server of the program itself dies while its copies work, the program goes on in a new
+//                                   machine from the same point, and the old machine is stopped for good
 //   TRIBUTARY_ALWAYS=1              forks for each region. Without it, one that turned out not to be worth a fork runs at home
 //   TRIBUTARY_STATS=1               a line for each region on standard error
 //
@@ -116,6 +118,7 @@ static struct sockaddr_in original;
 // Round_number: names a fork to the host service, new for each region of each program
 static int door = -1, regions, round_number;
 static Copy *heard;                     // in the original, while it folds a reduction
+static char boot[37];
 static int asked;               // the program knows how many threads there are: from a call, or it set the number itself
 extern void omp_set_num_threads(int);
 static __thread int pushed, bound;               // a num_threads or proc_bind clause the program gave for its next region
@@ -235,6 +238,12 @@ static void rehearse(Fork *real, void *loc, int n, Micro *f, void **a) { // on o
 }
 
 static pid_t made[4 * MOST]; static int mades; // the copies of this region that are processes
+// Which start of the machine this is: Linux makes it up once, and a copy has it in its memory. So who still has a copy's can tell
+// a machine that went down from one where the program has ended. Empty if no other original is wanted
+static void read_boot(void) {
+	FILE *f = getenv("TRIBUTARY_HEIR") ? fopen("/proc/sys/kernel/random/boot_id", "re") : NULL;
+	if (f) { if (fscanf(f, "%36s", boot) != 1) boot[0] = 0; fclose(f); }
+}
 static int copy_here(int i) { snprintf(who, sizeof who, "mch_local%d@here", i); return i; }
 
 // This copy's number, or in the original -1; -2 if no copies can be had, and -3 if they could not answer
@@ -261,7 +270,15 @@ static int split(double limit) {
 		getsockname(door, (void *)&any, &size);
 		original.sin_port = any.sin_port;
 	}
-	if (!local) return machine_fork(round_number, copies, limit);
+	if (!local) {
+		const in_port_t open = original.sin_port;
+		original = own_address(); // it may be another than at the last region: the program can have gone on in another machine
+		original.sin_port = open;
+		if (!boot[0]) read_boot();
+		int is = machine_fork(round_number, copies, limit);
+		if (is >= 0 && moved.s_addr) original.sin_addr = moved;
+		return is;
+	}
 	for (int i = 0; i < copies; i++) if (!(made[mades++] = fork())) return copy_here(i);
 	return -1;
 }

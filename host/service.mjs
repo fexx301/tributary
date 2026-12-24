@@ -5,13 +5,16 @@ import { createServer } from "node:http";
 import { hostname } from "node:os";
 
 const FULL = /as many as a region may have/; // what virtax says of a machine whose memory has 64 layers: it takes no point of it then
-const COPY = /^round-(\d+)-copy-(\d+)(?:-try-\d+)?-of-(mch_\w+)$/;
+const COPY = /^round-(\d+)-copy-(\d+)(?:-try-\d+)?-of-(mch_\w+?)(?:-at-([\d-]+))?$/; // at: where its original is now, if not where it was at the point
+const HEIR = /^round-(\d+)-heir-of-(mch_\w+)$/; // an original that took the place of one whose worker died in that round
 
-export function serve({ runtime, control, listen, port = 80, log = console.log, host = hostname(), watchEvery = 1000, sweepEvery = 30_000, most = 500 }) {
+export function serve({ runtime, control, listen, port = 80, log = console.log, host = hostname(), watchEvery = 1000, sweepEvery = 30_000, turnsEvery = 5000, silentFor = 15_000, most = 500 }) {
   const rounds = new Map(); // `${original's id} ${round}` -> what is known of that fork
   const since = new Map(); // a machine's id -> points taken of it since there last was nothing left of any
   const taken = new Map(); // a machine's id -> points taken of it in all
   const full = new Map(); // a machine's id -> until when no point is asked for, as it was refused
+  const heirs = new Set(); // `${original's id} ${round}` that a new original is being made for, or was, by this service
+  const orphans = new Map(); // the same -> since when copies have asked for one here
   const early = new Map(); // a machine's id -> its early point: taken, once that is settled, and over
 
   // Workers that can take a copy, the original's own first.
@@ -80,7 +83,7 @@ export function serve({ runtime, control, listen, port = 80, log = console.log, 
     const disk = await client.disk.copy(point.disks.boot, {}, { wait: true });
     try {
       const machine = await client.machine.create({
-        name: `round-${number}-copy-${copy}${tried ? `-try-${tried}` : ""}-of-${original}`, from: { kind: point.kind, point: point.id, disk: disk.id },
+        name: `round-${number}-copy-${copy}${tried ? `-try-${tried}` : ""}-of-${original}${round.address ? `-at-${round.address.replaceAll(".", "-")}` : ""}`, from: { kind: point.kind, point: point.id, disk: disk.id },
         devices: [client.machine.device.net({ name: "eth0", network })], ...(on && { on }),
       });
       round.made.push({ id: machine.id, copy, on, tried });
@@ -99,6 +102,47 @@ export function serve({ runtime, control, listen, port = 80, log = console.log, 
     const on = (await usable(client, round.on)).find((name) => !lost.has(name) && name !== round.on) ?? round.on;
     await place(round, copy, tried, on);
     log(JSON.stringify({ round: round.number, again: copy, tried, lost_on: [...lost], on, ms: Math.round(performance.now() - round.asked) }));
+  }
+
+  // A copy does not reach its original. If its worker is dead, or lost its power and is back, that program is lost: virtax would
+  // begin it anew. But the point of the round is in the pool, and in it the original waits for its copies: a machine from it goes
+  // on as the original, and gets copies of its own. A program that has only ended must stay so: then its machine answers, and is
+  // still the one that `boot` was read in. The services beside the copies that are left take turns at this, the first at once.
+  async function inherit(caller, original, number, wanted, boot) {
+    const client = await control, key = `${original} ${number}`;
+    if (!orphans.has(key)) orphans.set(key, performance.now());
+    if (heirs.has(key)) return;
+    heirs.add(key);
+    let made;
+    try {
+      const [nodes, machines, points] = await Promise.all([client.node.list(), client.machine.list(), client.point.list()]);
+      const dead = new Set(nodes.filter((node) => node.health === "dead").map((node) => node.name));
+      const old = machines.find(({ id }) => id === original), point = points.find((one) => one.of === original && one.name === `round ${number}`);
+      const copies = machines.filter(({ name }) => { const [, of, , from] = COPY.exec(name ?? "") ?? []; return from === original && Number(of) === number; });
+      const turn = copies.filter(({ on }) => on && !dead.has(on) && on !== old?.on).map(({ id }) => id).sort().indexOf(caller.id);
+      if (!old || !point || turn < 0 || performance.now() - orphans.get(key) < turn * turnsEvery || machines.some(({ name }) => HEIR.exec(name ?? "")?.slice(1).join() === `${number},${original}`)) return;
+      if (!dead.has(old.on)) {
+        const now = await client.machine.fs.readText(original, "/proc/sys/kernel/random/boot_id", { signal: AbortSignal.timeout(5000) }).catch(() => "");
+        // After a power cut virtax 0.1.19 can start a machine on a disk that is not whole any more (its issue 2009). It never answers
+        if (!boot || (now ? now.trim() === boot : performance.now() - orphans.get(key) < silentFor)) return;
+        await client.machine.stop(original, { force: true, wait: true, signal: AbortSignal.timeout(10_000) }); // it runs from the start again, and must not beside the new one
+      }
+      const { network } = await client.machine.net(caller.id, "eth0"), asked = performance.now();
+      const disk = await client.disk.copy(point.disks.boot, {}, { wait: true });
+      const heir = await client.machine.create({ name: `round-${number}-heir-of-${original}`, on: caller.on,
+        from: { kind: point.kind, point: point.id, disk: disk.id }, devices: [client.machine.device.net({ name: "eth0", network })] });
+      made = heir.id;
+      const round = { number, wanted, original: heir.id, asked, steps: {}, made: [], tries: new Set(), work: [], network, on: caller.on, point, ready: Promise.resolve(), taken: true };
+      round.address = (await client.machine.net(heir.id, "eth0")).ip;
+      rounds.set(`${heir.id} ${number}`, round);
+      log(JSON.stringify({ round: number, heir: heir.id, of: original, lost_on: old.on, on: caller.on, address: round.address }));
+      const workers = await usable(client, caller.on);
+      round.work.push(...Array.from({ length: wanted }, (_, copy) => place(round, copy, 0, workers[copy % workers.length]).catch((error) => log(JSON.stringify({ round: number, failed: `place: ${error.message}` })))));
+      // The old original must not begin anew when its worker is back, and its copies have nobody to answer
+      const clear = async () => (await Promise.allSettled([client.machine.stop(original, { force: true, wait: true, signal: AbortSignal.timeout(10_000) }), ...copies.map(({ id }) => clearOne(client, id))])).every((done) => done.status === "fulfilled" || done.reason.failure?.class === "missing");
+      const again = async () => { if (!(await clear())) setTimeout(again, sweepEvery).unref(); };
+      again();
+    } finally { if (!made) heirs.delete(key); }
   }
 
   async function clearOne(client, id) { // a machine on a worker that is gone cannot be stopped until the worker is back
@@ -155,17 +199,23 @@ export function serve({ runtime, control, listen, port = 80, log = console.log, 
     try {
       const caller = await runtime.whoIs((request.socket.remoteAddress ?? "").replace(/^::ffff:/, ""));
       if (!caller) return say("not a machine here", 403);
-      const [, of, copy, from] = COPY.exec(caller.name ?? "") ?? [];
+      const [, of, copy, from, at] = COPY.exec(caller.name ?? "") ?? [];
       if (copy !== undefined) { // it may wake in the original's request for the very fork that made it
-        if (Number(of) !== number || !["/role", "/fork", "/alone"].includes(url.pathname)) return say("a copy forks nothing", 409);
+        if (Number(of) !== number || !["/role", "/fork", "/alone", "/heir"].includes(url.pathname)) return say("a copy forks nothing", 409);
         if (url.pathname === "/alone") { // it has not reached its original for long: by then that is gone, or has given its number to another
           if (!early.has(caller.id)) { early.set(caller.id, {}); sweep(from, number, caller.id).catch((error) => { early.delete(caller.id); failed("sweep")(error); }); }
           return say("yes");
         }
         if (url.pathname === "/fork") return say("yes");
+        if (url.pathname === "/heir") {
+          const wanted = Number(url.searchParams.get("copies"));
+          if (!(Number.isInteger(wanted) && wanted >= 1 && wanted <= 16)) return say("1 to 16 copies", 400);
+          inherit(caller, from, number, wanted, url.searchParams.get("boot")).catch(failed("heir"));
+          return say("yes");
+        }
         const round = rounds.get(`${from} ${number}`);
         if (round) round.taken = true;
-        return say(`copy ${copy} ${caller.id}@${host}`);
+        return say(`copy ${copy} ${caller.id}@${host}${at ? ` ${at.replaceAll("-", ".")}` : ""}`);
       }
       if (url.pathname !== "/soon" && !Number.isInteger(number)) return say("no such round", 400);
       const round = rounds.get(`${caller.id} ${number}`);
@@ -174,7 +224,7 @@ export function serve({ runtime, control, listen, port = 80, log = console.log, 
         return say(early.get(caller.id).over ? "yes" : "no");
       }
       if (url.pathname === "/fork") {
-        if (!round) {
+        if (!round && !(Number(HEIR.exec(caller.name ?? "")?.[1]) === number)) {
           const wanted = Number(url.searchParams.get("copies"));
           if (!(Number.isInteger(wanted) && wanted >= 1 && wanted <= 16)) return say("1 to 16 copies", 400);
           const made = { number, wanted, original: caller.id, asked, steps: {}, made: [], tries: new Set() };
@@ -184,6 +234,8 @@ export function serve({ runtime, control, listen, port = 80, log = console.log, 
         }
         return say("yes");
       }
+      const [, inherited, dead] = HEIR.exec(caller.name ?? "") ?? [];
+      if (!round && Number(inherited) === number && heirs.has(`${dead} ${number}`)) return say(url.pathname === "/fork" ? "yes" : "wait"); // it woke before its round was written down
       if (!round && url.pathname === "/done") sweep(caller.id, number).catch(failed("sweep"));
       if (!round) return say("failed"); // from before this service started: the original does the work itself
       // A point is answered for before the memory is saved. An original that went on by then would be saved as one that had,

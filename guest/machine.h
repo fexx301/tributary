@@ -12,6 +12,7 @@
 
 static const char *service; // the host service's address
 static char who[104];       // in a copy: its machine and the server it woke on
+static struct in_addr moved; // in a copy: where its original is, if it is another than at the point
 
 static double now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
 
@@ -104,7 +105,10 @@ static int machine_fork(int round, int copies, double ms) {
 			if (!asked) asked = !strcmp(body, "yes");
 			else if (!strcmp(body, "original")) return -1;
 			else if (!strcmp(body, "failed")) return -2;
-			else if (sscanf(body, "copy %d %103s", &number, who) == 2) return number;
+			else {
+				char at[16] = "";
+				if (sscanf(body, "copy %d %103s %15s", &number, who, at) >= 2) { inet_pton(AF_INET, at, &moved); return number; }
+			}
 		}
 		// A copy that gave up would go on as a second original, so only the one that still has its address may.
 		if ((now() - heard > 10000 || now() - called > ms) && own.sin_family &&

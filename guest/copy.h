@@ -124,7 +124,14 @@ static void *live(void *unused) {
 		while ((s = dial(&original, 2000)) < 0) {
 			if (local && sys(SYS_getppid, 0, 0, 0, 0, 0, 0) == 1) sys(SYS_exit_group, 0, 0, 0, 0, 0, 0);
 			// The program was ended, or its machine; if not, it has long given this number to another
-			if (!local && now() - reached > 30000) {
+			const int heir = boot[0] != 0;
+			if (!local && heir && now() - reached > 3000) { // or its server died, and all three can go on with another original
+				char path[128], body[16];
+				snprintf(path, sizeof path, "/heir?round=%d&copies=%d&boot=%s", round_number, copies, boot);
+				ask(path, body, sizeof body);
+				usleep(500000);
+			}
+			if (!local && now() - reached > (heir ? 120000 : 30000)) {
 				char path[64], body[16];
 				snprintf(path, sizeof path, "/alone?round=%d", round_number);
 				ask(path, body, sizeof body);
@@ -133,6 +140,8 @@ static void *live(void *unused) {
 			usleep(50000);
 		}
 		reached = now();
+		int most = 3000; // a server that is off refuses nothing, and what is sent there would wait for a quarter of an hour
+		sys(SYS_setsockopt, s, IPPROTO_TCP, TCP_USER_TIMEOUT, (long)&most, sizeof most, 0);
 		if (all(s, &hello, sizeof hello, 1)) while (all(s, "l", 1, 1)) { reached = now(); usleep(300000); }
 	}
 	return unused;
