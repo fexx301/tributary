@@ -129,6 +129,8 @@ static _Noreturn void tell(const char *refused);
 
 #include "copy.h"
 
+static int in_pieces;           // the region holds one plain loop, which is dealt out in pieces
+static uint64_t pieces_wanted;  // how many
 #include "deal.h"
 
 #include "merge.h"
@@ -150,11 +152,12 @@ static void nothing(int32_t *g, int32_t *b, ...) {}
 // A static loop gives each thread one stretch of iterations, and a program may count on that: what it keeps for itself goes
 // from one to the next. But some stretches take longer, and then all wait for one thread. So if such a loop is all there is in
 // the region, it is cut into many stretches, and the whole region is run anew for each, as one more thread would run it.
-enum { PIECES = 16 }; // for each thread of each copy
+enum { PIECES = 16 }; // for each thread of each copy, or fewer if a thread has much to do before its loop
 static int static_loops, other_loops, folds;
 static __thread uint64_t piece, piece_of;
 static int take_turn(uint64_t *first, uint64_t *last);
-static void deal_pieces(uint64_t of);
+static void deal_pieces(void);
+static uint64_t pieces_agreed(void);
 static uint64_t rehearsed_path; static __thread uint64_t path; // which loops a thread came to, in turn
 static void met(void *caller) { path = (path ^ (uintptr_t)caller) * 0x9e3779b97f4a7c15 + 1; }
 static struct { Micro *f; void **a; } whole;
@@ -162,15 +165,17 @@ static struct { Micro *f; void **a; } whole;
 // other does
 static void followed(int32_t *g, int32_t *b, ...) {
 	void **a = whole.a;
-	int pieces = !rehearsing && static_loops == 1 && !other_loops && !folds;
-	uint64_t of = (uint64_t)PIECES * copies * REAL(omp_get_num_threads)(), last;
-	if (pieces) deal_pieces(of);
+	uint64_t last;
+	if (in_pieces) deal_pieces();
 	do {
-		if (pieces) { if (!take_turn(&piece, &last)) break; piece_of = of; }
+		if (in_pieces) {
+			if (!take_turn(&piece, &last)) break;
+			piece_of = pieces_agreed();
+		}
 		path = 0;
-	((void (*)(int32_t *, int32_t *, ...))whole.f)(g, b, SOME(0), SOME(64), SOME(128), SOME(192));
+		((void (*)(int32_t *, int32_t *, ...))whole.f)(g, b, SOME(0), SOME(64), SOME(128), SOME(192));
 		if (!rehearsing && path != rehearsed_path) tell("a region whose loops depend on what its loops find");
-	} while (pieces);
+	} while (in_pieces);
 	piece_of = 0;
 	if (rehearsing) rehearsed_path = path;
 }
@@ -387,7 +392,12 @@ static _Noreturn void be_a_copy(const Region *r) { // from the moment it wakes t
 	static char open[64];
 	errno = 0;
 	if (!shut_in()) { snprintf(open, sizeof open, "no way to shut it in (error %d)", errno); tell(open); }
+	double rehearsed_at = now();
 	rehearse(r->real, r->loc, r->n, r->f, r->a);
+	double before_loop = now() - rehearsed_at; // ms that a thread needs for what comes before its loop, and again for each piece
+	int each = before_loop * PIECES < 20 ? PIECES : before_loop < 20 ? 20 / before_loop : 1;
+	in_pieces = static_loops == 1 && !other_loops && !folds;
+	pieces_wanted = (uint64_t)each * copies * (pushed ? pushed : REAL(omp_get_max_threads)());
 	if (pushed) REAL(__kmpc_push_num_threads)(r->loc, REAL(__kmpc_global_thread_num)(r->loc), pushed);
 	began = now();
 	call(r->real, r->loc, 0, followed, r->a);
@@ -536,7 +546,7 @@ __attribute__((noinline)) void __kmpc_fork_call(void *loc, int32_t n, Micro *f, 
 	fclose(random);
 	// Not a count: a second program on this machine would begin at 0 again, and be told that fork was made
 	round_number = secret >> 34;
-	givens = 0; memset(dealt, 0, sizeof dealt);
+	givens = 0; memset(dealt, 0, sizeof dealt); memset(agreed, 0, sizeof agreed);
 	hold(1);
 	double limit = 1e3 * setting("TRIBUTARY_LIMIT", 900);
 	number = split(limit);

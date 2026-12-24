@@ -6,10 +6,10 @@ extern int omp_get_num_threads(void), omp_get_max_threads(void), omp_get_num_tea
 extern void __kmpc_for_static_fini(void *, int32_t);
 enum { DEALT = 64 }; // loops of this kind in one region
 typedef struct { uint32_t loop, nth; uint64_t trip, least, chunk; } Want; // a copy's nth question about a loop
-typedef struct { uint64_t first, count; } Deal;                    // count 0: nothing is left
+typedef struct { uint64_t first, count, trip; } Deal; // count 0: nothing is left. trip: how long the loop is, as the first copy to ask had it
 static struct { uint32_t copy, loop; Deal deal; } *given;
 static size_t givens, given_room;
-static uint64_t dealt[DEALT];
+static uint64_t dealt[DEALT], agreed[DEALT];
 
 static void deal(int s, uint32_t copy) { // in the original
 	Want w; Deal d = {0};
@@ -25,18 +25,20 @@ static void deal(int s, uint32_t copy) { // in the original
 		if (!more) return; // it asks again
 		given = more; given_room = given_room * 2 + 256;
 	}
+	if (!agreed[w.loop]) agreed[w.loop] = w.trip;
+	w.trip = agreed[w.loop]; // two copies that cut a loop differently would leave some of it out
 	uint64_t left = w.trip - dealt[w.loop], n = left / (2 * copies); // less and less, so that all end at about the same time
 	if (n < w.least) n = w.least;
 	uint64_t unit = w.chunk; // the iterations of a chunk are one thread's, in order
 	if (w.trip >= 512ul * copies) while (unit & 7) unit *= 2; // as cut() does
 	n = (n + unit - 1) / unit * unit;
-	d = (Deal){dealt[w.loop], n < left ? n : left};
+	d = (Deal){dealt[w.loop], n < left ? n : left, w.trip};
 	dealt[w.loop] += d.count;
 	given[givens].copy = copy; given[givens].loop = w.loop; given[givens++].deal = d;
 	all(s, &d, sizeof d, 1);
 }
 
-typedef struct { uint32_t asked; int over; uint64_t at, to; } Pile; // in a copy: what it has of a loop and has not begun
+typedef struct { uint32_t asked; int over; uint64_t at, to, trip; } Pile; // in a copy: what it has of a loop and has not begun
 static Pile pile[DEALT];
 static pthread_mutex_t pile_lock = PTHREAD_MUTEX_INITIALIZER;
 static __thread uint32_t loops_met;
@@ -64,8 +66,9 @@ static int take_turn(uint64_t *first, uint64_t *last) { // the next chunk for th
 					sys(SYS_exit_group, 0, 0, 0, 0, 0, 0);
 				if (!ok) usleep(3000);
 			}
-			p->at = d.first; p->to = d.first + d.count; p->over = !d.count;
+			p->at = d.first; p->to = d.first + d.count; p->over = !d.count; p->trip = d.trip;
 			waited += now() - asked;
+			if (!in_pieces && d.trip != turn.trip) tell("a loop that is not equally long in all copies");
 		}
 		uint64_t left = p->to - p->at, chunks = left / turn.chunk / (16 * threads); // several at a time, while there are many
 		uint64_t n = chunks > 1 ? chunks * turn.chunk : turn.chunk;
@@ -80,10 +83,7 @@ static int take_turn(uint64_t *first, uint64_t *last) { // the next chunk for th
 	return 1;
 }
 
-static void deal_pieces(uint64_t of) {
-	turn.guided = 0;
-	turn.loop = loops_met++;
-	turn.trip = of;
-	turn.chunk = 1;
-	turn.at = turn.to = 0;
+static uint64_t pieces_agreed(void) { return pile[turn.loop].trip; }
+static void deal_pieces(void) {
+	turn.guided = 0; turn.loop = loops_met++; turn.trip = pieces_wanted; turn.chunk = 1; turn.at = turn.to = 0;
 }
