@@ -9,7 +9,7 @@ net=$(vx network create --name each --json | jq -r .id)
 credential=$(printf none | vx registry-credential create "$registry" --username none --password-stdin --name each --json | jq -r .id)
 mkdir -p work; : > work/each.txt
 workers=$(vx node list --json | jq -r '.. | objects | select(.kind? == "worker") | .name' | sort -u)
-declare -A boot # one after another: virtax 0.1.19 can spoil the disks of a new image that are made at the same moment (its issue 1944)
+declare -A boot # one after another: three at the same moment could not be read once, on virtax 0.1.19
 for w in $workers; do boot[$w]=$(vx disk from-image "$registry/xsbench:1" --architecture "$architecture" --credentials "$credential" --name "each-$w" --json | jq -r .id); vx disk wait "${boot[$w]}" >/dev/null 2>&1; done
 for w in $workers; do (
   machine=$(timeout 90 vx machine create "${boot[$w]}" --name "each-$w" --on "$w" --cpus "$processors" --memory "${MEMORY:-4G}" --net "eth0=$net" --wait --json -- sleep 1000000 | jq -r .id)

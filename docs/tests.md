@@ -196,7 +196,7 @@ Written on 24 December 2026, in the afternoon, before its servers were made. Aft
 
 - The photograph is not the eighth test's, byte for byte: `test/earthrise.sh` adds new noise each time it runs. Within a test it is one file.
 - A server was held against itself first: 61.1 s for the photograph and 60.5 s for XSBench on the one the program ran on. The table has the fastest of the three, each timed twice.
-- XSBench on each server alone did not start at first: virtax could not read the disks of a new image, three of which had been made at the same moment. That looks like its [issue 1944](https://github.com/boxd-sh/virtax/issues/1944), and `each.sh` makes them one after another now.
+- XSBench on each server alone did not start at first: virtax could not read the disks of a new image, three of which had been made at the same moment. We did not find out why. Its [issue 1944](https://github.com/boxd-sh/virtax/issues/1944) is about disks made at the same moment too, but with another message, and servers here had also lost their power. `each.sh` makes them one after another now, and with a new image it ran.
 
 ## Never a wrong answer without a word
 
