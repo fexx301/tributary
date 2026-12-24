@@ -200,7 +200,7 @@ export function serve({ runtime, control, listen, port = 80, log = console.log, 
       const workers = await usable(client, caller.on).catch(() => [caller.on]);
       round.work.push(...Array.from({ length: wanted }, (_, copy) => place(round, copy, 0, workers[copy % workers.length]).catch((error) => log(JSON.stringify({ round: number, failed: `place: ${error.message}` })))));
       await Promise.all(round.work); // until then the old ones are who would ask for the next heir
-      insist(async () => (await Promise.all(copies.map(({ id }) => cleared(client, id)))).every(Boolean));
+      insist(() => forget(client, original, point.id));
     } finally {
       if (heir && !done) await clearOne(client, heir.id).catch(() => {}); // if that fails too, alone() sees to it
       if (!done) heirs.delete(key);
@@ -208,6 +208,15 @@ export function serve({ runtime, control, listen, port = 80, log = console.log, 
   }
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms).unref());
   const insist = async (what) => { while (!(await what().catch(() => false))) await sleep(sweepEvery); };
+  // All that is left of an original that another has taken the place of: copies of any region, also such as its service was clearing
+  // away as it died, which virtax starts again with their server; and points, but for the one that is still needed
+  async function forget(client, original, but) {
+    const copies = (await client.machine.list()).filter(({ name }) => COPY.exec(name ?? "")?.[3] === original);
+    const points = (await client.point.list()).filter((point) => point.of === original && point.id !== but && /^round \d+$/.test(point.name ?? ""));
+    const gone = await Promise.all(copies.map(({ id }) => cleared(client, id)));
+    await Promise.all(points.map((point) => client.point.remove(point)));
+    return gone.every(Boolean);
+  }
   const cleared = (client, id) => clearOne(client, id).then(() => true, (error) => error.failure?.class === "missing");
 
   // An heir whose round this service has not written down: it began again in between, or never heard that it was made. If it is
@@ -227,8 +236,7 @@ export function serve({ runtime, control, listen, port = 80, log = console.log, 
       const stop = ({ id, on }) => client.machine.stop(id, { force: true, wait: true, signal: AbortSignal.timeout(10_000) }).then(() => true, (error) => { if (dead.has(on) || error.failure?.class === "missing") return error.failure?.class === "missing"; throw error; });
       if (!(await Promise.all(before.map(stop))).every(Boolean)) insist(async () => (await Promise.all(before.map(stop))).every(Boolean));
       settled.add(key);
-      insist(async () => (await Promise.all(before.flatMap(({ id }) => copiesOf(machines, id, number)).map(({ id }) => cleared(client, id)))).every(Boolean));
-      await client.point.remove(point);
+      for (const { id } of before) insist(() => forget(client, id));
     } finally { settling.delete(key); }
   }
 

@@ -104,14 +104,17 @@ A copy says every 300 ms that it lives. After 3 seconds of silence, the original
 
 ### When the program's own server dies
 
-With `TRIBUTARY_HEIR=1` the program outlives that as well, while its copies work. The point of the region is in the pool, and in it the original waits for its copies. So when the copies do not reach it any more, and its server is dead or has begun anew, the host service beside one of them starts a machine from that point on its own server. It goes on as the original, inside the same call, with new copies, and does the region again. The old machine is stopped, and kept.
+With `TRIBUTARY_HEIR=1` the program outlives that as well, from its first region on. The point of a region is in the pool, and in it the original waits for its copies. So when a copy does not reach it any more, and its server is dead or has begun anew, the host service beside that copy starts a machine from the point on its own server. It goes on as the original, inside the same call, with new copies, and does that region again. The old machine is stopped, and kept. Between two regions one copy stays on another server, to see it then too.
 
 virtax by itself starts the program from the beginning when its server is back. In our tests on 0.1.19 it could not even do that: the machine's disk was no longer readable after the power cut ([issue 2009](https://github.com/boxd-sh/virtax/issues/2009), which others had already reported).
 
+We cut the power of the program's server at a random moment, and the program went on to the right answer. [How often, and what failed on the way](docs/tests.md#eleventh-test-the-server-dies-at-any-moment).
+
 - **Off unless you ask,** because it puts another machine in the place of yours: with a new id and address, and what it prints is in the new machine's log. Run the program as the machine's own command.
-- **Only in a region.** Between two of them nothing keeps the program.
-- **It is not quick:** some 20 s until virtax calls a server dead, or 15 s without an answer from a machine that is back, and then the region from its start.
-- **A program that ended, or that you stopped or paused, stays so.** But one whose machine you restart yourself in the middle of a region looks as after a power cut, and goes on in another.
+- **It costs time:** 15 to 25 s until it is sure that the server is lost, then what was done since the point. That is one region, or with short ones up to eight.
+- **It costs room:** one idle copy on another server, and its point in the pool.
+- **Not always:** before the first region is under way nothing keeps the program. And about once in a hundred short regions, or once in some minutes, the copy on watch has to go for a second, so that virtax can merge the layers of the program's memory.
+- **A program that ended, or that you stopped or paused, stays so.** But one whose machine you restart yourself looks as after a power cut, and goes on in another.
 - **A server that is only cut off** still has the old program on it until it is back. The two do not meet, and the old one is stopped then.
 
 ## For judges

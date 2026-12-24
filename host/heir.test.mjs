@@ -433,3 +433,16 @@ test("a third server dies in the region: the watch of it stays, and the program 
   await nap(400); const kept = (await w.named(/-copy-/)).map((c) => `${c.name} on ${w.on.get(c.id)}`);
   w.dead.add("one"); await heirAfter(w, w.original); assert.equal(HE(w).length, 1, `gone ${gone}; left ${kept}`); await w.close();
 });
+test("once an heir goes on, all that is left of the old original goes, of whatever region", async () => {
+  const w = await start(); let dying = false; // the first server dies while it clears up after region 8
+  w.before.one = async (call) => { if (dying && ["machine.stop", "machine.remove", "point.remove"].includes(call)) await never; };
+  await region(w, w.original, 7); await region(w, w.original, 8, { end: false }); dying = true;
+  const copies = await w.named(/^round-8-copy-/), said = []; for (const copy of copies) { const [, nth, who] = (await w.ask(copy, "/role?round=8")).split(" "); said.push(`${nth}_${who}_aa_7_5_6`); }
+  await w.ask(w.original, `/done?round=8&secret=aa&pid=7&returned=4&back=5&merged=6&wrong=0&watch=1&copies=${said.join(",")}`);
+  for (const copy of copies) if (w.on.get(copy.id) !== "one") await w.client.machine.stop(copy.id, { force: true, wait: true }), await w.client.machine.remove(copy.id, { disks: "all" });
+  w.dead.add("one"); // with a copy of region 8 on it, and the watch of region 7 elsewhere
+  const heir = await w.wait("an heir", async () => { await asks(w, w.original); return (await w.named(HEIRS))[0]; });
+  await w.wait("its round", async () => (await role(w, heir)) === "original"); await w.copiesOf(heir); w.dead.clear();
+  await w.wait("nothing of the old one", async () => !(await w.named(new RegExp(`-copy-.*-of-${w.original.id}$`))).length && (await points(w)).join() === "round 7");
+  await w.close();
+});
