@@ -1,0 +1,37 @@
+# heir-attacks.sh on two virtual servers of a Mac, virtax 0.1.19. The first run of 'paused' printed FAIL with the right answer: the script took the wrong exit status. It is here again, with that repaired.
+== stopped
+  7 s: runs in mch_cd88b61dd073b7d109d7
+  13 s: stopped by its user
+ok   stopped: nobody made it again; copies left: 0
+== killed
+  7 s: runs in mch_a198d0d4136837711204
+  14 s: the program killed in its machine
+ok   killed: nobody made it again; copies left: 0
+== network
+  8 s: runs in mch_dc935f4a01777c5e65d2
+  14 s: no network for 50 s
+  36 s: heir mch_2be2f6b3b862f448da0c worker-1 running
+  66 s: said: Verification checksum: 930848 (WARNING - INVALID CHECKSUM!)
+ok   network: one new original, the old one is stopped
+== regions
+  8 s: runs in mch_487b1d2f401a5a546c2a
+  27 s: 0 regions merged
+  32 s: cut the power of ubuntu@10.20.0.202
+  48 s: heir mch_aeee941aa125074cc8f7 worker-1 running
+  105 s: said: 30 rounds: 11033277455209988096
+ok   regions: after the cut the new one merged 30 regions in all, 0 at home
+== paused
+  12 s: runs in mch_9bad8c8386734a336f2c
+  20 s: paused
+  60 s: goes on
+  71 s: said: Verification checksum: 930848 (WARNING - INVALID CHECKSUM!)
+ok   paused: the same machine ended it: 1 copies started again
+== twice
+  29 s: alone: Verification checksum: 788558
+  36 s: runs in mch_1b6a2f1e26e4b7491bee
+  46 s: cut the power of ubuntu@10.20.0.202
+  67 s: heir mch_08ab428834a681e3c453 worker-1 running
+  72 s: cut the power of ubuntu@10.20.0.203
+  83 s: heir mch_3bab2d04b956a090362c worker-0 running
+  142 s: said: Verification checksum: 788558 (WARNING - INVALID CHECKSUM!)
+ok   twice: after two cuts
