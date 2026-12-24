@@ -11,7 +11,7 @@
    If two copies changed the same 8 bytes, nobody can say which of them is right. Then nothing at all is applied, and the
    region runs here. That is why agree() looks at everything before apply() writes anything. */
 
-static size_t size_of(const Hello *h) { return h->bytes + h->chunks * sizeof(Chunk) + h->said; } // what it said comes last
+static size_t size_of(const Hello *h) { return h->bytes + h->chunks * sizeof(Chunk) + h->gone * sizeof(void *) + h->said; } // last: what it freed, and what it said
 
 static void *hear(void *of) { // one copy's answer, each on a thread of its own
 	Copy *c = of;

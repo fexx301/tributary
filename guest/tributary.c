@@ -81,8 +81,8 @@ enum { MOST = 16, PORT = 7001, PAGE = 4096, REDUCTIONS = 64, IMAGES = 64, MAPS =
 typedef void Micro(int32_t *, int32_t *, ...);
 enum { ANSWERS, LIVES, WANTS }; // what a copy calls the original for
 typedef struct {
-	uint32_t number, pid, refused, reductions, what;
-	uint64_t secret, chunks, bytes, used, said;
+	uint32_t number, pid, refused, reductions, what, asked;
+	uint64_t secret, chunks, bytes, used, gone, said;
 	double worked;
 	char who[104], why[64];
 } Hello;
@@ -114,7 +114,9 @@ static struct sockaddr_in original;
 // Round_number: names a fork to the host service, new for each region of each program
 static int door = -1, regions, round_number;
 static Copy *heard;                     // in the original, while it folds a reduction
-static int pushed, bound;               // a num_threads or proc_bind clause the program gave for its next region
+static int asked;               // the program knows how many threads there are: from a call, or it set the number itself
+extern void omp_set_num_threads(int);
+static __thread int pushed, bound;               // a num_threads or proc_bind clause the program gave for its next region
 
 #define REAL(name) ({ static __typeof__(&name) real; if (!real) real = (__typeof__(&name))dlsym(RTLD_NEXT, #name); real; })
 #define note(...) do { if (stats) fprintf(stderr, "tributary: " __VA_ARGS__); } while (0)
@@ -161,6 +163,7 @@ static uint64_t pieces_agreed(void);
 static uint64_t rehearsed_path; static __thread uint64_t path; // which loops a thread came to, in turn
 static void met(void *caller) { path = (path ^ (uintptr_t)caller) * 0x9e3779b97f4a7c15 + 1; }
 static struct { Micro *f; void **a; } whole;
+static int threads; // that a region gets in the original, without a clause of its own
 // The region on one thread of a copy: it must come to the loops the rehearsal came to, or some copy left out a share that no
 // other does
 static void followed(int32_t *g, int32_t *b, ...) {
@@ -229,6 +232,7 @@ static void rehearse(Fork *real, void *loc, int n, Micro *f, void **a) { // on o
 	if (memcmp(kept, frame, frames)) tell("a region that writes outside its loops");
 }
 
+static pid_t made[4 * MOST]; static int mades; // the copies of this region that are processes
 static int copy_here(int i) { snprintf(who, sizeof who, "mch_local%d@here", i); return i; }
 
 // This copy's number, or in the original -1; -2 if no copies can be had, and -3 if they could not answer
@@ -256,7 +260,7 @@ static int split(double limit) {
 		original.sin_port = any.sin_port;
 	}
 	if (!local) return machine_fork(round_number, copies, limit);
-	for (int i = 0; i < copies; i++) if (!fork()) return copy_here(i);
+	for (int i = 0; i < copies; i++) if (!(made[mades++] = fork())) return copy_here(i);
 	return -1;
 }
 
@@ -302,7 +306,7 @@ static void hold(int on) {
 // Whether a region is worth a fork is known once it has had one: its copies say how long they worked, and at home it would take
 // as long as all of them together. One that took longer than that with its fork runs at home from then on, and is timed there:
 // when it has grown long enough for a fork to pay, it gets one again.
-typedef struct { Micro *f; double cost; int home, tried; } Habit; // cost: ms that a fork of it took beyond the work
+typedef struct { Micro *f; double cost; int home, tried, refused; } Habit; // cost: ms that a fork of it took beyond the work
 static double learned; // what a fork cost last
 // Before the first: more, the more memory the program has to bring along. Measured: 1.2 s for little, 4 to 6 s for 250 MB
 static double usual(void) {
@@ -314,18 +318,21 @@ static double usual(void) {
 	if (f) fclose(f);
 	return 1200 + held * 4096.0 / 1e6 * 12;
 }
-static Habit habit[256];
+enum { HABITS = 4096 };
+static Habit habit[HABITS];
 static Habit *habit_of(Micro *f) {
-	for (size_t i = 0; i < sizeof habit / sizeof *habit; i++)
-		if (habit[i].f == f || !habit[i].f) return habit[i].f = f, &habit[i];
-	return NULL; // shortcut: with more regions than that, the rest fork each time
+	size_t at = (uintptr_t)f * 0x9e3779b97f4a7c15 >> 52;
+	for (size_t i = 0; i < HABITS; i++, at = (at + 1) % HABITS)
+		if (habit[at].f == f || !habit[at].f) return habit[at].f = f, &habit[at];
+	static Habit rest = {.home = 2, .tried = 1}; // shortcut: with more regions than that, the rest stay here
+	return &rest;
 }
 
 // How long would the region take here? A child of the process tries some of its iterations, on one thread and here and there
 // in the loop, and is thrown away with all it wrote. So a short region, or one that would be refused, does not cost a fork.
 static double loop_began, loop_trip, loop_ran, estimate; static uint64_t trial_at, trial_n = 1;
 static double trial(void *loc, Micro *f, void **a) { // ms, or -REFUSED, or -UNKNOWN
-	int way[2], end = 0; double ms = -UNKNOWN; int32_t g = REAL(__kmpc_global_thread_num)(loc), b = 0;
+	int way[2], end = 0; double ms = -UNKNOWN, said[2]; int32_t g = REAL(__kmpc_global_thread_num)(loc), b = 0;
 	if (pipe2(way, O_CLOEXEC)) return ms;
 	pid_t child = syscall(SYS_clone, 0, 0, 0, 0, 0); // not fork(): libomp would begin anew in it
 	if (!child) {
@@ -343,15 +350,18 @@ static double trial(void *loc, Micro *f, void **a) { // ms, or -REFUSED, or -UNK
 			sum += estimate; n++;
 		}
 		sum /= n;
-		sys(SYS_write, way[1], (long)&sum, sizeof sum, 0, 0, 0);
+		double said[2] = {sum, asked};
+		sys(SYS_write, way[1], (long)said, sizeof said, 0, 0, 0);
 		sys(SYS_exit_group, 0, 0, 0, 0, 0, 0);
 	}
 	close(way[1]);
 	if (child > 0) {
 		struct pollfd wait = {way[0], POLLIN, 0};
 		if (poll(&wait, 1, 1000) == 0) ms = 1e9; // it takes longer than that for a few iterations
-		else if (read(way[0], &ms, sizeof ms) == sizeof ms) ms /= pushed ? pushed : REAL(omp_get_max_threads)();
-		else ms = -UNKNOWN;
+		else if (read(way[0], said, sizeof said) == sizeof said) {
+			ms = said[0] / (pushed ? pushed : REAL(omp_get_max_threads)());
+			asked |= said[1] != 0;
+		}
 		kill(child, SIGKILL);
 		waitpid(child, &end, __WALL);
 		if (ms == -UNKNOWN && WIFEXITED(end) && WEXITSTATUS(end) == REFUSED) ms = -REFUSED;
@@ -365,8 +375,12 @@ typedef struct { Fork *real; void *loc; int n; Micro *f; void **a; double called
 static void run_here(const Region *r) { call(r->real, r->loc, r->n, r->f, r->a); }
 
 static int stays_here(Habit *known, const Region *r) { // whether a fork would not pay, or be refused
-	if (!known->tried++) {
+	static double first, spent; // ms: a program of many regions must not spend its time on trials
+	if (!first) first = r->called;
+	if (!known->tried++ && spent > 500 + (r->called - first) / 20) known->home = 1, known->cost = usual();
+	else if (known->tried == 1) {
 		double ms = trial(r->loc, r->f, r->a), cost = usual();
+		spent += now() - r->called;
 		if (ms == -REFUSED) {
 			known->home = 2; // for good
 			note("a region of this program cannot be shared out, and stays here\n");
@@ -386,6 +400,7 @@ static _Noreturn void be_a_copy(const Region *r) { // from the moment it wakes t
 	part = number + 1;
 	looped = 0;
 	listen_in();
+	if (local) REAL(omp_set_num_threads)(threads); // libomp begins anew in a copy of a process
 	// Libomp starts its threads, and itself in a copy of a process, before it is shut in too
 	call(r->real, r->loc, 0, nothing, r->a);
 	track();
@@ -396,7 +411,9 @@ static _Noreturn void be_a_copy(const Region *r) { // from the moment it wakes t
 	rehearse(r->real, r->loc, r->n, r->f, r->a);
 	double before_loop = now() - rehearsed_at; // ms that a thread needs for what comes before its loop, and again for each piece
 	int each = before_loop * PIECES < 20 ? PIECES : before_loop < 20 ? 20 / before_loop : 1;
-	in_pieces = static_loops == 1 && !other_loops && !folds;
+	// To the program each piece is one thread more. It cannot tell, unless it knows how many there should be
+	in_pieces = static_loops == 1 && !other_loops && !folds && !asked && !pushed;
+	gone_n = 0;
 	pieces_wanted = (uint64_t)each * copies * (pushed ? pushed : REAL(omp_get_max_threads)());
 	if (pushed) REAL(__kmpc_push_num_threads)(r->loc, REAL(__kmpc_global_thread_num)(r->loc), pushed);
 	began = now();
@@ -423,6 +440,7 @@ static const char *answer_the_door(Copy *c) {
 		hang_up(s);
 	} else {
 		of->hello = hello; of->socket = s; of->back = now();
+		asked |= hello.asked;
 		if (hello.refused) { all(s, "k", 1, 1); return of->hello.why; }
 		if (!room_for(size_of(&hello))) return "too little memory for what the copies wrote";
 		most = (struct timeval){5, 0};
@@ -439,7 +457,7 @@ static void start_again(Copy *c, int i, const Region *r) { // from the same poin
 	c[i] = (Copy){.pulse = -1, .socket = -1, .started = now(), .tries = c[i].tries + 1};
 	if (local) {
 		fflush(NULL);
-		if (!fork()) { number = copy_here(i); be_a_copy(r); }
+		if (!(made[mades++] = fork())) { number = copy_here(i); be_a_copy(r); }
 		return;
 	}
 	char text[96], body[64];
@@ -499,6 +517,14 @@ static void pass_on(const Copy *c) { // what a copy said on standard error
 	}
 }
 
+static void free_theirs(const Copy *c) { // what of the original's a copy freed
+	const char *p = c->data + size_of(&c->hello) - c->hello.said - c->hello.gone * sizeof(void *);
+	for (uint64_t i = 0; i < c->hello.gone; i++) {
+		void *block; memcpy(&block, p + i * sizeof block, sizeof block);
+		if (mine(block)) let_go(block);
+	}
+}
+
 // To the host service, which checks it and clears the copies away
 static void report(const Copy *c, double called, double split_at, double heard_at, double done) {
 	char text[3900], body[64];
@@ -524,7 +550,8 @@ __attribute__((noinline)) void __kmpc_fork_call(void *loc, int32_t n, Micro *f, 
 
 	// Does it stay here?
 	if (number >= 0) tell("a region inside a region");
-	if (!copies || in_region || not_now(n)) { run_here(r); return; }
+	if (!copies || in_region || not_now(n)) { run_here(r); pushed = bound = 0; return; }
+	threads = REAL(omp_get_max_threads)(); // and libomp reads what it needs of the system now, not in a copy or a trial
 	static int always = -1;
 	if (always < 0) always = getenv("TRIBUTARY_ALWAYS") != NULL;
 	Habit *known = always || copies < 2 ? NULL : habit_of(f);
@@ -540,7 +567,7 @@ __attribute__((noinline)) void __kmpc_fork_call(void *loc, int32_t n, Micro *f, 
 	// The fork. All copies come out of split() too, each with its number.
 	frame = __builtin_dwarf_cfa();
 	fflush(NULL); // or each copy would hold what was not out yet, and flush it as its own
-	REAL(omp_get_max_threads)(); // libomp reads what it needs of the system now, not in a copy
+	give_back();
 	FILE *random = fopen("/dev/urandom", "rb");
 	if (!random || fread(&secret, sizeof secret, 1, random) != 1) abort();
 	fclose(random);
@@ -575,7 +602,7 @@ __attribute__((noinline)) void __kmpc_fork_call(void *loc, int32_t n, Micro *f, 
 		if (!c[0].hello.reductions) { if (pushed || bound) call(r->real, loc, 0, nothing, a); }
 		else if (!fold_them(r->real, loc, n, f, a)) { fprintf(stderr, "tributary: no memory for a reduction\n"); abort(); }
 		heard = NULL;
-		for (int i = 0; i < copies; i++) pass_on(&c[i]);
+		for (int i = 0; i < copies; i++) pass_on(&c[i]), free_theirs(&c[i]);
 	}
 	double done = now() - r->called, work = 0;
 	note("region %d: %s%s; split %.0f ms, heard all %.0f ms, merged in %.0f ms, done %.0f ms; %zu bytes sent, %zu pages\n",
@@ -590,9 +617,15 @@ __attribute__((noinline)) void __kmpc_fork_call(void *loc, int32_t n, Micro *f, 
 			known->cost);
 	}
 
+	if (known && !why) known->refused = 0;
+	else if (known && number > -2 && strcmp(why, "no copies could be had") && ++known->refused == 2) {
+		known->home = 2;
+		note("region %d: refused twice, so from now on it stays here\n", regions);
+	}
+
 	if (!local && number != -3) report(c, r->called, split_at, heard_at, done);
 	for (int i = 0; i < copies; i++) drop(&c[i]);
-	if (local) while (waitpid(-1, NULL, WNOHANG) > 0);
+	while (mades) if (made[--mades] > 0) kill(made[mades], SIGKILL), waitpid(made[mades], NULL, 0);
 	hold(0);
 	number = -1;
 	if (why) run_here(r); // nothing here has changed, so it can simply run

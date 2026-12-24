@@ -29,7 +29,7 @@ static void track(void) {
 	sigaction(SIGSEGV, &now, &before);
 	used[part] = UP(used[part]); // what this copy allocates begins on a page that is not watched
 	own_from = ARENA + part * PART + used[part];
-	memset(freed, 0, sizeof freed); // and what it frees of that it may use again, but not what the original had freed
+	memset(freed, 0, sizeof freed); memset(near, 0, sizeof near); // and what it frees of that it may use again, but not what the original had freed
 	for (int i = 0; i < images; i++) tracked[tracking++] = image[i];
 	for (int i = 0; i < maps; i++) tracked[tracking++] = map[i];
 	// What earlier copies allocated is anyone's to write now
@@ -161,7 +161,7 @@ static _Noreturn void tell(const char *refused) { // sends what this copy did, o
 			if (sys(SYS_lseek, said_out, 0, SEEK_END, 0, 0, 0) > 0) refused = "standard output written inside a region";
 		}
 	}
-	Hello hello = {.number = number, .pid = getpid(), .refused = refused != NULL, .reductions = reductions, .secret = secret};
+	Hello hello = {.number = number, .pid = getpid(), .refused = refused != NULL, .reductions = reductions, .asked = asked, .secret = secret};
 	snprintf(hello.who, sizeof hello.who, "%s", who);
 	snprintf(hello.why, sizeof hello.why, "%s", refused ? refused : "");
 	char *new_from = ARENA + part * PART + UP(used_before[part]), *new_to = ARENA + part * PART + ((used[part] + 7) & ~7ul);
@@ -176,10 +176,12 @@ static _Noreturn void tell(const char *refused) { // sends what this copy did, o
 		p = q > p ? q : p + PAGE; \
 	}
 #define EACH(run) for (int i = 0; i < tracking; i++) for (char *p = tracked[i].from; p < tracked[i].to;) { char *q = p; while (q < tracked[i].to && written[i][(q - tracked[i].from) / PAGE]) q += PAGE; if (q > p) run; p = q > p ? q : p + PAGE; }
+	if (!refused) give_back(); // what it allocated and freed is blank then, and not sent
 	off_t said = 0;
 	char *text = NULL;
 	if (!refused) {
 		hello.used = (used[part] + 7) & ~7ul;
+		hello.gone = gone_n < GONE ? gone_n : GONE;
 		hello.worked = now() - began - waited;
 		EACH((hello.chunks++, hello.bytes += q - p))
 		NEW((hello.chunks++, hello.bytes += q - p))
@@ -201,6 +203,7 @@ static _Noreturn void tell(const char *refused) { // sends what this copy did, o
 			ok = ok && put(s, frame, frames);
 			Chunk c = {reduction_at, reduction_size};
 			if (reduction) ok = ok && all(s, &c, sizeof c, 1) && all(s, reduction, reduction_size, 1);
+			if (hello.gone) ok = ok && all(s, gone, hello.gone * sizeof *gone, 1);
 			if (hello.said) ok = ok && all(s, text, hello.said, 1);
 		}
 		if (ok && all(s, &heard, 1, 0)) break;

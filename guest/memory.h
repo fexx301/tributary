@@ -21,9 +21,25 @@ static int size_class(size_t size, size_t *room) {
 	*room = steps * step;
 	return 16 + 4 * (top - 10) + (int)steps - 5;
 }
+// The freed blocks of up to 1 KiB are first kept near the thread that freed them: with one list and one lock for all, a program
+// that allocates in every iteration would wait there most of its time.
+enum { NEAR = 64, SMALL = 16, KEPT = 256 };
+static struct { int busy, n[SMALL]; void *freed[SMALL]; } __attribute__((aligned(64))) near[NEAR];
+static void *nearby(int c, void *give) { // takes one of this class or keeps one, and says which; NULL if it could not
+	static int threads_seen; static __thread int at;
+	if (!at) at = 1 + __atomic_fetch_add(&threads_seen, 1, __ATOMIC_RELAXED) % NEAR;
+	typeof(near[0]) *of = &near[at - 1];
+	if (__atomic_exchange_n(&of->busy, 1, __ATOMIC_ACQUIRE)) return NULL;
+	void *got = NULL;
+	if (give && of->n[c] < KEPT) memcpy(give, &of->freed[c], sizeof(void *)), of->freed[c] = got = give, of->n[c]++;
+	else if (!give && (got = of->freed[c])) memcpy(&of->freed[c], got, sizeof(void *)), memset(got, 0, sizeof(void *)), of->n[c]--;
+	__atomic_store_n(&of->busy, 0, __ATOMIC_RELEASE);
+	return got;
+}
 static void *take(size_t size, size_t align) { // new memory is zero; what is used again is not: see calloc
 	size_t room = 0; int c = size <= PART ? size_class(size, &room) : SIZES;
-	char *at = NULL;
+	char *at = c < SMALL && align == 16 ? nearby(c, NULL) : NULL;
+	if (at) { ((size_t *)at)[-1] = size; return at; }
 	pthread_mutex_lock(&arena_lock);
 	if (c < SIZES && align == 16 && (at = freed[c]))
 		memcpy(&freed[c], at, sizeof(void *)), memset(at, 0, sizeof(void *));
@@ -50,9 +66,10 @@ static int is_programs(char *caller) {
 	return copies && !within(caller, runtime, runtimes);
 }
 #define PROGRAMS() is_programs(__builtin_return_address(0))
+enum { LARGE = 256 * PAGE };
 static void *zeroed(char *p, size_t n) { // without touching the pages of a large new piece
 	char *from = (char *)UP((uintptr_t)p), *to = (char *)(((uintptr_t)p + n) & ~(uintptr_t)(PAGE - 1));
-	if (to < from + 16 * PAGE) return memset(p, 0, n); // let_go() gave none back
+	if (to < from + LARGE) return memset(p, 0, n); // let_go() did not blank it
 	memset(p, 0, from - p); memset(to, 0, p + n - to); // the pages between are new, or were given back
 	return p;
 }
@@ -67,12 +84,33 @@ void *calloc(size_t a, size_t b) {
 	void *got = take(n, 16);
 	return got ? zeroed(got, n) : NULL;
 }
-static void let_go(void *p) { // large pieces give their pages back too: a point would keep them, and copies carry them
-	size_t size = ((size_t *)p)[-1], room; int was = errno, c = size_class(size, &room);
+// What a copy frees of the original's: that frees it when it has merged
+enum { GONE = 1 << 20 }; // shortcut: a copy that frees more in one region leaves the rest allocated
+static void *gone[GONE]; static uint64_t gone_n;
+static void blank_out(void *p, size_t least) { // gives back the whole pages in a freed block, if there are so many bytes of them
+	size_t room; size_class(((size_t *)p)[-1], &room);
 	char *from = (char *)UP((uintptr_t)p), *to = (char *)(((uintptr_t)p + room) & ~(uintptr_t)(PAGE - 1));
+	if (to < from + least || to <= from) return;
+	if (syscall(SYS_madvise, from, to - from, MADV_DONTNEED)) memset(from, 0, to - from); // locked, perhaps
+}
+static void give_back(void) { // all pages in freed blocks: a point would keep them, and copies carry them
+	int was = errno;
+	pthread_mutex_lock(&arena_lock);
+	for (int c = SMALL; c < SIZES; c++)
+		for (void *p = freed[c]; p; memcpy(&p, p, sizeof p)) blank_out(p, PAGE);
+	pthread_mutex_unlock(&arena_lock);
+	errno = was;
+}
+static void let_go(void *p) {
+	size_t size = ((size_t *)p)[-1], room; int was = errno, c = size_class(size, &room);
 	// A copy uses again only what it allocated itself: all else the original still has
-	if (number >= 0 && !((char *)p >= own_from && (char *)p < ARENA + (part + 1) * PART)) return;
-	if (to >= from + 16 * PAGE) syscall(SYS_madvise, from, to - from, MADV_DONTNEED);
+	if (number >= 0 && !((char *)p >= own_from && (char *)p < ARENA + (part + 1) * PART)) {
+		uint64_t n = __atomic_fetch_add(&gone_n, 1, __ATOMIC_RELAXED);
+		if (n < GONE) gone[n] = p;
+		return;
+	}
+	if (c < SMALL && nearby(c, p)) return;
+	blank_out(p, LARGE); // and often: a program that uses such a block for a moment in each iteration pays for its pages each time
 	pthread_mutex_lock(&arena_lock);
 	memcpy(p, &freed[c], sizeof(void *)); freed[c] = p;
 	pthread_mutex_unlock(&arena_lock);

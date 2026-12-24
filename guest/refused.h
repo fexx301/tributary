@@ -14,7 +14,10 @@ IN_NO_COPY(void, __kmpc_ordered, (void *l, int32_t g), (l, g), "an ordered loop"
 IN_NO_COPY(void, __kmpc_doacross_init, (void *l, int32_t g, int32_t n, void *d), (l, g, n, d), "a loop whose iterations wait for each other")
 IN_NO_COPY(void *, __kmpc_omp_task_alloc, (void *l, int32_t g, int32_t f, size_t a, size_t b, void *e), (l, g, f, a, b, e), "tasks")
 IN_NO_COPY(void, __kmpc_sections_init, (void *l, int32_t g), (l, g), "sections")
-IN_NO_COPY(void, __kmpc_serialized_parallel, (void *l, int32_t g), (l, g), "a region inside a region")
+void __kmpc_serialized_parallel(void *l, int32_t g) { // a region that runs on one thread, by an if clause; it uses up a num_threads clause
+	if (PROGRAMS()) { if (number >= 0) tell("a region inside a region"); pushed = bound = 0; }
+	REAL(__kmpc_serialized_parallel)(l, g);
+}
 IN_NO_COPY(void, __kmpc_push_num_teams, (void *l, int32_t g, int32_t t, int32_t n), (l, g, t, n), "teams")
 IN_NO_COPY(void, __kmpc_critical, (void *l, int32_t g, void *k), (l, g, k), "a critical section")
 IN_NO_COPY(void, __kmpc_critical_with_hint, (void *l, int32_t g, void *k, uint32_t h), (l, g, k, h), "a critical section")

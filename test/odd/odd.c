@@ -3,13 +3,13 @@
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <unistd.h>
-extern void omp_set_num_threads(int) __attribute__((weak));
 static int first;
 __attribute__((constructor)) static void begin(void) { first = getpid(); }
 void __kmpc_fork_call(void *l, int n, void *f, void *a, void *b, void *c, void *d, void *e, void *g, void *h) {
 	static void (*real)(void *, int, void *, ...);
 	if (!real) real = (void (*)(void *, int, void *, ...))dlsym(RTLD_NEXT, "__kmpc_fork_call");
 	int me = getpid();
-	if (me != first && me % 2) omp_set_num_threads(5);
+	void (*set)(int) = (void (*)(int))dlsym(RTLD_NEXT, "omp_set_num_threads"); // libomp's own: the program did not ask for it
+	if (me != first && me % 2) set(5);
 	real(l, n, f, a, b, c, d, e, g, h);
 }

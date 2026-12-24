@@ -36,8 +36,19 @@ SHARE(int32_t, int32_t) SHARE(uint32_t, int32_t) SHARE(int64_t, int64_t) SHARE(u
 // A region is rehearsed, and its reduction folded, on one thread: it must not see that, or it may take another way through.
 extern int omp_in_parallel(void), omp_get_active_level(void), omp_get_team_size(int);
 static int team(void) { return pushed ? pushed : REAL(omp_get_max_threads)(); }
-int omp_get_num_threads(void) { return (empty() || trying) && PROGRAMS() ? team() : REAL(omp_get_num_threads)(); }
+// Who knows how many threads there are can count on it that no more come by: then no loop is dealt out in pieces
+static void asks(void) {
+	asked = 1;
+	if (number >= 0 && in_pieces && !empty() && !trying) tell("a loop that asks how many threads there are");
+}
+extern int omp_get_num_procs(void), omp_get_thread_limit(void);
+int omp_get_max_threads(void) { if (PROGRAMS()) asks(); return REAL(omp_get_max_threads)(); }
+int omp_get_num_procs(void) { if (PROGRAMS()) asks(); return REAL(omp_get_num_procs)(); }
+int omp_get_thread_limit(void) { if (PROGRAMS()) asks(); return REAL(omp_get_thread_limit)(); }
+void omp_set_num_threads(int n) { if (PROGRAMS()) asks(); REAL(omp_set_num_threads)(n); }
+int omp_get_num_threads(void) { if (PROGRAMS()) asks(); return (empty() || trying) && PROGRAMS() ? team() : REAL(omp_get_num_threads)(); }
 int omp_get_team_size(int level) {
+	if (PROGRAMS()) asks();
 	return (empty() || trying) && PROGRAMS() && level == 1 ? team() : REAL(omp_get_team_size)(level);
 }
 int omp_in_parallel(void) { return (empty() || trying) && PROGRAMS() ? team() > 1 : REAL(omp_in_parallel)(); }
