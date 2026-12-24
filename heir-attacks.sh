@@ -1,5 +1,6 @@
 #!/bin/bash
 # heir-attacks.sh WHAT: one attack on a program that is to outlive its own server: regions, stopped, killed, paused, network or twice.
+# Or long: nothing happens to it, and nothing may pile up or stay.
 # Runs on ctl of a cluster of two workers, on an image heir:1 made from speed.sh's with test/hundred.c built into it as /hundred.
 cd "$(dirname "$0")"; . ./lib.sh; . ~/v/env; R=${REGISTRY:-10.20.0.201:5000}; what=$1; S1=ubuntu@10.20.0.202 S2=ubuntu@10.20.0.203
 from=$(date +%s); at() { echo "  $(($(date +%s) - from)) s: $*"; }
@@ -17,7 +18,8 @@ power_cut() { b=$(timeout 5 ssh -n "$1" cat /proc/sys/kernel/random/boot_id); ti
 right() { ended "$1" "$2" || { at "no end in time"; said "$1" | grep tributary | tail -3 | cut -c1-200; }; got=$(said "$1" | grep -F "$want" | head -1); at "said: ${got:-nothing like: $want}"; [ -n "$got" ]; }
 verdict() { local rc=$1; shift; if [ "$rc" = 0 ]; then echo "ok   $what: $*"; else echo "FAIL $what: $*"; heirs; list | jq -r '.machines[] | "\(.name) \(.phase) \(.wanted) \(.on)"' | cut -c1-120; exit 1; fi; }
 case $what in
-  regions) for _ in $(seq 60); do [ "$(said "$m" | grep -c ': merged')" -ge 6 ] && break; sleep 0.5; done; at "$(said "$m" | grep -c ': merged') regions merged"; copy worker-1; power_cut $S1; heir 90 && right "$h" 200; rc=$?; verdict $rc "after the cut the new one merged $(said "$h" | grep -c ': merged') regions in all, $(said "$h" | grep -c 'ran here') at home";;
+  regions) for _ in $(seq 60); do [ "$(said "$m" | grep -c ': merged')" -ge 6 ] && break; sleep 0.5; done; sleep "${WAIT:-0}"; said "$m" | grep -q ENDED && { echo "NOT TESTED: it had ended"; exit 2; }; at "$(said "$m" | grep -c ': merged') regions merged"; power_cut $S1; heir 90 && right "$h" 250; rc=$?; verdict $rc "after the cut the new one merged $(said "$h" | grep -c ': merged') regions in all, $(said "$h" | grep -c 'ran here') at home";;
+  long) right "$m" 400; rc=$?; n=$(said "$m" | grep -c ': merged'); [ "$n" = "${ROUNDS:-30}" ] || rc=1; sleep 60; left=$(list | jq '[.machines[] | select(.name | test("-copy-"))] | length'); [ "$left" = 0 ] || rc=1; verdict $rc "$n regions merged, $(said "$m" | grep -c 'ran here') at home; copies left a minute later: $left";;
   stopped) copy worker-1; sleep 2; vx machine stop "$m" --force --wait >/dev/null 2>&1; at "stopped by its user"; ! heir 75; rc=$?; left=$(list | jq '[.machines[] | select(.name | test("-copy-"))] | length'); [ "$left" = 0 ] || rc=1; verdict $rc "nobody made it again; copies left: $left";;
   killed) copy worker-1; sleep 2; timeout 10 vx machine exec "$m" --no-terminal -- sh -c 'kill -9 $(pidof loader || pgrep -f XSBench)' ; at "the program killed in its machine"; ! heir 75; rc=$?; left=$(list | jq '[.machines[] | select(.name | test("-copy-"))] | length'); [ "$left" = 0 ] || rc=1; verdict $rc "nobody made it again; copies left: $left";;
   paused) copy worker-1; sleep 2; vx machine pause "$m" --wait >/dev/null 2>&1; at "paused"; ! heir 40; r=$?; vx machine resume "$m" --wait >/dev/null 2>&1 || vx machine start "$m" >/dev/null 2>&1; at "goes on"; [ $r = 0 ] && right "$m" 150 && [ -z "$(heirs)" ]; rc=$?; verdict $rc "the same machine ended it: $(said "$m" | grep -c 'started again') copies started again";;

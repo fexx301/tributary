@@ -204,6 +204,23 @@ Written on 24 December 2026, in the evening, before its servers were made. With 
 
 The rule: G'MIC cleans the photograph on three servers, and the power of the one it runs on is cut in the middle, twice: each time exactly one new original goes on, and the file is the one that G'MIC makes alone. The same four times with XSBench and its checksum. Then `heir-attacks.sh regions` and `twice`. No machine but the old and the new original is left after any of them. It is not a test of speed: how long each takes is only written down.
 
+**Not passed, by one of its parts,** the same evening:
+
+| The power of the program's own server is cut | |
+|---|---|
+| G'MIC and the photograph, twice, and twice more for a film | The file it makes alone, each time. Done 71 and 69 s after the program began; alone it takes 63.1 s |
+| XSBench, four times | Its checksum, each time |
+| `twice`: that server, and then the one it went on on | The right checksum |
+| `regions`: 30 regions of 0.7 s in quick turn | **The program was lost.** The cut came between two regions, when no copy was there to see it |
+
+Exactly one new original went on each time, though two servers had seen the loss. After that a copy stayed on watch between regions, and the test ran again on new servers: XSBench, `twice` and `stopped` passed, and `regions` three times of four. In the fourth the cut came, by the times, as the watch had been taken away for a second, as it was in every eighth region, so that virtax could merge the layers of the original's memory. Now it stays for some regions, while virtax merges what came after it.
+
+## Eleventh test: the server dies at any moment
+
+Written on 24 December 2026, late in the evening, before its servers were made; they are the tenth test's. The library is the one with that last change.
+
+The rule: a program of 60 regions of some 0.7 s loses its server at a moment chosen at random, eight times, and goes on to the right sum each time. The watch still has to go for about a second once in some hundred short regions, so one loss in the eight, at such a moment, would not be a fault; two would be. 150 regions with nothing done to them are all merged, and a minute after the end no copy is left. All six attacks of `heir-attacks.sh`, XSBench twice and the photograph once give the right answer.
+
 ## Never a wrong answer without a word
 
 A region is merged only if the library can vouch for it. Everything else runs in the original, as if the library were not there.
