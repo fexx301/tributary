@@ -29,6 +29,8 @@
 //     asprintf and getline
 //   - a program that is right only with OMP_NUM_THREADS=1, where an iteration can go on from the one before. OpenMP programs
 //     are to be right with any number of threads
+//   - a program that learns how many threads there are from the environment itself, not from OpenMP: each piece of a loop
+//     that is dealt out is to it one thread more
 //   - what else runs on the machine, for the moment between a copy's waking and its stopping all that
 // A sum of floating-point numbers is folded in the order of the copies, which may round differently from libomp's order, as
 // that may from run to run.

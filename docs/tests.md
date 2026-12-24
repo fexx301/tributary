@@ -213,9 +213,20 @@ The last reading was made by somebody who had not written the code. It found 20 
 
 It also wrote 420 programs by script: every type of index, schedule and reduction, nested and repeated loops. Each was run with two and three copies, and all 840 runs are right.
 
-What is left is said at the head of the [library](../guest/tributary.c). The most likely to be met is a program whose answer depends on the number of threads: two copies of four threads are eight.
+A reading on 24 December 2026 was of what had been added that morning, for G'MIC. It found programs 53 to 57, and much that was right but slow:
 
-There are now 126 merge runs, 104 of 52 programs, and 6 with copies that die.
+- **Wrong without a word:** a plain loop is dealt out in pieces, and the region runs anew for each, so to the program every piece is one thread more. One with a place for each thread counted 116 hits of 400 and wrote behind its array. A program that asks for the number of threads, or sets it, gets no pieces now. Two older causes: a `num_threads` clause that its own region had used up came back in the next, and `calloc` took memory for blank that was locked and so had not been given back.
+- **Right only because it crashed first:** with `OMP_DYNAMIC=true` libomp gives fewer threads on a busy machine, and copies with teams of different sizes cut the same loop differently. `test/apart.c` has that now.
+- **Memory:** a copy did not use again what it freed, and sent it. A loop that needs 256 KiB for each of 4,000 iterations sent 1 GB, and now 0.1 MB (`test/lean.c`). What a copy frees of the original's is freed there too now.
+- **Slow at home:** a region that was refused in a copy was forked again at each call, and so was each region after the 256th. A program of 200 regions, each called once, took 12.7 s where it needs 0.34 s alone, and now 0.9 s. Threads that allocate small blocks all the time waited for one lock: 5.1 s where the program alone takes 0.04 s, and now 0.25 s.
+
+Then 570 more programs written by script ran on the library as it is now, 224 of them without any word of the number of threads. All 2,280 runs, with two, three and five copies and with trials, are right, and 11,755 regions were merged in them. These fixes are checked for their answers, and G'MIC takes the same time as before with copies on one server; the runs on three servers above were not repeated.
+
+One thing it found is as it was: a program that frees very many small blocks of one size and then needs others keeps the memory of both.
+
+What is left is said at the head of the [library](../guest/tributary.c). The most likely to be met is a program whose answer depends on the number of threads: two copies of four threads are eight, and a loop in pieces is more.
+
+There are now 142 merge runs, 114 of 57 programs, and 6 with copies that die.
 
 What it still does not see is in the head of [guest/tributary.c](../guest/tributary.c): mainly atomics that read in one iteration what another writes. A sum of floating-point numbers may round differently, as it may from one plain OpenMP run to the next.
 

@@ -96,7 +96,7 @@ The first version passed every test we had. Then we set out to get a wrong answe
 | [Has each thread count itself in a reduction](test/holes/08-work-of-each-thread-in-a-reduction.c) | 1004 | 1009 |
 | [Reads a shared file inside the loop](test/holes/04-reads-a-shared-file.c) | 499500 | 125250 |
 
-Then we did it again, three times. Each time there was more: 27 programs that were wrong, crashed or hung, or came close to it. All 51 are right now, or run at home, and they run at every change to the library, with one more that guards what we have since allowed. We do not claim that there is no other. What it still does not see is under [where it does not help](#where-it-helps-and-where-it-does-not).
+Then we did it again, four times. Each time there was more: 32 programs that were wrong, crashed or hung, or came close to it. All 56 are right now, or run at home, and they run at every change to the library, with one more that guards what we have since allowed. We do not claim that there is no other. What it still does not see is under [where it does not help](#where-it-helps-and-where-it-does-not).
 
 ## A server dies in the middle
 
@@ -108,7 +108,7 @@ A copy says every 300 ms that it lives. After 3 seconds of silence, the original
 |---|---|
 | **What it does with virtax** | [What each part of virtax does here](#what-each-part-of-virtax-does-here), and the [host service](host/service.mjs): points, placement, private networks, `WhoIs` and the control API, in 220 lines |
 | **How hard the problem is** | [guest/merge.h](guest/merge.h), the merge, in 140 lines. Then `__kmpc_fork_call` in [guest/tributary.c](guest/tributary.c): what happens at a loop, from start to end. The head of that file says how to read the rest. [We attacked it](#we-attacked-it) is what makes it hard |
-| **How well it is built** | `test/merge.sh`, `test/holes.sh` and `test/lost.sh`: 236 checks in about two minutes, with no virtax. [docs/tests.md](docs/tests.md) has each rule and the date it was set, and the runs that failed |
+| **How well it is built** | `test/merge.sh`, `test/holes.sh` and `test/lost.sh`: 262 checks in about two minutes, with no virtax. [docs/tests.md](docs/tests.md) has each rule and the date it was set, and the runs that failed |
 | **virtax itself** | [What we ran into](docs/virtax-notes.md): what cost us time and may cost the next person the same |
 
 ## Where it helps, and where it does not
@@ -118,7 +118,8 @@ A copy says every 300 ms that it lives. After 3 seconds of silence, the original
 - **A fast pool.** Each copy on another server brings the machine's memory over from it. With the pool on one cloud disk of 165 MB/s, the same loop took 6.5 s on two servers and 12.2 s on three.
 - Short loops do no harm. Before a loop's first fork, a child of the process tries a few of its iterations: if it is short, or would be refused, it stays at home, until it has grown long enough. A machine is forked 500 times at most, since virtax keeps 64 MiB of its pool for each.
 - Loops that work more than they write. One that filled a gigabyte in 46.2 s took 35.3 s on two servers, and 38.5 s on three.
-- Programs that are right with any number of threads, as OpenMP programs should be. One that counts on having four gets the answer of eight.
+- Programs that are right with any number of threads, as OpenMP programs should be. One that counts on having four gets the answer of eight, or of more.
+- A plain loop whose iterations take unequally long is dealt out in small pieces only if the program never asks how many threads there are, and does not set it. G'MIC sets it unless `OMP_NUM_THREADS` is set, so set that.
 - Regions written for one thread, or where one thread waits for another, run at home. So does all of a program with timers or threads of its own.
 - One such program to a machine. What else runs there is copied too: a copy stops it as soon as it wakes, but not before.
 - Not seen: atomics that read in one iteration what another writes. The [head of the library](guest/tributary.c) lists what else.
@@ -142,7 +143,7 @@ A copy says every 300 ms that it lives. After 3 seconds of silence, the original
 
 | | Needs | What it shows |
 |---|---|---|
-| `test/merge.sh`, `test/holes.sh`, `test/lost.sh` | Linux, `clang`, `libomp-dev` | The merge, the 52 programs, and copies that die, with processes in place of machines. No virtax. About two minutes |
+| `test/merge.sh`, `test/holes.sh`, `test/lost.sh` | Linux, `clang`, `libomp-dev` | The merge, the 57 programs, and copies that die, with processes in place of machines. No virtax. About two minutes |
 | `./programs.sh` | An empty Ubuntu server with KVM and kernel 6.17 or later. It installs virtax, which has no uninstall | XSBench and [smallpt](https://www.kevinbeason.com/smallpt/), unchanged, on copies of a real machine: the same checksum, and the same picture byte for byte |
 | `./test.sh` | The same | 20 forks from inside a function call |
 | `./speed.sh`, `./crash.sh` | Two workers. [cloud/gcp.sh](cloud/gcp.sh) and [mac/](mac) make them | The times above, and the power cut |
