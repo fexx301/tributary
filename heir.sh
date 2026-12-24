@@ -30,10 +30,10 @@ timeout 8 ssh -n -o ConnectTimeout=3 -o ServerAliveInterval=1 -o ServerAliveCoun
 [ "$(up)" != "$boot_id" ] || { echo "NOT PASSED: the server did not lose its power, so nothing was tested"; exit 1; }; at; echo "power cut"
 dead= heir=; for _ in $(seq 400); do
   [ -n "$dead" ] || { vx node list | grep -q '^worker-0 .* dead ' && { dead=1; at; echo "virtax calls the server dead"; }; }
-  heir=$(vx machine list --json | jq -r '.machines[] | select(.name | test("-heir-of-")) | .id' | head -1); [ -n "$heir" ] && break; sleep 0.3; done
+  heir=$(vx machine list --json | jq -r '.machines[] | select(.name | test("-heir-[0-9]+-of-")) | .id' | head -1); [ -n "$heir" ] && break; sleep 0.3; done
 [ -n "$heir" ] || { echo "NOT PASSED: nobody took its place"; exit 1; }; at; echo "it goes on in $heir"
 ended "$heir" || true; at; echo "ended"; said "$heir" > work/heir-said.txt; grep -E "tributary|^took" work/heir-said.txt | tail -5 | cut -c1-200
 for _ in $(seq 60); do [ "$(vx node list | grep -c ' alive ')" -ge "${WORKERS:-2}" ] && break; sleep 2; done; sleep 40; at; echo "the server is back"; vx machine list | cut -c1-150 | tee work/heir-machines.txt
-got=$(sum < work/heir-said.txt); heirs=$(vx machine list --json | jq '[.machines[] | select(.name | test("-heir-of-"))] | length'); phase=$(vx machine get "$old" --json | jq -r .phase)
+got=$(sum < work/heir-said.txt); heirs=$(vx machine list --json | jq '[.machines[] | select(.name | test("-heir-[0-9]+-of-"))] | length'); phase=$(vx machine get "$old" --json | jq -r .phase)
 echo "checksum $got (alone $want), $heirs new original, the old one is $phase"
 [ -n "$want" ] && [ "$got" = "$want" ] && [ "$heirs" = 1 ] && [ "$phase" != running ] && grep -q ': merged' work/heir-said.txt && echo PASSED || { echo "NOT PASSED"; exit 1; }

@@ -233,44 +233,115 @@ test("the worker is asked over its socket, with what the image holds", async () 
     assert.doesNotMatch(said, /ENOENT[^"]*(proto|node_modules)|Cannot find/);
   } finally { rmSync(at, { recursive: true }); }
 });
-for (const how of ["dies", "loses its power and is back", "is back, but the machine there answers nobody"]) test(`the worker of an original ${how}: one new original goes on from the point, with copies that know where it is`, async () => {
+// A machine that was forked in round 7 and then is not reached any more: three workers, with a service beside each
+async function orphaned({ copies: wanted = 2, disks } = {}) {
   const cluster = await control({}), client = await connect({ endpoint: "api.virtax.example", apiKey: "k" });
   const network = await client.network.create({ name: "n" });
-  const original = await client.machine.create({ name: "original", from: await client.image.oci("docker.io/library/busybox:1.37"), devices: [client.machine.device.net({ name: "eth0", network })] });
-  let nodes = await client.node.list(), caller = original;
-  const home = original.on ?? nodes.find((node) => node.kind === "worker").name, list = client.node.list.bind(client.node), machines = client.machine.list.bind(client.machine);
-  const wrapped = new Proxy(client, { get: (of, key) => key === "node" ? { list: async () => nodes } : key === "machine" ? new Proxy(of.machine, { get: (m, k) => k === "fs" ? { readText: async () => { if (!boot) throw new Error("unreachable"); return `${boot}\n`; } } : k === "list" ? async () => (await machines()).map((one) => ({ ...one, on: moved.get(one.id) ?? one.on ?? home })) : typeof m[k] === "function" ? m[k].bind(m) : m[k] }) : typeof of[key] === "function" ? of[key].bind(of) : of[key] });
-  let boot = "first";
-  const moved = new Map(), lines = [], servers = [];
-  const service = async (host) => { // one beside each worker, that knows only what it did itself
-    const server = serve({ control: wrapped, listen: "127.0.0.1", port: 0, host, log: (line) => lines.push(JSON.parse(line)), runtime: { whoIs: async () => caller }, sweepEvery: 50, turnsEvery: 200, silentFor: 300 });
-    server.unref(); await once(server, "listening"); servers.push(server);
-    return async (as, path) => { caller = as; return (await fetch(`http://127.0.0.1:${server.address().port}${path}`)).text(); };
+  const made = await client.machine.create({ name: "original", from: await client.image.oci("docker.io/library/busybox:1.37"), devices: [client.machine.device.net({ name: "eth0", network })] });
+  const world = { client, network, boots: new Map(), dead: new Set(), on: new Map([[made.id, "one"]]), as: new Map(), lines: [], servers: [], asks: {} };
+  const seen = (machine) => ({ ...machine, on: world.on.get(machine.id) ?? machine.on, wanted: machine.wanted, ...world.as.get(machine.id) });
+  const over = (of, changed) => new Proxy(of, { get: (_, key) => changed[key] ?? (typeof of[key] === "function" ? of[key].bind(of) : of[key]) });
+  const wrapped = over(client, {
+    node: { list: async () => ["one", "two", "three"].map((name) => ({ name, kind: "worker", health: world.dead.has(name) ? "dead" : "alive" })) },
+    point: over(client.point, { list: async () => (await client.point.list()).map((point) => (disks ? { ...point, disks } : point)) }),
+    machine: over(client.machine, {
+      list: async () => (await client.machine.list()).map(seen), get: async (id) => seen(await client.machine.get(id)),
+      create: async ({ on, ...rest }) => { const machine = await client.machine.create(rest); world.on.set(machine.id, on); return seen(machine); },
+      fs: { readText: async (id) => { const boot = world.boots.has(id) ? world.boots.get(id) : "first"; if (!boot) throw new Error("unreachable"); return `${boot}\n`; } },
+    }),
+  });
+  for (const host of ["one", "two", "three"]) {
+    let caller;
+    const server = serve({ control: wrapped, listen: "127.0.0.1", port: 0, host, log: (line) => world.lines.push(JSON.parse(line)), runtime: { whoIs: async () => caller }, sweepEvery: 50, turnsEvery: 150, silentFor: 200, endedFor: 200 });
+    server.unref(); await once(server, "listening"); world.servers.push(server);
+    let last = Promise.resolve(); // whoIs answers for the request that is under way
+    world.asks[host] = (machine, path) => (last = last.then(async () => { caller = seen(machine); return (await fetch(`http://127.0.0.1:${server.address().port}${path}`)).text(); }));
+  }
+  world.ask = (machine, path) => world.asks[world.on.get(machine.id)](machine, path);
+  world.named = async (what) => (await client.machine.list()).filter((machine) => what.test(machine.name)).sort((a, b) => (a.id < b.id ? -1 : 1));
+  world.wait = async (what, when) => { for (let k = 0; k < 400; k++) { const got = await when(); if (got) return got; await new Promise((r) => setTimeout(r, 10)); } assert.fail(`never ${what}: ${JSON.stringify(world.lines)}`); };
+  world.orphans = async (original, times = 1) => { // its copies off its worker ask, as often as they do
+    for (let k = 0; k < times; k++) { for (const copy of await world.named(new RegExp(`-of-${original.id}(-at-|$)`))) if (/-copy-/.test(copy.name) && !world.dead.has(world.on.get(copy.id))) await world.ask(copy, `/heir?round=7&copies=${wanted}&boot=first`); await new Promise((r) => setTimeout(r, 30)); }
   };
-  const [first, second] = [await service("one"), await service("two")];
-  const wait = async (what, when) => { for (let i = 0; i < 300; i++) { const got = await when(); if (got) return got; await new Promise((r) => setTimeout(r, 10)); } assert.fail(`never ${what}`); };
-  await first(original, "/fork?round=7&copies=2");
-  await wait("forked", async () => (await first(original, "/role?round=7")) === "original");
-  const copies = await wait("two copies", async () => { const all = (await machines()).filter((m) => /-copy-/.test(m.name)); return all.length === 2 && all; });
-  for (const copy of copies) moved.set(copy.id, "away");
-  const [one, two] = copies.map((copy) => ({ ...copy, on: "away" }));
-  // The worker lives, so the original is only silent: nothing is made
-  assert.equal(await second(one, "/heir?round=7&copies=2&boot=first"), "yes");
-  await new Promise((r) => setTimeout(r, 100));
-  assert.ok(!lines.some((line) => line.heir));
-  nodes = [...nodes.filter((node) => node.name !== home).map((node) => ({ ...node })), { ...nodes.find((node) => node.name === home), health: how === "dies" ? "dead" : "alive" }, { name: "away", kind: "worker", health: "alive" }];
-  boot = how.includes("nobody") ? "" : "second";
-  if (!boot) { await second(one, "/heir?round=7&copies=2&boot=first"); await new Promise((r) => setTimeout(r, 50)); assert.ok(!lines.some((line) => line.heir)); await new Promise((r) => setTimeout(r, 300)); }
-  await Promise.all([second(one, "/heir?round=7&copies=2&boot=first"), second(two, "/heir?round=7&copies=2&boot=first"), second(one, "/heir?round=7&copies=2&boot=first")]); // asked by all, and often
-  const heir = await wait("an heir", async () => (await machines()).find((m) => /-heir-of-/.test(m.name)));
-  await wait("its round", async () => (await second(heir, "/role?round=7")) === "original");
-  assert.equal(lines.filter((line) => line.heir).length, 1);
-  assert.equal(await second(heir, "/fork?round=7&copies=2"), "yes");
-  const own = await wait("copies of its own", async () => { const all = (await machines()).filter((m) => m.name.includes(`-of-${heir.id}`)); return all.length === 2 && all; });
-  const address = (await client.machine.net(heir.id, "eth0")).ip;
-  assert.match(await second(own[0], "/role?round=7"), new RegExp(`^copy \\d ${own[0].id}@two ${address.replaceAll(".", "\\.")}$`));
-  await wait("the old copies gone", async () => !(await machines()).some((m) => copies.some((c) => c.id === m.id)));
-  assert.ok((await machines()).some((m) => m.id === original.id)); // it is the user's: stopped, and kept
-  await wait("the old original stopped", async () => (await client.machine.get(original.id)).phase === "stopped");
-  for (const server of servers) server.close(); await client.close(); await cluster.close();
+  world.copiesOf = (original) => world.wait("its copies", async () => { const all = await world.named(new RegExp(`-copy-.*-of-${original.id}(-at-|$)`)); return all.length === wanted && all; });
+  world.close = async () => { for (const server of world.servers) server.close(); await client.close(); await cluster.close(); };
+  await world.ask(made, `/fork?round=7&copies=${wanted}`);
+  await world.wait("forked", async () => (await world.ask(made, "/role?round=7")) === "original");
+  await world.copiesOf(made);
+  return Object.assign(world, { original: made });
+}
+const HEIRS = /-heir-/;
+
+for (const how of ["dies", "loses its power and is back", "is back, but the machine there answers nobody"]) test(`the worker of an original ${how}: one new original goes on from the point, with copies that know where it is`, async () => {
+  const world = await orphaned({ copies: 3 }), { original, client } = world, before = await world.copiesOf(original);
+  await world.orphans(original, 10); // its machine answers, and is the same: it is only not reached
+  assert.equal((await world.named(HEIRS)).length, 0);
+  assert.ok(before.length);
+  await world.close();
+  const other = await orphaned({ copies: 3 });
+  if (how === "dies") other.dead.add("one"); else other.boots.set(other.original.id, how.includes("nobody") ? "" : "second");
+  await other.orphans(other.original, 1);
+  if (how.includes("nobody")) assert.equal((await other.named(HEIRS)).length, 0); // it may still be starting
+  const [heir] = await other.wait("an heir", async () => { await other.orphans(other.original); const all = await other.named(HEIRS); return all.length && all; });
+  await other.wait("its round", async () => (await other.ask(heir, "/role?round=7")) === "original");
+  assert.equal(await other.ask(heir, "/fork?round=7&copies=3"), "yes");
+  const own = await other.copiesOf(heir), address = (await other.client.machine.net(heir.id, "eth0")).ip;
+  assert.match(await other.ask(own[0], "/role?round=7"), new RegExp(`^copy \\d ${own[0].id}@\\w+ ${address.replaceAll(".", "\\.")}$`));
+  await other.wait("the old copies gone", async () => !(await other.named(new RegExp(`-of-${other.original.id}$`))).some((machine) => /-copy-/.test(machine.name)));
+  await other.wait("the old original stopped", async () => (await other.client.machine.get(other.original.id)).phase === "stopped"); // and kept: it is the user's
+  assert.equal((await other.named(HEIRS)).length, 1);
+  assert.equal((await other.client.point.list()).length, 1);
+  await other.close();
+});
+for (const [what, as] of [["ended, and its machine with it", { phase: "stopped", wanted: "stopped" }], ["is paused by somebody", { phase: "paused", wanted: "paused" }], ["is being moved", { moving: "two" }]]) test(`an original that ${what} is not made again`, async () => {
+  const world = await orphaned();
+  world.boots.set(world.original.id, ""); world.as.set(world.original.id, as); // such a machine answers nobody
+  await world.orphans(world.original, 25);
+  assert.equal((await world.named(HEIRS)).length, 0);
+  const left = (await world.named(/-copy-/)).length;
+  assert.ok(as.wanted === "stopped" ? left === 0 : left === 2, `${left} copies`); // copies of what has ended are cleared away, others wait
+  await world.close();
+});
+test("services that all act at the same moment leave one new original", async () => {
+  for (let k = 0; k < 5; k++) {
+    const world = await orphaned({ copies: 3 });
+    world.dead.add("one");
+    await new Promise((r) => setTimeout(r, 5));
+    await world.orphans(world.original); await new Promise((r) => setTimeout(r, 350)); // each has waited for its turn by now
+    await Promise.all((await world.named(/-copy-/)).filter((copy) => copy.name.endsWith(world.original.id)).filter((copy) => world.on.get(copy.id) !== "one").map((copy) => world.ask(copy, "/heir?round=7&copies=3&boot=first")));
+    await world.wait("one that goes on", async () => { await world.orphans(world.original); return world.lines.some((line) => line.heir); });
+    await new Promise((r) => setTimeout(r, 200));
+    assert.equal((await world.named(HEIRS)).length, 1); assert.equal(world.lines.filter((line) => line.heir).length, 1);
+    await world.close();
+  }
+});
+test("a new original whose worker dies too is followed by another, and the point stays until the last is done", async () => {
+  const world = await orphaned({ copies: 3 });
+  let now = world.original;
+  for (const [nth, worker] of [[1, "one"], [2, undefined]]) {
+    const lost = worker ?? world.on.get(now.id);
+    world.dead.clear(); world.dead.add(lost);
+    const next = await world.wait(`heir ${nth}`, async () => { await world.orphans(now); return (await world.named(new RegExp(`-heir-${nth}-of-${world.original.id}$`)))[0]; });
+    await world.wait("its round", async () => (await world.ask(next, "/role?round=7")) === "original");
+    await world.copiesOf(next); assert.notEqual(world.on.get(next.id), lost);
+    now = next;
+  }
+  assert.equal((await world.client.point.list()).length, 1);
+  await world.close();
+});
+test("a machine with more than its boot disk is not made again without it", async () => {
+  const world = await orphaned({ disks: { boot: "dsk_1", data: "dsk_2" } });
+  world.dead.add("one"); await world.orphans(world.original, 15);
+  assert.equal((await world.named(HEIRS)).length, 0); assert.equal(world.lines.filter((line) => /boot disk/.test(line.failed)).length, 1);
+  await world.close();
+});
+test("a new original whose service has forgotten it goes on alone, once the old one is stopped", async () => {
+  const world = await orphaned(), { original, client } = world;
+  const point = (await client.point.list())[0], disk = await client.disk.copy(point.disks.boot, {}, { wait: true });
+  const heir = await client.machine.create({ name: `round-7-heir-1-of-${original.id}`, from: { kind: point.kind, point: point.id, disk: disk.id }, devices: [client.machine.device.net({ name: "eth0", network: world.network })] });
+  world.on.set(heir.id, "two");
+  assert.equal(await world.ask(heir, "/role?round=7"), "wait");
+  await world.wait("told to go on alone", async () => (await world.ask(heir, "/role?round=7")) === "failed");
+  assert.equal((await client.machine.get(original.id)).phase, "stopped");
+  await world.close();
 });
