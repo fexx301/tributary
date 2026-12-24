@@ -53,7 +53,7 @@ Verification checksum: 952131 (Valid)
 The photograph's times are medians of three from start to end, XSBench's the better of two by its own count, and each server was timed alone twice. The [rules were committed before the runs](docs/tests.md#ninth-test-the-same-after-the-fixes), and the page has the runs that missed them too: the same morning, three servers were no faster with the photograph than one.
 
 - **It is right, or it does nothing.** What the library cannot vouch for runs where it was, as if Tributary were not there.
-- **It survives a server, also the program's own.** Cut the power of either in the middle, and the answer is the same.
+- **It survives a server.** Cut one's power in the middle, and the answer is the same. With `TRIBUTARY_HEIR=1` that can be the program's own.
 - **Nothing in virtax is changed.** It is a [host service](host/service.mjs) of 220 lines and a [library](guest/tributary.c) to preload.
 
 Built for the [virtax holiday hackathon](https://virtax.dev/hackathon/). All of it was written from 23 December 2026 on; there is no earlier code.
