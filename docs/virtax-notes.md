@@ -11,7 +11,7 @@ Notes from building Tributary on virtax 0.1.17 to 0.1.19, 23 December 2026. Most
 6. **`capture` answers before the memory is saved.** It answered here after 7 to 23 ms, and the machine runs on until the save begins. So a program that goes on when it hears of the point may be saved as one that has gone on: in our test every copy then took itself for the original, in 8 of 11 calls. We wait until a copy has woken, or the point is ready.
 7. **A copy on the machine's own worker need not wait for the whole point,** only for its boot disk. On a machine of 256 MiB the last of four copies was asked for 3 to 762 ms before the point was ready, 79 ms at the median of 11 calls. More should be saved the more memory there is; we have not timed that yet.
 
-8. **A point asked for as soon as a machine runs can be refused** with `disk-not-whole`: "the disk was let go by a move that did not finish, and its newest writes were never made whole in the pool". There was one worker, so no machine had been moved. We saw it once, and now ask again after 200 ms.
+8. **A machine that is just starting is often refused a point with `disk-not-whole`,** though nothing is wrong with its disk: 34 of 35 machines, for 22 to 93 ms each. The places of its disk are recorded before the disk is recorded as open. We [reported it](https://github.com/boxd-sh/virtax/issues/2008), with a script that shows it, and ask again until it goes through.
 
 9. **A machine that always has a point, or a copy, can be captured only some 60 times.** Its layers are then never merged, and at 64 virtax takes no more ([issue 1935](https://github.com/boxd-sh/virtax/issues/1935), found by another). It says so in the machine's `waiting`. Leave a moment now and then with neither.
 
