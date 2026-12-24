@@ -6,7 +6,7 @@
 #   REGISTRY FIRST(worker-0's address) ARCHITECTURE PROCESSORS LOOKUPS PAIRS COPIES PROGRAM(another than XSBench, that prints as it does)
 set -euo pipefail
 cd "$(dirname "$0")"
-version=${VIRTAX_VERSION:-0.1.19} registry=${REGISTRY:-10.20.0.201:5000} first=${FIRST:-10.20.0.202} architecture=${ARCHITECTURE:-arm64}
+version=${VIRTAX_VERSION:-0.1.20} registry=${REGISTRY:-10.20.0.201:5000} first=${FIRST:-10.20.0.202} architecture=${ARCHITECTURE:-arm64}
 processors=${PROCESSORS:-4} lookups=${LOOKUPS:-17000000} pairs=${PAIRS:-3} size=${SIZE:-large} modes=${COPIES:-2}
 . ./lib.sh
 . ~/v/env

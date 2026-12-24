@@ -9,6 +9,6 @@
     "test": "node --test --test-timeout=60000 host/*.test.mjs"
   },
   "dependencies": {
-    "virtax": "0.1.19"
+    "virtax": "0.1.20"
   }
 }
