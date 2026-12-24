@@ -30,7 +30,7 @@ grep ' virtax-install-linux-x86_64$' SHA256SUMS | sha256sum -c --quiet
 install -m 755 virtax-install-linux-x86_64 virtax-install
 ./virtax-install init --example single-node >/dev/null
 sed -i "s/^version = \"latest\"/version = \"$version\"/; s/ubuntu@192\.0\.2\.10/$USER@$addr/; s/192\.0\.2\.10/$addr/g; s/^outside = .*/outside = \"$card\"/; s/^size = \"64GiB\"/size = \"${pool}GiB\"/" cluster.toml
-sed -i "s/^\[\[worker\]\]/[[worker]]\nlongest = 32/" cluster.toml # layers of memory before the worker merges them, 8 unless given: after a merge the next point saves all of it again
+sed -i "s/^\[\[worker\]\]/[[worker]]\nlongest = ${LONGEST:-32}/" cluster.toml # layers of memory before the worker merges them, 8 unless given: after a merge the next point saves all of it again
 ./virtax-install up cluster.toml > install.log 2>&1 || { tail -30 install.log; exit 1; }
 curl -fsSL "$base/install-vx.sh" | VIRTAX_VERSION=$version sh >/dev/null
 export PATH="$HOME/.local/bin:$PATH" VIRTAX_API=$addr; VIRTAX_API_KEY=$(cat .virtax-state/api-key); export VIRTAX_API_KEY

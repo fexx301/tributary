@@ -4,10 +4,13 @@
 import { createServer } from "node:http";
 import { hostname } from "node:os";
 
+const FULL = /as many as a region may have/; // what virtax says of a machine whose memory has 64 layers: it takes no point of it then
 const COPY = /^round-(\d+)-copy-(\d+)(?:-try-\d+)?-of-(mch_\w+)$/;
 
-export function serve({ runtime, control, listen, port = 80, log = console.log, host = hostname() }) {
+export function serve({ runtime, control, listen, port = 80, log = console.log, host = hostname(), watchEvery = 1000 }) {
   const rounds = new Map(); // `${original's id} ${round}` -> what is known of that fork
+  const since = new Map(); // a machine's id -> points taken of it since there last was nothing left of any
+  const full = new Map(); // a machine's id -> until when no point is asked for, as it was refused
   const early = new Map(); // a machine's id -> its early point: taken, once that is settled, and over
 
   // Workers that can take a copy, the original's own first.
@@ -23,14 +26,29 @@ export function serve({ runtime, control, listen, port = 80, log = console.log, 
     const { original, wanted, number } = round;
     const at = (what) => (round.steps[what] = Math.round(performance.now() - round.asked));
     await early.get(original)?.taken;
-    await [...rounds.values()].filter((other) => other.original === original && other.finishing).at(-2)?.finishing; // so the copies of finished rounds do not pile up
+    if (full.get(original) > performance.now()) throw new Error("virtax takes no point of this machine for now");
+    // Each point leaves the machine a layer of memory, and virtax merges them only while no point and no copy has them too. So
+    // now and then a round waits for all that earlier ones left; else for all but the last, so that copies do not pile up.
+    const before = [...rounds.values()].filter((other) => other.original === original && other.finishing).map((other) => other.finishing);
+    if ((since.get(original) ?? 0) >= 7) { await Promise.all(before); since.set(original, 0); } else await before.at(-2);
+    since.set(original, (since.get(original) ?? 0) + 1);
     const [{ network }, { on }] = await Promise.all([client.machine.net(original, "eth0"), client.machine.get(original)]);
     const workers = await usable(client, on);
     Object.assign(round, { network, on });
     round.point = await client.machine.capture(original, { name: `round ${number}` });
     at("point taken");
-    round.ready = client.waitForReady(round.point).then(() => { round.taken = true; at("point ready"); });
-    await Promise.all([round.ready, ...Array.from({ length: wanted }, (_, copy) => place(round, copy, 0, workers.length ? workers[copy % workers.length] : undefined))]);
+    const stop = new AbortController();
+    round.signal = stop.signal;
+    round.ready = client.waitForReady(round.point, { signal: stop.signal }).then(() => { round.taken = true; at("point ready"); });
+    const placed = Array.from({ length: wanted }, (_, copy) => place(round, copy, 0, workers.length ? workers[copy % workers.length] : undefined));
+    round.work.push(...placed.map((one) => one.catch(() => {}))); // the first to fail does not end the others
+    const watch = setInterval(async () => {
+      if (round.taken || !FULL.test((await client.machine.get(original).catch(() => ({}))).waiting ?? "")) return;
+      if ((round.refused = (round.refused ?? 0) + 1) < 5) return; // it may be about to merge them
+      full.set(original, performance.now() + 60_000);
+      stop.abort(new Error("the memory of this machine has as many layers as virtax allows"));
+    }, watchEvery);
+    try { await Promise.all([round.ready, ...placed]); } finally { clearInterval(watch); }
     at("copies placed");
   }
 
@@ -52,7 +70,7 @@ export function serve({ runtime, control, listen, port = 80, log = console.log, 
   async function place(round, copy, tried, on) {
     const client = await control;
     const { number, original, point, network } = round;
-    await (on === round.on ? client.waitForReady(await client.disk.get(point.disks.boot)) : round.ready);
+    await (on === round.on ? client.waitForReady(await client.disk.get(point.disks.boot), { signal: round.signal }) : round.ready);
     const disk = await client.disk.copy(point.disks.boot, {}, { wait: true });
     try {
       const machine = await client.machine.create({
@@ -85,7 +103,7 @@ export function serve({ runtime, control, listen, port = 80, log = console.log, 
 
   async function finish(round, asked) {
     const client = await control;
-    await Promise.allSettled(round.work); // a copy still being started would otherwise be left behind
+    for (let seen = 0; seen < round.work.length;) { seen = round.work.length; await Promise.allSettled(round.work); } // a copy still being started would otherwise be left behind
     const { number, original, wanted, steps, made, on } = round;
     const secret = asked.get("secret"), pid = asked.get("pid");
     const copies = (asked.get("copies") ?? "").split(",").filter(Boolean).map((text) => {
@@ -149,7 +167,8 @@ export function serve({ runtime, control, listen, port = 80, log = console.log, 
           if (!(Number.isInteger(wanted) && wanted >= 1 && wanted <= 16)) return say("1 to 16 copies", 400);
           const made = { number, wanted, original: caller.id, asked, steps: {}, made: [], tries: new Set() };
           rounds.set(`${caller.id} ${number}`, made); // for good: a request that comes late must not fork again
-          made.work = [fork(made).catch((error) => { made.failed = true; failed("fork")(error); })];
+          made.work = [];
+          made.work.push(fork(made).catch((error) => { made.failed = true; failed("fork")(error); }));
         }
         return say("yes");
       }

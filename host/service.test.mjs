@@ -93,6 +93,46 @@ test("a copy whose original is gone, and a round from before the service started
   assert.equal(await second.ask(original, "/done?round=2&copies="), "failed"); await count(1, 0);
   first.server.close(); second.server.close(); await client.close(); await cluster.close();
 });
+test("rounds in quick turn leave virtax moments at which nothing is left of any, to merge the layers of memory", async () => {
+  const cluster = await control({});
+  const client = await connect({ endpoint: "api.virtax.example", apiKey: "k" });
+  const network = await client.network.create({ name: "n" });
+  const original = await client.machine.create({ name: "original", from: await client.image.oci("docker.io/library/busybox:1.37"), devices: [client.machine.device.net({ name: "eth0", network })] });
+  const left = []; // machines and points besides the original, as each point is asked for
+  const machine = new Proxy(client.machine, { get: (of, name) => name === "capture" ? async (...given) => { left.push((await client.machine.list()).length - 1 + (await client.point.list()).length); return of.capture(...given); } : typeof of[name] === "function" ? of[name].bind(of) : of[name] });
+  const seen = new Proxy(client, { get: (of, name) => name === "machine" ? machine : typeof of[name] === "function" ? of[name].bind(of) : of[name] });
+  const server = serve({ control: seen, listen: "127.0.0.1", port: 0, log: () => {}, runtime: { whoIs: async () => original } });
+  server.unref(); await once(server, "listening");
+  const ask = async (path) => (await fetch(`http://127.0.0.1:${server.address().port}${path}`)).text();
+  for (let round = 0; round < 24; round++) {
+    await ask(`/fork?round=${round}&copies=2`);
+    let role; for (let i = 0; i < 1000 && (role = await ask(`/role?round=${round}`)) === "wait"; i++) await new Promise((r) => setTimeout(r, 2));
+    assert.equal(role, "original");
+    await ask(`/done?round=${round}&copies=`); // and on at once
+  }
+  assert.equal(left.length, 24);
+  for (let at = 0; at + 8 <= 24; at++) assert(left.slice(at, at + 8).includes(0), `none of 8 rounds from ${at}: ${left}`);
+  server.close(); await client.close(); await cluster.close();
+});
+test("a machine that virtax takes no more points of is told so soon, and is let be for a while", async () => {
+  let asked = 0; const removed = [];
+  const never = (thing, { signal }) => new Promise((_, no) => signal.addEventListener("abort", () => no(signal.reason)));
+  const client = {
+    node: { list: async () => [{ kind: "worker", name: "w" }] }, waitForReady: never, disk: { get: async () => ({}) }, point: { remove: async ({ id }) => removed.push(id) },
+    machine: { net: async () => ({ network: "n" }), get: async () => ({ on: "w", waiting: "its memory on this worker has 64 layers, as many as a region may have, and cannot be frozen once more" }), capture: async () => ({ id: `pnt_${++asked}`, kind: "oci", disks: { boot: "d" } }) },
+  };
+  const server = serve({ control: client, listen: "127.0.0.1", port: 0, log: () => {}, watchEvery: 10, runtime: { whoIs: async () => ({ id: "mch_a", name: "a" }) } });
+  server.unref(); await once(server, "listening");
+  const ask = async (path) => (await fetch(`http://127.0.0.1:${server.address().port}${path}`)).text();
+  for (const round of [1, 2]) {
+    await ask(`/fork?round=${round}&copies=2`);
+    let role; for (let i = 0; i < 200 && (role = await ask(`/role?round=${round}`)) === "wait"; i++) await new Promise((r) => setTimeout(r, 10));
+    assert.equal(role, "failed"); await ask(`/done?round=${round}&copies=`);
+  }
+  for (let i = 0; i < 100 && !removed.length; i++) await new Promise((r) => setTimeout(r, 10));
+  assert.equal(asked, 1); assert.deepEqual(removed, ["pnt_1"]);
+  server.close();
+});
 test("an early point that is refused at first is asked for again", async () => {
   let asked = 0; const lines = [];
   const client = { machine: { capture: async () => { if (++asked < 3) throw new Error("disk-not-whole"); return { id: "p" }; } }, point: { remove: async () => {} } };
@@ -108,7 +148,7 @@ test("the original goes on only once its memory is surely saved: a copy is awake
     let ready, caller = { id: "mch_a", name: "original" };
     const kept = new Promise((r) => (ready = r)), nothing = async () => ({});
     const client = {
-      node: { list: async () => [{ kind: "worker", name: "w" }] }, waitForReady: (thing) => (thing.id === "pnt_1" ? kept : thing),
+      node: { list: async () => [{ kind: "worker", name: "w" }] }, waitForReady: async (thing) => (thing.id === "pnt_1" ? kept : thing),
       machine: { net: async () => ({ network: "n" }), get: async () => ({ on: "w" }), capture: async () => ({ id: "pnt_1", kind: "oci", disks: { boot: "d" } }), create: async () => ({ id: "mch_c" }), device: { net: () => ({}) } },
       disk: { get: nothing, copy: async () => ({ id: "dsk_1" }) },
     };
