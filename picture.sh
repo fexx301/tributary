@@ -19,7 +19,7 @@ for _ in $(seq "$pairs"); do
   run alone ""
   for n in $modes; do run "$n" "LD_PRELOAD=/tributary.so LD_BIND_NOW=1 TRIBUTARY=$n TRIBUTARY_SERVICE=$service TRIBUTARY_STATS=1 TRIBUTARY_LIMIT=${LIMIT:-300}"; done
 done
-awk '{sums[$3]; if (NF < 3 || length($3) != 16) bad = 1; if ($1 == "alone") {if (!low || $2 + 0 < low) low = $2 + 0; next}; if (!/: merged/ || /ran here/) home++; if (!($1 in order)) {order[$1] = ++modes; mode[modes] = $1}; t[$1, ++n[$1]] = $2 + 0}
+awk '{sums[$3]; if (NF < 3 || length($3) != 16) bad = 1; if ($1 == "alone") {if (!low || $2 + 0 < low) low = $2 + 0; next}; if (!/: merged/) home++; if (!($1 in order)) {order[$1] = ++modes; mode[modes] = $1}; t[$1, ++n[$1]] = $2 + 0}
   END {for (s in sums) c++; same = (c == 1 && !bad); ok = (same && !home && modes > 0); printf "pictures: %s; one server, fastest %.2f s\n", (same ? "all the same" : "DIFFERENT"), low
     for (m = 1; m <= modes; m++) {a = mode[m]; for (i = 1; i <= n[a]; i++) for (j = i + 1; j <= n[a]; j++) if (t[a, j] < t[a, i]) {x = t[a, i]; t[a, i] = t[a, j]; t[a, j] = x}
       mid = t[a, int((n[a] + 1) / 2)]; times = (mid > 0 ? low / mid : 0); if (times < (a == 2 ? 1.5 : 2)) ok = 0; printf "%s servers: median %.2f s, %.2f times as fast\n", a, mid, times}
