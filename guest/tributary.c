@@ -579,6 +579,8 @@ static int take_turn(uint64_t *first, uint64_t *last) { // the next chunk for th
 	return 1;
 }
 
+static void deal_pieces(uint64_t of) { turn.guided = 0; turn.loop = loops_met++; turn.trip = of; turn.chunk = 1; turn.at = turn.to = 0; }
+
 /* In the original: the merge. */
 
 static size_t size_of(const Hello *h) { return h->bytes + h->chunks * sizeof(Chunk) + h->said; } // what it said comes last
@@ -696,15 +698,30 @@ static void call(Fork *to, void *loc, int n, Micro *f, void **a) {
 }
 static void nothing(int32_t *g, int32_t *b, ...) {}
 
+// A static loop gives each thread one stretch of iterations, and a program may count on that: what it keeps for itself goes
+// from one to the next. But some stretches take longer, and then all wait for one thread. So if such a loop is all there is in
+// the region, it is cut into many stretches, and the whole region is run anew for each, as one more thread would run it.
+enum { PIECES = 16 }; // for each thread of each copy
+static int static_loops, other_loops, folds;
+static __thread uint64_t piece, piece_of;
+static int take_turn(uint64_t *first, uint64_t *last);
+static void deal_pieces(uint64_t of);
 static uint64_t rehearsed_path; static __thread uint64_t path; // which loops a thread came to, in turn
 static void met(void *caller) { path = (path ^ (uintptr_t)caller) * 0x9e3779b97f4a7c15 + 1; }
 static struct { Micro *f; void **a; } whole;
 static void followed(int32_t *g, int32_t *b, ...) { // the region on one thread of a copy: it must come to the loops the rehearsal came to, or some copy left out a share that no other does
 	void **a = whole.a;
-	path = 0;
+	int pieces = !rehearsing && static_loops == 1 && !other_loops && !folds;
+	uint64_t of = (uint64_t)PIECES * copies * REAL(omp_get_num_threads)(), last;
+	if (pieces) deal_pieces(of);
+	do {
+		if (pieces) { if (!take_turn(&piece, &last)) break; piece_of = of; }
+		path = 0;
 	((void (*)(int32_t *, int32_t *, ...))whole.f)(g, b, SOME(0), SOME(64), SOME(128), SOME(192));
+		if (!rehearsing && path != rehearsed_path) tell("a region whose loops depend on what its loops find");
+	} while (pieces);
+	piece_of = 0;
 	if (rehearsing) rehearsed_path = path;
-	else if (path != rehearsed_path) tell("a region whose loops depend on what its loops find");
 }
 
 void __kmpc_push_num_threads(void *l, int32_t g, int32_t n) { if (copies && PROGRAMS()) pushed = n; REAL(__kmpc_push_num_threads)(l, g, n); }
@@ -973,16 +990,16 @@ as_a_copy:
 static int empty(void) { return phantom || rehearsing; }
 static int sharing(void) { return number >= 0 || phantom; }
 
-static uint64_t cut(uint64_t trip, int n) { // where the share of copy n begins: at a multiple of 8 if there are many, so that small numbers side by side in 8 bytes stay with one copy
-	uint64_t at = (__uint128_t)trip * n / copies;
-	return n < copies && trip >= 512ul * copies ? at & ~7ul : at;
+static uint64_t cut(uint64_t trip, uint64_t n, uint64_t of) { // where share n of so many begins: at a multiple of 8 if there are many, so that small numbers side by side in 8 bytes stay with one copy
+	uint64_t at = (__uint128_t)trip * n / of;
+	return n < of && trip >= 512ul * copies ? at & ~7ul : at;
 }
 #define SHARE(T, S) static int share_##T(T *from, T *to, S step) { /* 0 when it holds the loop's last iteration */ \
 	looped = 1; \
 	if (empty()) { *from = step > 0; *to = step > 0 ? 0 : 1; return 1; } \
 	if (step > 0 ? *to < *from : *to > *from) return 0; \
 	uint64_t trip = step > 0 ? ((uint64_t)*to - (uint64_t)*from) / (uint64_t)step + 1 : ((uint64_t)*from - (uint64_t)*to) / (uint64_t)-(int64_t)step + 1; \
-	uint64_t first = cut(trip, number), end = cut(trip, number + 1); \
+	uint64_t first = cut(trip, piece_of ? piece : number, piece_of ? piece_of : copies), end = cut(trip, (piece_of ? piece : number) + 1, piece_of ? piece_of : copies); \
 	T start = *from; \
 	if (first == end) { *from = step > 0; *to = step > 0 ? 0 : 1; return 1; } \
 	*from = start + (T)(first * (uint64_t)(int64_t)step); *to = start + (T)((end - 1) * (uint64_t)(int64_t)step); \
@@ -1005,6 +1022,7 @@ static __thread int not_last;
 		if (number >= 0 && (kind & ~MARKS) >= ORDERED) tell("an ordered loop"); \
 		int plain = kind & ~MARKS; \
 		if (sharing()) met(__builtin_return_address(0)); \
+		other_loops += rehearsing; \
 		turn.on = number >= 0 && !empty() && (plain == DYNAMIC || plain == GUIDED); \
 		if (turn.on) { \
 			if (loops_met == DEALT) tell("more loops than it deals out"); \
@@ -1027,6 +1045,7 @@ static __thread int not_last;
 	void __kmpc_for_static_init_##N(void *l, int32_t g, int32_t kind, int32_t *last, T *from, T *to, S *stride, S step, S chunk) { \
 		int plain = kind & ~MARKS; \
 		if (sharing()) met(__builtin_return_address(0)); \
+		if (rehearsing) { if (plain == STATIC) static_loops++; else other_loops++; } \
 		if (number >= 0 && !empty() && plain == CHUNKED) { /* the program steps from chunk to chunk itself, to the end of the whole loop: deal the chunks to the threads of all copies */ \
 			__int128 trip = step > 0 ? (*to < *from ? 0 : ((__int128)*to - *from) / step + 1) : (*to > *from ? 0 : ((__int128)*from - *to) / -(__int128)step + 1); \
 			if (chunk < 1) chunk = 1; \
@@ -1039,6 +1058,11 @@ static __thread int not_last;
 			*from += (T)(me * size * step); *to = *from + (T)((size - 1) * step); *stride = (S)(threads * size * step); \
 			return; } \
 		if (number >= 0 && plain != STATIC && plain != CHUNKED) tell("a kind of static loop it does not know"); \
+		if (piece_of) { /* a stretch of this thread's own, not to be shared out again */ \
+			const T bound = *to; int more = share_##T(from, to, step); \
+			if (last) *last = !more; \
+			if (stride) *stride = (S)(bound - *from); \
+			return; } \
 		int cut = sharing() ? share_##T(from, to, step) : 0; \
 		REAL(__kmpc_for_static_init_##N)(l, g, kind, last, from, to, stride, step, chunk); \
 		if (cut && last) *last = 0; }
@@ -1063,7 +1087,7 @@ __attribute__((noinline)) static int32_t reduce(int32_t got, int32_t n, void *da
 	if (got != 1) return got;
 	static Fold *rehearsed; // the one the original comes to, which has no iterations either
 	if (reductions || n > REDUCTIONS || (rehearsing && rehearsed)) tell("more than one reduction in a region");
-	if (rehearsing) rehearsed = fold;
+	if (rehearsing) rehearsed = fold, folds = 1;
 	else if (fold != rehearsed) tell("a reduction that its loops choose");
 	char *at = (char *)((uintptr_t)__builtin_frame_address(0) & ~15ul);
 	for (int i = 0; i < n; i++) if ((char *)ours[i] < at || (char *)ours[i] >= frame) tell("a reduction off the main thread's stack, or of an array of its own length");
