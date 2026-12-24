@@ -123,6 +123,7 @@ enum { VARIABLES = 256 };
 static void call(Fork *to, void *loc, int n, Micro *f, void **a) {
 	to(loc, n, f, SOME(0), SOME(64), SOME(128), SOME(192));
 }
+static double setting(const char *name, double usual) { const char *given = getenv(name); return given ? atoi(given) : usual; }
 static void nothing(int32_t *g, int32_t *b, ...) {}
 
 // A static loop gives each thread one stretch of iterations, and a program may count on that: what it keeps for itself goes
@@ -301,133 +302,187 @@ static double trial(void *loc, Micro *f, void **a) { // ms, or -REFUSED, or -UNK
 	return ms;
 }
 
-__attribute__((noinline)) void __kmpc_fork_call(void *loc, int32_t n, Micro *f, ...) {
-	Fork *real = (Fork *)REAL(__kmpc_fork_call);
-	if (n > VARIABLES) { fprintf(stderr, "tributary: a region with %d shared variables\n", n); abort(); } // shortcut: more than libomp's own Fortran limit, and never met
-	void *a[VARIABLES] = {0};
-	va_list given; va_start(given, f);
-	for (int i = 0; i < n; i++) a[i] = va_arg(given, void *);
-	va_end(given);
-	if (number >= 0) tell("a region inside a region");
-	if (!copies || in_region || not_now(n)) {
-		call(real, loc, n, f, a);
-		return;
-	}
+typedef struct { Fork *real; void *loc; int n; Micro *f; void **a; double called; } Region; // one call of a region, and when it was made
+static void run_here(const Region *r) { call(r->real, r->loc, r->n, r->f, r->a); }
 
-	double called = now();
-	static int always = -1;
-	if (always < 0) always = getenv("TRIBUTARY_ALWAYS") != NULL;
-	Habit *known = always || copies < 2 ? NULL : habit_of(f);
-	if (known && !known->tried++) {
-		double ms = trial(loc, f, a), cost = usual();
-		if (ms == -REFUSED || (ms >= 0 && ms * (copies - 1) / copies < cost)) {
-			known->home = ms < 0 ? 2 : 1; known->cost = cost;
-			if (ms < 0) note("a region of this program cannot be shared out, and stays here\n"); else note("a region of this program takes about %.0f ms, and a fork about %.0f ms: it stays here\n", ms, cost);
+static int stays_here(Habit *known, const Region *r) { // whether a fork would not pay, or be refused
+	if (!known->tried++) {
+		double ms = trial(r->loc, r->f, r->a), cost = usual();
+		if (ms == -REFUSED) {
+			known->home = 2; // for good
+			note("a region of this program cannot be shared out, and stays here\n");
+		} else if (ms >= 0 && ms * (copies - 1) / copies < cost) {
+			known->home = 1; known->cost = cost;
+			note("a region of this program takes about %.0f ms, and a fork about %.0f ms: it stays here\n", ms, cost);
 		}
 	}
-	if (known && known->home) {
-		in_region = 1;
-		call(real, loc, n, f, a);
-		in_region = pushed = bound = 0;
-		if (known->home == 1 && now() - called > 1.2 * known->cost * copies / (copies - 1)) known->home = 0;
+	return known->home;
+}
+
+static _Noreturn void be_a_copy(const Region *r) { // from the moment it wakes to its answer
+	if (!local) kill(-1, SIGSTOP); // what else ran on the machine was copied too, and must not do its work twice
+	hang_up(door);
+	pthread_t pulse;
+	pthread_create(&pulse, NULL, live, NULL);
+	part = number + 1;
+	looped = 0;
+	listen_in();
+	call(r->real, r->loc, 0, nothing, r->a); // libomp starts its threads, and itself in a copy of a process, before it is shut in too
+	track();
+	static char open[64];
+	errno = 0;
+	if (!shut_in()) { snprintf(open, sizeof open, "no way to shut it in (error %d)", errno); tell(open); }
+	rehearse(r->real, r->loc, r->n, r->f, r->a);
+	if (pushed) REAL(__kmpc_push_num_threads)(r->loc, REAL(__kmpc_global_thread_num)(r->loc), pushed);
+	began = now();
+	call(r->real, r->loc, 0, followed, r->a);
+	tell(NULL);
+}
+
+static const char *answer_the_door(Copy *c) { // a copy calls: that it lives, for more work, or with its answer. Says why the region has to run here, if it has to
+	int s = accept4(door, NULL, NULL, SOCK_CLOEXEC);
+	struct timeval most = {0, 500000}; // one that calls and says nothing must not keep the others waiting: a copy calls again
+	setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &most, sizeof most);
+	Hello hello;
+	Copy *of = NULL;
+	if (all(s, &hello, sizeof hello, 0) && hello.secret == secret && hello.number < (uint32_t)copies) of = &c[hello.number];
+	if (of && hello.what == WANTS) {
+		deal(s, hello.number);
+		hang_up(s);
+	} else if (of && hello.what == LIVES) {
+		if (of->pulse >= 0) hang_up(of->pulse);
+		of->pulse = s; of->last = now();
+	} else if (!of || of->state != WAITED_FOR) { // from a region that is over, or late with what another has answered: let it end
+		all(s, "k", 1, 1);
+		hang_up(s);
+	} else {
+		of->hello = hello; of->socket = s; of->back = now();
+		if (hello.refused) { all(s, "k", 1, 1); return of->hello.why; }
+		if (!room_for(size_of(&hello))) return "too little memory for what the copies wrote";
+		most = (struct timeval){5, 0};
+		setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &most, sizeof most);
+		of->state = SENDING;
+		pthread_create(&of->thread, NULL, hear, of);
+	}
+	return NULL;
+}
+
+static void start_again(Copy *c, int i, const Region *r) { // from the same point, so it does the very same
+	note("copy %d is lost, %.0f ms after the call; started again\n", i, now() - r->called);
+	drop(&c[i]);
+	c[i] = (Copy){.pulse = -1, .socket = -1, .started = now(), .tries = c[i].tries + 1};
+	if (local) {
+		fflush(NULL);
+		if (!fork()) { number = copy_here(i); be_a_copy(r); }
 		return;
 	}
-	frame = __builtin_dwarf_cfa();
-	fflush(NULL); // or each copy would hold what was not out yet, and flush it as its own
-	REAL(omp_get_max_threads)(); // libomp reads what it needs of the system now, not in a copy
-	in_region = 1;
-	FILE *random = fopen("/dev/urandom", "rb");
-	if (!random || fread(&secret, sizeof secret, 1, random) != 1) abort();
-	fclose(random);
-	round_number = secret >> 34; // not a count: a second program on this machine would begin at 0 again, and be told that fork was made
-	double limit = 1e3 * (getenv("TRIBUTARY_LIMIT") ? atoi(getenv("TRIBUTARY_LIMIT")) : 900), lost = getenv("TRIBUTARY_LOST") ? atoi(getenv("TRIBUTARY_LOST")) : 3000;
-	hold(1);
-	number = split(limit);
-as_a_copy:
-	if (number >= 0) {
-		if (!local) kill(-1, SIGSTOP); // what else ran on the machine was copied too, and must not do its work twice
-		hang_up(door);
-		pthread_t pulse;
-		pthread_create(&pulse, NULL, live, NULL);
-		part = number + 1;
-		looped = 0;
-		listen_in();
-		call(real, loc, 0, nothing, a); // libomp starts its threads, and itself in a copy of a process, before it is shut in too
-		track();
-		static char open[64];
-		errno = 0;
-		if (!shut_in()) { snprintf(open, sizeof open, "no way to shut it in (error %d)", errno); tell(open); }
-		rehearse(real, loc, n, f, a);
-		if (pushed) REAL(__kmpc_push_num_threads)(loc, REAL(__kmpc_global_thread_num)(loc), pushed);
-		began = now();
-		call(real, loc, 0, followed, a);
-		tell(NULL);
-	}
-	const char *why = number == -2 ? "no copies could be had" : number == -3 ? "no way to listen for the copies" : NULL;
-	double split_at = now() - called;
-	Copy *c = __libc_calloc(copies, sizeof *c);
-	for (int i = 0; i < copies; i++) c[i].pulse = c[i].socket = -1, c[i].started = now();
-	double checked = now();
-	givens = 0; memset(dealt, 0, sizeof dealt);
-	for (int here = 0, again = 0; !why && here < copies;) {
+	char text[96], body[64];
+	snprintf(text, sizeof text, "/again?round=%d&number=%d&try=%d", round_number, i, c[i].tries);
+	until(text, body, sizeof body, 10000);
+}
+
+static const char *hear_all(Copy *c, const Region *r, double limit) { // waits until each number has answered. Says why the region has to run here, if it has to
+	double lost = setting("TRIBUTARY_LOST", 3000), checked = now();
+	const char *why = NULL;
+	for (int here = 0, again = 0; here < copies;) {
 		struct pollfd wait[MOST + 1] = {{.fd = door, .events = POLLIN}};
 		for (int i = 0; i < copies; i++) wait[i + 1] = (struct pollfd){.fd = c[i].pulse, .events = POLLIN};
 		poll(wait, copies + 1, 200);
-		if (now() - called > limit) { why = "the copies did not answer in time"; break; }
+		if (now() - r->called > limit) return "the copies did not answer in time";
 		for (int i = 0; i < copies; i++) if (c[i].pulse >= 0 && wait[i + 1].revents) {
 			char some[64];
 			if (recv(c[i].pulse, some, sizeof some, MSG_DONTWAIT) > 0) c[i].last = now();
 			else { hang_up(c[i].pulse); c[i].pulse = -1; c[i].last = now() - lost + 500; } // closed: it has half a second to be back
 		}
-		if (wait[0].revents) {
-			int s = accept4(door, NULL, NULL, SOCK_CLOEXEC);
-			struct timeval most = {0, 500000}; // one that calls and says nothing must not keep the others waiting: a copy calls again
-			setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &most, sizeof most);
-			Hello hello;
-			Copy *of = NULL;
-			if (all(s, &hello, sizeof hello, 0) && hello.secret == secret && hello.number < (uint32_t)copies) of = &c[hello.number];
-			if (of && hello.what == WANTS) { deal(s, hello.number); hang_up(s); }
-			else if (of && hello.what == LIVES) { if (of->pulse >= 0) hang_up(of->pulse); of->pulse = s; of->last = now(); }
-			else if (!of || of->state != WAITED_FOR) { all(s, "k", 1, 1); hang_up(s); } // from a region that is over, or late with what another has answered: let it end
-			else {
-				of->hello = hello; of->socket = s; of->back = now();
-				if (hello.refused) { why = of->hello.why; all(s, "k", 1, 1); break; }
-				if (!room_for(size_of(&hello))) { why = "too little memory for what the copies wrote"; break; }
-				most = (struct timeval){5, 0};
-				setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &most, sizeof most);
-				of->state = SENDING;
-				pthread_create(&of->thread, NULL, hear, of);
-			}
-		}
-		here = 0;
+		if (wait[0].revents && (why = answer_the_door(c))) return why;
+
 		int silent = 0;
 		for (int i = 0; i < copies; i++) silent += c[i].state == WAITED_FOR && !c[i].last && !c[i].tries;
-		if (silent && !local && now() - checked > 1000) { // it went on as soon as its point was taken: the copies may yet turn out not to come
+		if (silent && !local && now() - checked > 1000) { // the original went on as soon as its point was taken: the copies may yet turn out not to come
 			char text[64], body[160];
 			checked = now();
 			snprintf(text, sizeof text, "/role?round=%d", round_number);
-			if (ask(text, body, sizeof body) >= 0 && !strcmp(body, "failed")) { why = "no copies could be had"; break; }
+			if (ask(text, body, sizeof body) >= 0 && !strcmp(body, "failed")) return "no copies could be had";
 		}
+
+		here = 0;
 		for (int i = 0; i < copies; i++) {
 			int state = __atomic_load_n(&c[i].state, __ATOMIC_ACQUIRE);
 			if (state == HERE) { here++; continue; }
 			if (state == SENDING) continue;
 			double quiet = now() - (c[i].last ? c[i].last : c[i].started);
 			if (state == WAITED_FOR && quiet < (c[i].last ? lost : lost + 20000)) continue; // a machine takes a while to start
-			if (++again > 2 * copies + 2) { why = "copies keep breaking off"; break; }
-			note("copy %d is lost, %.0f ms after the call; started again\n", i, now() - called);
-			drop(&c[i]);
-			c[i] = (Copy){.pulse = -1, .socket = -1, .started = now(), .tries = c[i].tries + 1};
-			if (local) { fflush(NULL); if (!fork()) { number = copy_here(i); goto as_a_copy; } }
-			else {
-				char text[96], body[64];
-				snprintf(text, sizeof text, "/again?round=%d&number=%d&try=%d", round_number, i, c[i].tries);
-				until(text, body, sizeof body, 10000);
-			}
+			if (++again > 2 * copies + 2) return "copies keep breaking off";
+			start_again(c, i, r);
 		}
 	}
+	return NULL;
+}
+
+static void pass_on(const Copy *c) { // what a copy said on standard error
+	for (size_t at = 0; at < c->hello.said;) {
+		ssize_t wrote = write(2, c->data + size_of(&c->hello) - c->hello.said + at, c->hello.said - at);
+		if (wrote <= 0) break;
+		at += wrote;
+	}
+}
+
+static void report(const Copy *c, double called, double split_at, double heard_at, double done) { // to the host service, which checks it and clears the copies away
+	char text[3900], body[64];
+	int at = snprintf(text, sizeof text, "/done?round=%d&secret=%016llx&pid=%d&returned=%.0f&back=%.0f&merged=%.0f&wrong=0&copies=",
+		round_number, (unsigned long long)secret, getpid(), split_at, heard_at, done);
+	for (int i = 0; i < copies; i++) if (c[i].state == HERE) at += snprintf(text + at, sizeof text - at, "%d_%s_%016llx_%d_%.0f_%.0f,",
+		i, c[i].hello.who, (unsigned long long)c[i].hello.secret, c[i].hello.pid, c[i].back - called, c[i].merged - called);
+	until(text, body, sizeof body, 10000); // a service that is gone holds nothing up
+}
+
+// Where a program built with Clang comes to at each parallel region.
+__attribute__((noinline)) void __kmpc_fork_call(void *loc, int32_t n, Micro *f, ...) {
+	if (n > VARIABLES) { fprintf(stderr, "tributary: a region with %d shared variables\n", n); abort(); } // shortcut: more than libomp's own Fortran limit, and never met
+	void *a[VARIABLES] = {0};
+	va_list given; va_start(given, f);
+	for (int i = 0; i < n; i++) a[i] = va_arg(given, void *);
+	va_end(given);
+	const Region region = {(Fork *)REAL(__kmpc_fork_call), loc, n, f, a, now()}, *r = &region;
+
+	// Does it stay here?
+	if (number >= 0) tell("a region inside a region");
+	if (!copies || in_region || not_now(n)) { run_here(r); return; }
+	static int always = -1;
+	if (always < 0) always = getenv("TRIBUTARY_ALWAYS") != NULL;
+	Habit *known = always || copies < 2 ? NULL : habit_of(f);
+	in_region = 1;
+	if (known && stays_here(known, r)) {
+		double from = now();
+		run_here(r);
+		if (known->home == 1 && now() - from > 1.2 * known->cost * copies / (copies - 1)) known->home = 0;
+		in_region = pushed = bound = 0;
+		return;
+	}
+
+	// The fork. All copies come out of split() too, each with its number.
+	frame = __builtin_dwarf_cfa();
+	fflush(NULL); // or each copy would hold what was not out yet, and flush it as its own
+	REAL(omp_get_max_threads)(); // libomp reads what it needs of the system now, not in a copy
+	FILE *random = fopen("/dev/urandom", "rb");
+	if (!random || fread(&secret, sizeof secret, 1, random) != 1) abort();
+	fclose(random);
+	round_number = secret >> 34; // not a count: a second program on this machine would begin at 0 again, and be told that fork was made
+	givens = 0; memset(dealt, 0, sizeof dealt);
+	hold(1);
+	double limit = 1e3 * setting("TRIBUTARY_LIMIT", 900);
+	number = split(limit);
+	if (number >= 0) be_a_copy(r);
+
+	// The original waits: its memory stays what every copy started from.
+	double split_at = now() - r->called;
+	Copy *c = __libc_calloc(copies, sizeof *c);
+	for (int i = 0; i < copies; i++) c[i].pulse = c[i].socket = -1, c[i].started = now();
+	const char *why = number == -2 ? "no copies could be had" : number == -3 ? "no way to listen for the copies" : hear_all(c, r, limit);
 	for (int i = 0; i < copies; i++) if (c[i].thread) { pthread_join(c[i].thread, NULL); c[i].thread = 0; }
-	double heard_at = now() - called;
+	double heard_at = now() - r->called;
+
+	// The merge: all of it, or nothing.
 	size_t pages = 0, sent = 0;
 	for (int i = 0; i < copies && !why; i++) if (c[i].hello.reductions != c[0].hello.reductions) why = "copies that reduced different things";
 	double merging = now();
@@ -435,37 +490,31 @@ as_a_copy:
 	merging = now() - merging;
 	if (!why) {
 		heard = c;
-		if (c[0].hello.reductions) { if (!fold_them(real, loc, n, f, a)) { fprintf(stderr, "tributary: no memory for a reduction\n"); abort(); } }
-		else if (pushed || bound) call(real, loc, 0, nothing, a); // libomp keeps a clause for the next region it sees
+		if (!c[0].hello.reductions) { if (pushed || bound) call(r->real, loc, 0, nothing, a); } // libomp keeps a clause for the next region it sees
+		else if (!fold_them(r->real, loc, n, f, a)) { fprintf(stderr, "tributary: no memory for a reduction\n"); abort(); }
 		heard = NULL;
+		for (int i = 0; i < copies; i++) pass_on(&c[i]);
 	}
-	double done = now() - called;
-	if (!why) for (int i = 0; i < copies; i++) for (size_t at = 0; at < c[i].hello.said;) {
-		ssize_t wrote = write(2, c[i].data + size_of(&c[i].hello) - c[i].hello.said + at, c[i].hello.said - at);
-		if (wrote <= 0) break;
-		at += wrote;
-	}
-	note("region %d: %s%s; split %.0f ms, heard all %.0f ms, merged in %.0f ms, done %.0f ms; %zu bytes sent, %zu pages\n", regions, why ? "ran here: " : "merged", why ? why : "", split_at, heard_at, merging, done, sent, pages);
-	double work = 0;
+	double done = now() - r->called, work = 0;
+	note("region %d: %s%s; split %.0f ms, heard all %.0f ms, merged in %.0f ms, done %.0f ms; %zu bytes sent, %zu pages\n",
+		regions, why ? "ran here: " : "merged", why ? why : "", split_at, heard_at, merging, done, sent, pages);
+
+	// Did it pay?
 	for (int i = 0; i < copies; i++) work += c[i].hello.worked;
 	if (!why && copies > 1) learned = done - work / copies;
 	if (known && !why && done > work) {
-		known->home = 1; known->cost = done - work / copies;
+		known->home = 1; known->cost = learned;
 		note("region %d: from now on it runs here, where it takes about %.0f ms, and a fork costs %.0f ms\n", regions, work, known->cost);
 	}
-	if (!local && number != -3) {
-		char text[3900], body[64];
-		int at = snprintf(text, sizeof text, "/done?round=%d&secret=%016llx&pid=%d&returned=%.0f&back=%.0f&merged=%.0f&wrong=0&copies=", round_number, (unsigned long long)secret, getpid(), split_at, heard_at, done);
-		for (int i = 0; i < copies; i++) if (c[i].state == HERE) at += snprintf(text + at, sizeof text - at, "%d_%s_%016llx_%d_%.0f_%.0f,", i, c[i].hello.who, (unsigned long long)c[i].hello.secret, c[i].hello.pid, c[i].back - called, c[i].merged - called);
-		until(text, body, sizeof body, 10000); // a service that is gone holds nothing up
-	}
+
+	if (!local && number != -3) report(c, r->called, split_at, heard_at, done);
 	for (int i = 0; i < copies; i++) drop(&c[i]);
 	if (local) while (waitpid(-1, NULL, WNOHANG) > 0);
+	hold(0);
+	number = -1;
+	if (why) run_here(r); // nothing here has changed, so it can simply run
 	__libc_free(c);
 	regions++;
-	number = -1;
-	hold(0);
-	if (why) call(real, loc, n, f, a); // nothing here has changed, so it can simply run
 	in_region = pushed = bound = 0;
 }
 
