@@ -1,0 +1,6 @@
+alone 60.581 952131 
+2 31.837 952131 region 0: merged; split 514 ms, heard all 31811 ms, merged in 4 ms, done 31818 ms; 32416 bytes sent, 4 pages
+3 21.681 952131 region 0: merged; split 565 ms, heard all 21667 ms, merged in 2 ms, done 21671 ms; 47472 bytes sent, 3 pages
+alone 60.455 952131 
+2 31.820 952131 region 0: merged; split 495 ms, heard all 31808 ms, merged in 2 ms, done 31813 ms; 30112 bytes sent, 2 pages
+3 22.127 952131 region 0: merged; split 504 ms, heard all 22111 ms, merged in 2 ms, done 22116 ms; 49392 bytes sent, 6 pages

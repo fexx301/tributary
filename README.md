@@ -26,31 +26,31 @@ A program that needs more processors than its server has two bad options. It can
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/timeline-dark.svg">
-  <img alt="Timeline of one run of XSBench: 21.0 seconds on three servers with Tributary, 53.7 on the fastest of them without" src="docs/assets/timeline-light.svg" width="100%">
+  <img alt="Timeline of one run of XSBench: 21.7 seconds on three servers with Tributary, 56.1 on the fastest of them without" src="docs/assets/timeline-light.svg" width="100%">
 </picture>
 
 The program is not rebuilt and not told:
 
 ```console
 $ TRIBUTARY=3 LD_PRELOAD=/tributary.so LD_BIND_NOW=1 ./XSBench -t 8 -m event -s large -G nuclide
-Runtime:     21.019 seconds                       # 53.709 without the first three words
+Runtime:     21.681 seconds                       # 56.133 without the first three words
 Verification checksum: 952131 (Valid)
 ```
 
 <sub>Shortened: the path to its libraries is left out, and `KMP_AFFINITY=disabled`, which both runs had, since libomp 21 stops at an assertion of its own as it reads the processors of an x86-64 virtax machine.</sub>
 
-**2.5 times as fast on three servers as on the fastest of them,** with everything counted: the point, the copies' start, their work, sending it back and the merge.
+**2.6 times as fast on three servers as on the fastest of them,** with everything counted: the point, the copies' start, their work, sending it back and the merge.
 
 <p align="center"><img alt="The Earth over the edge of the Moon's shadow, on the left full of noise, on the right clean" src="docs/assets/earthrise.png" width="100%"></p>
 <p align="center"><sub>A part of <a href="https://commons.wikimedia.org/wiki/File:NASA-Apollo8-Dec24-Earthrise.jpg">Earthrise</a>, taken by Bill Anders of Apollo 8 on 24 December 1968, with noise added by us; and cleaned on three servers by <a href="https://gmic.eu">G'MIC</a>, the image processor behind plug-ins for GIMP and Krita, unchanged. The same file as from one server, byte for byte.</sub></p>
 
 | Unchanged program | The fastest server alone | Two servers | Three |
 |---|---|---|---|
-| G'MIC cleans a photograph | 60.1 s | 40.2 s | **30.0 s**, the same file |
-| The same, and **the power of one server cut** in the middle | 60.1 s | | **42.4 s**, the same file |
-| XSBench, neutron transport | 53.3 s | 29.4 s | **21.0 s**, the same checksum |
+| G'MIC cleans a photograph | 60.7 s | 42.9 s | **31.3 s**, the same file |
+| The same, and **the power of one server cut** in the middle | 60.7 s | | **43.9 s**, the same file |
+| XSBench, neutron transport | 56.1 s | 31.8 s | **21.7 s**, the same checksum |
 
-The photograph's times are medians of three from start to end, XSBench's the better of two by its own count, and each server was timed alone twice. The [rules were committed before the runs](docs/tests.md#eighth-test-the-photograph-again), and the page has the runs that missed them too: that morning, three servers were no faster with the photograph than one.
+The photograph's times are medians of three from start to end, XSBench's the better of two by its own count, and each server was timed alone twice. The [rules were committed before the runs](docs/tests.md#ninth-test-the-same-after-the-fixes), and the page has the runs that missed them too: the same morning, three servers were no faster with the photograph than one.
 
 - **It is right, or it does nothing.** What the library cannot vouch for runs where it was, as if Tributary were not there.
 - **It survives a server.** Cut one's power in the middle of the loop, and the answer is the same.
@@ -100,7 +100,7 @@ Then we did it again, four times. Each time there was more: 32 programs that wer
 
 ## A server dies in the middle
 
-A copy says every 300 ms that it lives. After 3 seconds of silence, the original has it started again from the same point, on a server that did not lose it. The original has not changed while it waited, so the new copy does the very same work. We cut the power of one of three servers while G'MIC worked on the photograph. The file was [the same](docs/tests.md#eighth-test-the-photograph-again), after 42.4 s; one server without Tributary takes 60.1 s. The original's own server is not covered. If the program itself is ended in the middle, its copies notice within 30 seconds and have themselves removed.
+A copy says every 300 ms that it lives. After 3 seconds of silence, the original has it started again from the same point, on a server that did not lose it. The original has not changed while it waited, so the new copy does the very same work. We cut the power of one of three servers while G'MIC worked on the photograph. The file was [the same](docs/tests.md#ninth-test-the-same-after-the-fixes), after 43.9 s; one server without Tributary takes 60.7 s. The original's own server is not covered. If the program itself is ended in the middle, its copies notice within 30 seconds and have themselves removed.
 
 ## For judges
 

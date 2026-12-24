@@ -1,0 +1,13 @@
+# The photograph on three servers: the library before the fixes (a78a493), after them (86e1cec) and with the last change (fe2b41c)
+before 30.84 240205157debb035 region 0: merged; split 786 ms, heard all 23563 ms, merged in 718 ms, done 24280 ms; 89860080 bytes sent, 21941 pages
+after 36.09 240205157debb035 region 0: merged; split 821 ms, heard all 29794 ms, merged in 629 ms, done 30423 ms; 83846592 bytes sent, 20472 pages
+fixed 31.22 240205157debb035 region 0: merged; split 880 ms, heard all 24834 ms, merged in 674 ms, done 25508 ms; 86483808 bytes sent, 21117 pages
+fixed 32.82 240205157debb035 region 0: merged; split 914 ms, heard all 26443 ms, merged in 859 ms, done 27303 ms; 98098880 bytes sent, 23954 pages
+before 31.32 240205157debb035 region 0: merged; split 891 ms, heard all 25519 ms, merged in 754 ms, done 26273 ms; 94241600 bytes sent, 23012 pages
+after 32.11 240205157debb035 region 0: merged; split 913 ms, heard all 26776 ms, merged in 703 ms, done 27479 ms; 90606864 bytes sent, 22125 pages
+after 34.29 240205157debb035 region 0: merged; split 934 ms, heard all 29077 ms, merged in 643 ms, done 29720 ms; 84807360 bytes sent, 20709 pages
+fixed 30.04 240205157debb035 region 0: merged; split 842 ms, heard all 24892 ms, merged in 703 ms, done 25595 ms; 89266192 bytes sent, 21796 pages
+before 29.65 240205157debb035 region 0: merged; split 829 ms, heard all 24456 ms, merged in 769 ms, done 25225 ms; 94213344 bytes sent, 23004 pages
+fixed 30.83 240205157debb035 region 0: merged; split 837 ms, heard all 25647 ms, merged in 805 ms, done 26452 ms; 94757168 bytes sent, 23138 pages
+after 33.09 240205157debb035 region 0: merged; split 902 ms, heard all 28049 ms, merged in 634 ms, done 28682 ms; 85224144 bytes sent, 20811 pages
+before 31.10 240205157debb035 region 0: merged; split 930 ms, heard all 25774 ms, merged in 701 ms, done 26475 ms; 92814384 bytes sent, 22662 pages

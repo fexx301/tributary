@@ -1,0 +1,6 @@
+worker-0 try 1: 62.68 s from start to end (its own count: 60.189)
+worker-0 try 2: 60.82 s from start to end (its own count: 60.000)
+worker-1 try 1: 61.90 s from start to end (its own count: 59.432)
+worker-1 try 2: 60.61 s from start to end (its own count: 59.802)
+worker-2 try 1: 59.05 s from start to end (its own count: 56.575)
+worker-2 try 2: 56.93 s from start to end (its own count: 56.133)

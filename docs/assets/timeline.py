@@ -2,9 +2,10 @@
 """Draws timeline-light.svg and timeline-dark.svg from a recorded run on three servers, the first of two, to scale."""
 import json, pathlib
 here = pathlib.Path(__file__).parent
-run = here / "../../results/2026-12-24-photograph-again"
+run = here / "../../results/2026-12-24-after-the-fixes/last"
 rows = [line.split() for line in (run / "xsbench.txt").read_text().splitlines()]
-alone, three = float(rows[0][1]), float(rows[2][1])
+alone = min(float(l.split("its own count: ")[1].rstrip(")\n")) for l in (run / "each-server-alone-xsbench.txt").open()) # the fastest server's
+three = float(rows[2][1])
 region = json.loads((run / "xsbench-regions.jsonl").read_text().splitlines()[1])
 placed = region["steps"]["point ready"] / 1000
 asked = [region["steps"][f"copy {i} asked for"] / 1000 for i in range(3)]
@@ -32,7 +33,7 @@ for name, ink, soft, line, paper, main, share, wait in (
     text(x(0) + 4, 50, "point", 12, main, 600)
     text(x(three) + 10, 76, f"merged, and on it goes: {three:.1f} s", 14, main, 600)
     o.append(f'<path d="M16 276H{W - 16}" stroke="{line}"/>')
-    for y, who, what, t in ((302, "Without", "server 1, the fastest", alone),):
+    for y, who, what, t in ((302, "Without", "server 3, the fastest", alone),):
         text(16, y + 10, who, 14, ink, 600); text(16, y + 28, what, 13, soft)
         bar(0, t, y, soft); text(x(0) + 12, y + 20, "the same program on all 8 processors", 13, paper, 500); text(x(t) - 10, y + 20, f"{t:.1f} s", 14, paper, 600, "end")
     text(16, 394, "One recorded run of XSBench, to scale: three n2-standard-8 servers, Google Cloud, 24 December 2026.", 12, soft)

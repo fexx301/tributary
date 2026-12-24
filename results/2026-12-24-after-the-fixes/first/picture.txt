@@ -1,0 +1,9 @@
+alone 62.44 240205157debb035 
+2 44.26 240205157debb035 region 0: merged, done 37727 ms
+3 33.29 240205157debb035 region 0: merged, done 28211 ms
+alone 61.43 240205157debb035 
+2 43.43 240205157debb035 region 0: merged, done 37739 ms
+3 32.72 240205157debb035 region 0: merged, done 27511 ms
+alone 61.26 240205157debb035 
+2 43.37 240205157debb035 region 0: merged, done 38895 ms
+3 35.42 240205157debb035 region 0: merged, done 30525 ms

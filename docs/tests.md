@@ -186,6 +186,18 @@ The rule is the seventh's: the same file in every run, three servers at least 1.
 
 Written on 24 December 2026, in the afternoon, before its servers were made. After the eighth test the library changed: three programs that had got a wrong answer are right now, and some that were slow are not ([the reading of 24 December](#never-a-wrong-answer-without-a-word)). None of that was for speed, and none of it should cost any here. The servers, the programs and the rule are the eighth's: the same file in every run, three servers at least 1.5 times as fast as the fastest of them alone; a server's power cut in the middle, with the same file; and XSBench at least 1.9 times as fast. What it gives is written here either way.
 
+**Passed, all three, but the photograph took longer:** 33.3 s on three servers, where the eighth test took 30.0 s. So the library from before the fixes, the one after them and one with a change ran by turns on these same servers, four times each: 31.0, 33.7 and 31.0 s at the median. One of the fixes was the reason. Threads that set up much before a loop got fewer pieces of it, and the limit was 20 ms for a loop of any length; the photograph's was cut into 144 pieces and not 384. Now it is a fiftieth of the time the loop takes. The test was run once more with that, and passed. [The records](../results/2026-12-24-after-the-fixes) of both and of the comparison:
+
+| | The fastest server alone | Two | Three | |
+|---|---|---|---|---|
+| The photograph | 60.7 s | 41.2, **42.9**, 43.2 s | 31.2, **31.3**, 31.8 s | 1.4 and **1.9 times**, the same file in all |
+| One of three servers cut | | | 43.9 s | The same file |
+| XSBench | 56.1 s | 31.8, 31.8 s | 21.7, 22.1 s | 1.8 and **2.6 times**, the same checksum in all |
+
+- The photograph is not the eighth test's, byte for byte: `test/earthrise.sh` adds new noise each time it runs. Within a test it is one file.
+- A server was held against itself first: 61.1 s for the photograph and 60.5 s for XSBench on the one the program ran on. The table has the fastest of the three, each timed twice.
+- XSBench on each server alone did not start at first: virtax could not read the disks of a new image, three of which had been made at the same moment. That looks like its [issue 1944](https://github.com/boxd-sh/virtax/issues/1944), and `each.sh` makes them one after another now.
+
 ## Never a wrong answer without a word
 
 A region is merged only if the library can vouch for it. Everything else runs in the original, as if the library were not there.
@@ -224,7 +236,7 @@ A reading on 24 December 2026 was of what had been added that morning, for G'MIC
 - **Memory:** a copy did not use again what it freed, and sent it. A loop that needs 256 KiB for each of 4,000 iterations sent 1 GB, and now 0.1 MB (`test/lean.c`). What a copy frees of the original's is freed there too now.
 - **Slow at home:** a region that was refused in a copy was forked again at each call, and so was each region after the 256th. A program of 200 regions, each called once, took 12.7 s where it needs 0.34 s alone, and now 0.9 s. Threads that allocate small blocks all the time waited for one lock: 5.1 s where the program alone takes 0.04 s, and now 0.25 s.
 
-Then 570 more programs written by script ran on the library as it is now, 224 of them without any word of the number of threads. All 2,280 runs, with two, three and five copies and with trials, are right, and 11,755 regions were merged in them. These fixes are checked for their answers, and G'MIC takes the same time as before with copies on one server; the runs on three servers above were not repeated.
+Then 570 more programs written by script ran on the library as it is now, 224 of them without any word of the number of threads. All 2,280 runs, with two, three and five copies and with trials, are right, and 11,755 regions were merged in them. These fixes are checked for their answers, and for their speed on three servers in the [ninth test](#ninth-test-the-same-after-the-fixes).
 
 One thing it found is as it was: a program that frees very many small blocks of one size and then needs others keeps the memory of both.
 
@@ -253,7 +265,7 @@ A copy tells the original every 300 ms that it lives. When one falls silent for 
 - the two files are the same, byte for byte;
 - it comes to five loops, all different. Each got a fork then and was merged, though four took less than 0.6 s of work: since the eighth test those stay at home. The one that compares each patch of the picture with those around it is where the time goes.
 
-How fast it is on several servers is in the [seventh](#seventh-test-a-photograph) and the [eighth test](#eighth-test-the-photograph-again).
+How fast it is on several servers is in the [seventh](#seventh-test-a-photograph), the [eighth](#eighth-test-the-photograph-again) and the [ninth test](#ninth-test-the-same-after-the-fixes).
 
 One thing had to change in the library for it. Each thread makes itself some memory before the loop, and that was taken for a write outside the loops. It is none, as long as no other thread is told where that memory is: program 52 tells, and runs at home.
 
