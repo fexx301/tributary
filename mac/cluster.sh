@@ -6,7 +6,7 @@ nqn=nqn.2026-12.tributary:pool nguid=5f0c1c9e8a7b4c1d9e2f3a4b5c6d7e8f # as in po
 arch=$(uname -m); case $arch in aarch64) node_arch=arm64;; x86_64) node_arch=x64;; esac
 mkdir -p ~/v && cd ~/v
 echo "== tools"
-sudo apt-get update -qq; sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq docker.io jq gcc libc6-dev clang libomp-dev git >/dev/null
+sudo apt-get update -qq; sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq docker.io jq gcc libc6-dev clang libomp-dev libpng-dev libjpeg-turbo-progs git >/dev/null
 node=$(curl -fsSL https://nodejs.org/dist/latest-v24.x/SHASUMS256.txt | grep "linux-$node_arch.tar.gz\$"); file=${node##* }
 [ -f "$file" ] || curl -fsSLO "https://nodejs.org/dist/latest-v24.x/$file"; echo "$node" | sha256sum -c --quiet
 sudo tar -xzf "$file" -C /usr/local --strip-components=1

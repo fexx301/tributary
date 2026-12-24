@@ -145,6 +145,15 @@ So the fifth test is run again with one change: the pool lies on two NVMe disks 
 - **The gigabyte** gains little. A copy's first write to a page has to bring over what was there, all that was written comes back, and 1 GB is merged in 2 to 4 s. The program alone got slower too after the first points were taken of its machine.
 - **Short work pays now:** 6.0 s on one server, 4.1 s on two and 4.0 s on three. In the fifth test it was 5.3, 6.5 and 12.2 s.
 
+## Seventh test: a photograph
+
+Written on 24 December 2026, before its servers were made: three workers and a pool on NVMe, as in the sixth test. The photograph is [Earthrise](https://commons.wikimedia.org/wiki/File:NASA-Apollo8-Dec24-Earthrise.jpg), which Bill Anders of Apollo 8 took on this day in 1968, at 2400 by 2400 with noise added to it. [G'MIC](#a-program-that-people-use), unchanged, takes the noise out, with settings for about a minute on one server.
+
+- **The file is the same in every run,** byte for byte: alone, on two servers and on three, three times each by turns.
+- **Each server is timed alone,** twice, and the fastest of them is what counts. Three servers are at least 1.5 times as fast. That is less than was asked of XSBench: reading the picture, writing it and four short loops are one server's work, or cost a fork.
+- **The power of one of three servers cut** while it works: the same file, and the original never restarted.
+- **XSBench once more,** as the library has changed: three servers at least 1.9 times as fast as the fastest of them, every checksum the same.
+
 ## Never a wrong answer without a word
 
 A region is merged only if the library can vouch for it. Everything else runs in the original, as if the library were not there.
