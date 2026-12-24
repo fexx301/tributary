@@ -1,0 +1,5 @@
+│ Creating machine mch_1f92a4e5b85fdaa001a3
+  2 s: runs in mch_1f92a4e5b85fdaa001a3
+  142 s: said: 150 rounds: 15737149658536214528
+ok   long: 150 regions merged, 0 at home; copies left a minute later: 0
+rc 0

@@ -221,6 +221,24 @@ Written on 24 December 2026, late in the evening, before its servers were made; 
 
 The rule: a program of 60 regions of some 0.7 s loses its server at a moment chosen at random, eight times, and goes on to the right sum each time. The watch still has to go for about a second once in some hundred short regions, so one loss in the eight, at such a moment, would not be a fault; two would be. 150 regions with nothing done to them are all merged, and a minute after the end no copy is left. All six attacks of `heir-attacks.sh`, XSBench twice and the photograph once give the right answer.
 
+**Passed,** the same night. [The records](../results/2026-12-24-any-moment).
+
+| | |
+|---|---|
+| The power cut at a random moment, after 6 to 32 of 60 regions | **8 of 8** went on, and gave the right sum |
+| 150 regions with nothing done to them | All merged, 0.9 s for one from the 20th to the last; no copy left |
+| `twice`, `network`, `paused`, `stopped`, `killed` | As they should. The first run of `long` ran another program by a mistake in the script, and tested nothing |
+| XSBench twice, the photograph once | The checksum, and the same file |
+
+**Then it changed again.** While that test ran, somebody who had not written it read the code for the watch, and found eight faults with tests that fail: the watch and a copy of a later region could both make a new original, the watch could be cleared away with the others of its region, and a new original had none in its first. Those are repaired, and the tests are in `host/heir.test.mjs`. So the attacks were made once more, on the same servers, on what had come of it:
+
+| After the reading | |
+|---|---|
+| At a random moment, five times; `twice`, `stopped`, `paused`, `network`, `killed`; XSBench | All right |
+| The photograph | The same file, but **not passed:** two copies of earlier regions were left. Their server had died while it was clearing them away, and virtax started one again with it |
+
+Now all that is left of the old original goes, whatever region it is from. That is the library as it is, and it ran in the servers' last quarter of an hour: the photograph twice, two cuts at random moments, `twice` and `stopped`. **All passed, and nothing was left.** `network`, `paused`, `killed`, XSBench and the 150 regions were not repeated after this last change, which only touches what is cleared away once a new original goes on.
+
 ## Never a wrong answer without a word
 
 A region is merged only if the library can vouch for it. Everything else runs in the original, as if the library were not there.
@@ -285,7 +303,7 @@ A copy tells the original every 300 ms that it lives. When one falls silent for 
 | Its user pauses it for 40 s | Nothing was made. The same machine ended it |
 | Its user stops the machine; the program is killed in it | Nothing was made, and the copies were cleared away |
 
-  Which machine may be made again, and that never two go on, is in `host/heir.test.mjs`: 28 tests with three servers, on virtax's own simulated cluster. The first version passed ours. A reader who had not written it then found eleven faults: two originals could go on, one failed call could lose the program for good, and the old machine could be left to start again. Ten are repaired, and the eleventh, a machine that its user restarts, is in the README. GitHub's slower runners had found another before: services that all acted at once undid each other's work.
+  Which machine may be made again, and that never two go on, is in `host/heir.test.mjs`: 51 tests with three servers, on virtax's own simulated cluster. The first version passed ours. A reader who had not written it then found eleven faults: two originals could go on, one failed call could lose the program for good, and the old machine could be left to start again. Ten are repaired, and the eleventh, a machine that its user restarts, is in the README. GitHub's slower runners had found another before: services that all acted at once undid each other's work.
 
   Three things of our own said "ok" or "FAIL" wrongly on the way: a test script that took the wrong exit status, one that did not see that no power had been cut, and a server left with an older version of the host service.
 

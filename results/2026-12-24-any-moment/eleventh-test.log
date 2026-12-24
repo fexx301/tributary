@@ -1,0 +1,163 @@
+21:13:47 cluster rc 0: worker-2  worker   x86-64        10.20.0.204  serving     included   alive   f4b34be023851dd2  5-9
+2a2c3b6fb7dd920db49b29ceeaaa8d69b8ae3b085c7c4242de6cda4b7e342f81  guest/tributary.c
+e4c2146883a9b0b3731ac71abb9448f6432f6883adeede0b80137c8380c56d8b  guest/copy.h
+b2ba42c64e60dd335ecbab64bcde416cecb260f93d8e7b7ebc9c2e8c26c38697  host/service.mjs
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+
+sha256:552b41d72e2ad5c80846ca3ef5a8be11edc921ba9f5a086b50fb2a2e206da0ec
+10.20.0.201:5000/heir:1
+service 0: b2ba42c64e60, wanted b2ba42c64e60
+service 1: b2ba42c64e60, wanted b2ba42c64e60
+service 2: b2ba42c64e60, wanted b2ba42c64e60
+21:16:00 long
+21:17:35 long: rc 1
+  23 s: alone: Verification checksum: 930848
+  25 s: runs in mch_ad56b7e59667478efcee
+  35 s: said: Verification checksum: 930848 (WARNING - INVALID CHECKSUM!)
+FAIL long: 1 regions merged, 0 at home; copies left a minute later: 0
+program running running worker-0
+No machines.
+wait 18.0
+21:17:37 regions-1
+21:19:03 regions-1: rc 0
+  27 s: 28 regions merged
+  32 s: cut the power of ubuntu@10.20.0.202
+  48 s: heir mch_988ccdf6de95226c5edc worker-1 running
+  86 s: said: 60 rounds: 15096896822407069696
+ok   regions: after the cut the new one merged 60 regions in all, 0 at home
+No machines.
+wait 11.2
+21:19:06 regions-2
+21:20:35 regions-2: rc 0
+  20 s: 19 regions merged
+  25 s: cut the power of ubuntu@10.20.0.202
+  45 s: heir mch_75899e3116028202c53a worker-2 running
+  89 s: said: 60 rounds: 15096896822407069696
+ok   regions: after the cut the new one merged 60 regions in all, 0 at home
+No machines.
+wait 17.8
+21:20:38 regions-3
+21:22:06 regions-3: rc 0
+  26 s: 27 regions merged
+  31 s: cut the power of ubuntu@10.20.0.202
+  47 s: heir mch_242569d5a700d9e56c32 worker-2 running
+  88 s: said: 60 rounds: 15096896822407069696
+ok   regions: after the cut the new one merged 60 regions in all, 0 at home
+No machines.
+wait 22.5
+21:22:09 regions-4
+21:23:44 regions-4: rc 0
+  31 s: 32 regions merged
+  36 s: cut the power of ubuntu@10.20.0.202
+  56 s: heir mch_17912d0037c9e80fbd58 worker-1 running
+  95 s: said: 60 rounds: 15096896822407069696
+ok   regions: after the cut the new one merged 60 regions in all, 0 at home
+No machines.
+wait 15.3
+21:23:47 regions-5
+21:25:14 regions-5: rc 0
+  22 s: 24 regions merged
+  26 s: cut the power of ubuntu@10.20.0.202
+  43 s: heir mch_09dd4a3a989008261cbe worker-2 running
+  87 s: said: 60 rounds: 15096896822407069696
+ok   regions: after the cut the new one merged 60 regions in all, 0 at home
+No machines.
+wait 0.0
+21:25:17 regions-6
+21:26:53 regions-6: rc 0
+  7 s: 6 regions merged
+  11 s: cut the power of ubuntu@10.20.0.202
+  31 s: heir mch_ae48650cd00668ec723a worker-2 stopped
+  96 s: said: 60 rounds: 15096896822407069696
+ok   regions: after the cut the new one merged 60 regions in all, 0 at home
+No machines.
+wait 4.9
+21:26:56 regions-7
+21:28:30 regions-7: rc 0
+  12 s: 11 regions merged
+  17 s: cut the power of ubuntu@10.20.0.202
+  37 s: heir mch_b29b36f7c06f281b7607 worker-1 running
+  94 s: said: 60 rounds: 15096896822407069696
+ok   regions: after the cut the new one merged 60 regions in all, 0 at home
+No machines.
+wait 16.8
+21:28:33 regions-8
+21:30:05 regions-8: rc 0
+  24 s: 24 regions merged
+  29 s: cut the power of ubuntu@10.20.0.202
+  46 s: heir mch_582e4b3fbe3c1745ee70 worker-2 running
+  92 s: said: 60 rounds: 15096896822407069696
+ok   regions: after the cut the new one merged 60 regions in all, 0 at home
+No machines.
+21:30:08 xsbench-1
+21:31:58 xsbench-1: rc 0
+ID                        NAME                                                KIND  PHASE    CPUS  MEMORY  WORKER
+mch_c2e3c9de7d0dbe4f4225  program                                             oci   stopped  8     4 GiB
+mch_9949c775407f8ba357be  round-853445605-heir-1-of-mch_c2e3c9de7d0dbe4f4225  oci   running  8     4 GiB   worker-1
+checksum 952131 (alone 952131), 1 new original, the old one is stopped, 0 copies left
+PASSED
+No machines.
+21:32:01 twice
+21:34:38 twice: rc 0
+  96 s: it is on worker-2
+  103 s: cut the power of ubuntu@10.20.0.204
+  123 s: heir mch_a6be26241577ac51cfe4 worker-1 running
+  157 s: said: Verification checksum: 788558 (WARNING - INVALID CHECKSUM!)
+ok   twice: after two cuts
+No machines.
+21:34:41 stopped
+21:36:23 stopped: rc 0
+  21 s: alone: Verification checksum: 930848
+  23 s: runs in mch_1130c8633f7db366f8ef
+  26 s: stopped by its user
+ok   stopped: nobody made it again; copies left: 0
+No machines.
+21:36:26 killed
+21:38:08 killed: rc 0
+  20 s: alone: Verification checksum: 930848
+  22 s: runs in mch_7de7c7bcaf23e34e4dce
+  26 s: the program killed in its machine
+ok   killed: nobody made it again; copies left: 0
+No machines.
+21:38:10 paused
+21:39:21 paused: rc 0
+  22 s: runs in mch_ff256ddf9f8f23aa8a94
+  26 s: paused
+  67 s: goes on
+  71 s: said: Verification checksum: 930848 (WARNING - INVALID CHECKSUM!)
+ok   paused: the same machine ended it: 0 copies started again
+No machines.
+21:39:23 xsbench-2
+21:41:23 xsbench-2: rc 0
+ID                        NAME                                                KIND  PHASE    CPUS  MEMORY  WORKER
+mch_a11300e9f4611deba4a4  program                                             oci   stopped  8     4 GiB
+mch_50eb0205263008555e5b  round-852398926-heir-1-of-mch_a11300e9f4611deba4a4  oci   running  8     4 GiB   worker-2
+checksum 952131 (alone 952131), 1 new original, the old one is stopped, 0 copies left
+PASSED
+No machines.
+21:41:25 the photograph, after 32 min
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+
+sha256:7642fd8bdb6ed8c3a2e3540440f8a1c68a6546d0c46b49acca2e78dc7d77096d
+10.20.0.201:5000/photo:1
+21:41:29 photo
+21:44:54 photo: rc 0
+ID                        NAME                                               KIND  PHASE    CPUS  MEMORY  WORKER
+mch_ead6108e0a1c07f7d3f8  program                                            oci   stopped  8     4 GiB
+mch_5166446cc993a99dbf3d  round-78745118-heir-1-of-mch_ead6108e0a1c07f7d3f8  oci   running  8     4 GiB   worker-2
+checksum ad0cf22725187ca7a5fcbdda8e43d3276bc767ecf1496b1604ddb4bd98261fe4 (alone ad0cf22725187ca7a5fcbdda8e43d3276bc767ecf1496b1604ddb4bd98261fe4), 1 new original, the old one is stopped, 0 copies lef
+PASSED
+No machines.
+21:44:57 network
+21:46:55 network: rc 0
+  22 s: runs in mch_137f970975b078ba070e
+  26 s: no network for 50 s
+  54 s: heir mch_5b1bea74469e15755bda worker-1 running
+  73 s: said: Verification checksum: 930848 (WARNING - INVALID CHECKSUM!)
+ok   network: one new original, the old one is stopped
+No machines.
+21:46:58 everything done

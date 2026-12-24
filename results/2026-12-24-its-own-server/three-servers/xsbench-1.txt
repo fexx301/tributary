@@ -1,0 +1,18 @@
+== without a cut
+│ Creating machine mch_a1c6ab984f8372e00585
+62.9 s, checksum 952131
+== the power of its own server is cut 6 s after a copy runs elsewhere
+│ Creating machine mch_a6762a08cfe52c5e10c8
+   2.8 s  the program runs in mch_a6762a08cfe52c5e10c8
+   6.9 s  a copy runs elsewhere
+  18.7 s  power cut
+  38.4 s  it goes on in mch_76717726c9caee009ea6
+  69.9 s  ended
+tributary: region 0: merged; split 10892 ms, heard all 31288 ms, merged in 3 ms, done 31299 ms; 61296 bytes sent, 9 pages
+took 1.86 35.92
+ 109.9 s  the server is back
+ID                        NAME                                                KIND  PHASE    CPUS  MEMORY  WORKER
+mch_a6762a08cfe52c5e10c8  program                                             oci   stopped  8     4 GiB
+mch_76717726c9caee009ea6  round-983496674-heir-1-of-mch_a6762a08cfe52c5e10c8  oci   running  8     4 GiB   worker-2
+checksum 952131 (alone 952131), 1 new original, the old one is stopped
+PASSED

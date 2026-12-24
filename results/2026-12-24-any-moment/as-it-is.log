@@ -1,0 +1,60 @@
+No machines.
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+
+sha256:7a207f30393061dc4a0f6ccbc80312f84619ae68bf67d4bbadcfbc207bb72f39
+10.20.0.201:5000/heir:3
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+
+sha256:0ac9380a290add00f9154d8bc6bfcf2150f55dfc4ac504fee78ea25e5f62931e
+10.20.0.201:5000/photo:3
+service 0: 8424e392f7c3, wanted 8424e392f7c3
+service 1: 8424e392f7c3, wanted 8424e392f7c3
+service 2: 8424e392f7c3, wanted 8424e392f7c3
+01bb6301b2e474bb6ea45421a270a7b506715a6799c0552af9ada5a1b3fef798  guest/tributary.c
+22:18:43 photo-1
+22:21:09 photo-1: rc 0
+mch_b10cd408f56d4621d9b8  program                                             oci   stopped  8     4 GiB
+mch_a82feb264a22d7bf1b8c  round-155539530-heir-1-of-mch_b10cd408f56d4621d9b8  oci   running  8     4 GiB   worker-2
+checksum ad0cf22725187ca7a5fcbdda8e43d3276bc767ecf1496b1604ddb4bd98261fe4 (alone ad0cf22725187ca7a5fcbdda8e43d3276bc767ecf1496b1604ddb4bd98261fe4), 1 new original, the old one is stopped, 0 copies lef
+PASSED
+No machines.
+22:21:11 regions-1
+22:22:40 regions-1: rc 0
+  31 s: cut the power of ubuntu@10.20.0.202
+  48 s: heir mch_6778f73507b6fd1bca42 worker-1 running
+  89 s: said: 60 rounds: 15096896822407069696
+ok   regions: after the cut the new one merged 60 regions in all, 0 at home
+No machines.
+22:22:43 twice
+22:25:33 twice: rc 0
+  116 s: cut the power of ubuntu@10.20.0.203
+  136 s: heir mch_64399d0e5d9a08801ac0 worker-2 running
+  170 s: said: Verification checksum: 788558 (WARNING - INVALID CHECKSUM!)
+ok   twice: after two cuts
+No machines.
+22:25:36 photo-2
+22:27:50 photo-2: rc 0
+mch_18a208d1f623e3f20215  program                                             oci   stopped  8     4 GiB
+mch_33da36e48df2bc2d6591  round-477590730-heir-1-of-mch_18a208d1f623e3f20215  oci   running  8     4 GiB   worker-1
+checksum ad0cf22725187ca7a5fcbdda8e43d3276bc767ecf1496b1604ddb4bd98261fe4 (alone ad0cf22725187ca7a5fcbdda8e43d3276bc767ecf1496b1604ddb4bd98261fe4), 1 new original, the old one is stopped, 0 copies lef
+PASSED
+No machines.
+22:27:53 regions-2
+22:29:20 regions-2: rc 0
+  35 s: cut the power of ubuntu@10.20.0.202
+  55 s: heir mch_493494a975c9d4ebc94b worker-2 running
+  87 s: said: 60 rounds: 15096896822407069696
+ok   regions: after the cut the new one merged 60 regions in all, 0 at home
+No machines.
+22:29:23 stopped
+22:31:07 stopped: rc 0
+  23 s: alone: Verification checksum: 930848
+  25 s: runs in mch_b664c7bfce17f993399e
+  28 s: stopped by its user
+ok   stopped: nobody made it again; copies left: 0
+No machines.
+22:31:10 version three done

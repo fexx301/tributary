@@ -1,0 +1,18 @@
+== the power of its own server is cut 8 s after a copy runs elsewhere
+│ Creating machine mch_83641e0feb06b4a760db
+   2.8 s  the program runs in mch_83641e0feb06b4a760db
+   7.8 s  a copy runs elsewhere
+  21.2 s  power cut
+  37.5 s  it goes on in mch_a5dbcc436620aff19fc3
+  92.5 s  ended
+tributary: region 3: merged; split 10420 ms, heard all 42848 ms, merged in 557 ms, done 43406 ms; 87673200 bytes sent, 21408 pages
+tributary: region 4: merged; split 373 ms, heard all 3741 ms, merged in 240 ms, done 3981 ms; 71356784 bytes sent, 17423 pages
+[gmic]./ Round values of image [0] to the nearest 1, using nearest rounding.tributary: region 5: merged; split 375 ms, heard all 3534 ms, merged in 241 ms, done 3775 ms; 69852064 bytes sent, 17056 pag
+[gmic]./ Output image [0] as a .png file 'clean.png'.tributary: region 6: ran here: a barrier inside a region; split 394 ms, heard all 603 ms, merged in 0 ms, done 603 ms; 0 bytes sent, 0 pages
+took 1.87 68.88
+ 132.5 s  the server is back
+ID                        NAME                                                KIND  PHASE    CPUS  MEMORY  WORKER
+mch_83641e0feb06b4a760db  program                                             oci   stopped  8     4 GiB
+mch_a5dbcc436620aff19fc3  round-663546816-heir-1-of-mch_83641e0feb06b4a760db  oci   running  8     4 GiB   worker-2
+checksum 708339d932cb74ff9a24f272ba39ee828496dd45918c93247fa5299279139fff (alone 708339d932cb74ff9a24f272ba39ee828496dd45918c93247fa5299279139fff), 1 new original, the old one is stopped, 0 copies left
+PASSED

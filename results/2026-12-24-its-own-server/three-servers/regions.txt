@@ -1,0 +1,9 @@
+│ Creating machine mch_c5b0b259036d255c464f
+  5 s: runs in mch_c5b0b259036d255c464f
+  10 s: 6 regions merged
+  15 s: cut the power of ubuntu@10.20.0.202
+FAIL regions: after the cut the new one merged 0 regions in all, 0 at home
+program running running worker-0
+round-38598802-copy-0-of-mch_c5b0b259036d255c464f stopped stopped null
+round-38598802-copy-1-of-mch_c5b0b259036d255c464f stopped stopped null
+round-38598802-copy-2-of-mch_c5b0b259036d255c464f stopped stopped null

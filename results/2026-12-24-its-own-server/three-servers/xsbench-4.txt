@@ -1,0 +1,16 @@
+== the power of its own server is cut 6 s after a copy runs elsewhere
+│ Creating machine mch_60965e1d741c409238b8
+   2.9 s  the program runs in mch_60965e1d741c409238b8
+   7.6 s  a copy runs elsewhere
+  19.8 s  power cut
+  35.7 s  virtax calls the server dead
+  35.7 s  it goes on in mch_32d8516107851659604f
+  67.3 s  ended
+tributary: region 0: merged; split 189 ms, heard all 31154 ms, merged in 2 ms, done 31165 ms; 45168 bytes sent, 3 pages
+took 1.92 36.07
+ 107.3 s  the server is back
+ID                        NAME                                                KIND  PHASE    CPUS  MEMORY  WORKER
+mch_60965e1d741c409238b8  program                                             oci   stopped  8     4 GiB
+mch_32d8516107851659604f  round-959815612-heir-1-of-mch_60965e1d741c409238b8  oci   running  8     4 GiB   worker-1
+checksum 952131 (alone 952131), 1 new original, the old one is stopped, 0 copies left
+PASSED
