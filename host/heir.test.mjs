@@ -247,3 +247,65 @@ test("the stop of an old one that fails at once is not asked without pause", asy
   w.before.two = w.before.three = async (c) => { if (c === "machine.stop") { n++; if (n < 5000) throw new Error("no leader"); } };
   for (let k = 0; k < 30 && !n; k++) await w.orphans(w.original); const a = n; await nap(500); assert.ok(n < 20, `${n}`); await w.close();
 });
+
+// Between two regions
+const region = async (w, original, number, { watch = 1, copies: wanted = 3, end = true } = {}) => { // one region of the original, to its end unless told otherwise
+  await w.ask(original, `/fork?round=${number}&copies=${wanted}`);
+  await w.wait(`round ${number} forked`, async () => (await w.ask(original, `/role?round=${number}`)) === "original");
+  const copies = await w.wait("its copies", async () => { const all = await w.named(new RegExp(`^round-${number}-copy-.*-of-${original.id}(-at-|$)`)); return all.length === wanted && all; });
+  if (!end) return copies;
+  const said = []; for (const copy of copies) { const [, nth, who] = (await w.ask(copy, `/role?round=${number}`)).split(" "); said.push(`${nth}_${who}_aa_7_5_6`); }
+  await w.ask(original, `/done?round=${number}&secret=aa&pid=7&returned=4&back=5&merged=6&wrong=0&watch=${watch}&copies=${said.join(",")}`);
+  await w.wait(`round ${number} cleared`, async () => (await w.ask(original, `/cleared?round=${number}`)) === "yes");
+  return copies;
+};
+const asks = async (w, original, times = 1) => { // every copy that lives off its original's worker, of whatever region
+  for (let k = 0; k < times; k++) { for (const copy of await w.named(new RegExp(`-copy-.*-of-${original.id}(-at-|$)`))) if (!w.dead.has(w.on.get(copy.id)) && w.on.get(copy.id) !== w.on.get(original.id)) await w.ask(copy, `/heir?round=${/^round-(\d+)/.exec(copy.name)[1]}&copies=3&boot=first`); await nap(25); }
+};
+const points = async (w) => (await w.client.point.list()).map((point) => point.name).sort();
+const start = () => orphaned({ copies: 3 }); // which has begun round 7
+
+test("between two regions one copy on another worker stays, and with it the program outlives its server", async () => {
+  const w = await start(); await region(w, w.original, 7);
+  const [watch, ...more] = await w.named(/-copy-/); assert.equal(more.length, 0); assert.notEqual(w.on.get(watch.id), "one"); assert.deepEqual(await points(w), ["round 7"]);
+  w.dead.add("one");
+  const heir = await w.wait("an heir", async () => { await asks(w, w.original); return (await w.named(HEIRS))[0]; });
+  await w.wait("its round", async () => (await role(w, heir)) === "original"); await w.copiesOf(heir);
+  await w.wait("the watch relieved", async () => !(await w.named(new RegExp(`-copy-.*-of-${w.original.id}$`))).length);
+  assert.equal(w.lines.filter((line) => line.heir).length, 1); await w.close();
+});
+test("the next region's copy takes over the watch, and nothing piles up", async () => {
+  const w = await start(); await region(w, w.original, 7);
+  for (const number of [8, 9, 10]) { await region(w, w.original, number); assert.equal((await w.named(/-copy-/)).length, 1); assert.deepEqual(await points(w), [`round ${number}`]); assert.match((await w.named(/-copy-/))[0].name, new RegExp(`^round-${number}-`)); }
+  await w.close();
+});
+test("without the wish for an heir nothing stays", async () => {
+  const w = await start(); await region(w, w.original, 7, { watch: 0 });
+  assert.equal((await w.named(/-copy-/)).length, 0); assert.equal((await points(w)).length, 0); await w.close();
+});
+test("the server dies in a region, with the watch of the one before still there: only the later region goes on", async () => {
+  for (let k = 0; k < 3; k++) {
+    const w = await start(); await region(w, w.original, 7); await region(w, w.original, 8, { end: false });
+    assert.equal((await w.named(/-copy-/)).length, 4); w.dead.add("one");
+    const heir = await w.wait("an heir", async () => { await asks(w, w.original); return (await w.named(HEIRS))[0]; });
+    assert.match(heir.name, /^round-8-/);
+    await w.wait("its round", async () => (await w.ask(heir, "/role?round=8")) === "original"); await asks(w, w.original, 15);
+    assert.equal((await w.named(HEIRS)).length, 1); assert.deepEqual((await points(w)), ["round 8"]); assert.equal((await w.named(/^round-7-/)).length, 0);
+    await w.close();
+  }
+});
+test("a region that was refused leaves the watch of the one before", async () => {
+  const w = await start(); await region(w, w.original, 7); await region(w, w.original, 8, { watch: 0 });
+  assert.deepEqual(await points(w), ["round 7"]); assert.match((await w.named(/-copy-/))[0].name, /^round-7-/); await w.close();
+});
+test("the program ends: its watch goes too", async () => {
+  const w = await start(); await region(w, w.original, 7); // its machine still answers, and is the same
+  await w.wait("nothing left", async () => { await asks(w, w.original); return !(await w.named(/-copy-/)).length && !(await points(w)).length; });
+  assert.equal((await w.named(HEIRS)).length, 0); await w.close();
+});
+test("now and then nothing at all stays, for virtax to merge the layers of memory", async () => {
+  const w = await start(); let none = 0; await region(w, w.original, 7);
+  w.before.one = async (call) => { if (call === "machine.capture" && !(await w.client.point.list()).length && !(await w.named(/-copy-/)).length) none++; };
+  for (let number = 8; number < 26; number++) await region(w, w.original, number);
+  assert.ok(none >= 2, `${none} times`); await w.close();
+});

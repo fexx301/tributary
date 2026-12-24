@@ -549,12 +549,20 @@ static void free_theirs(const Copy *c) { // what of the original's a copy freed
 	}
 }
 
+// One of the copies may stay until the next region is over, to see it if this server dies in between. It takes the server to live
+// as long as its connection does, so those are not closed before then. Nobody reads what comes on them: Linux answers
+static void watched_by(Copy *c) {
+	static int kept[MOST], keeps;
+	while (keeps) hang_up(kept[--keeps]);
+	for (int i = 0; i < copies; i++) if (c[i].pulse >= 0) kept[keeps++] = c[i].pulse, c[i].pulse = -1;
+}
+
 // To the host service, which checks it and clears the copies away
-static void report(const Copy *c, double called, double split_at, double heard_at, double done) {
+static void report(const Copy *c, int merged, double called, double split_at, double heard_at, double done) {
 	char text[3900], body[64];
 	int at = snprintf(text, sizeof text,
-		"/done?round=%d&secret=%016llx&pid=%d&returned=%.0f&back=%.0f&merged=%.0f&wrong=0&copies=", round_number,
-		(unsigned long long)secret, getpid(), split_at, heard_at, done);
+		"/done?round=%d&secret=%016llx&pid=%d&returned=%.0f&back=%.0f&merged=%.0f&wrong=0&watch=%d&copies=", round_number,
+		(unsigned long long)secret, getpid(), split_at, heard_at, done, merged && boot[0]);
 	for (int i = 0; i < copies; i++)
 		if (c[i].state == HERE)
 			at += snprintf(text + at, sizeof text - at, "%d_%s_%016llx_%d_%.0f_%.0f,", i, c[i].hello.who,
@@ -648,7 +656,8 @@ __attribute__((noinline)) void __kmpc_fork_call(void *loc, int32_t n, Micro *f, 
 		note("region %d: refused twice, so from now on it stays here\n", regions);
 	}
 
-	if (!local && number != -3) report(c, r->called, split_at, heard_at, done);
+	if (!local && number != -3) report(c, !why, r->called, split_at, heard_at, done);
+	if (!local && !why && boot[0]) watched_by(c);
 	for (int i = 0; i < copies; i++) drop(&c[i]);
 	while (mades) if (made[--mades] > 0) kill(made[mades], SIGKILL), waitpid(made[mades], NULL, 0);
 	hold(0);
