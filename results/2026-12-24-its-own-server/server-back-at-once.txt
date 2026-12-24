@@ -1,0 +1,16 @@
+== without a cut
+16.3 s, checksum 930848
+== the power of its own server is cut 3 s after a copy runs elsewhere
+   5.9 s  the program runs in mch_515c57403b1e6ca312bb
+   9.9 s  a copy runs elsewhere
+  18.0 s  power cut
+  37.3 s  it goes on in mch_27159db481b95a23f74a
+  52.9 s  ended
+tributary: region 0: merged; split 2130 ms, heard all 15418 ms, merged in 10 ms, done 15438 ms; 30048 bytes sent, 2 pages
+took 5.63 23.82
+  92.9 s  the server is back
+ID                        NAME                                              KIND  PHASE    CPUS  MEMORY  WORKER
+mch_515c57403b1e6ca312bb  program                                           oci   stopped  4     2 GiB
+mch_27159db481b95a23f74a  round-574291646-heir-of-mch_515c57403b1e6ca312bb  oci   running  4     2 GiB   worker-1
+checksum 930848 (alone 930848), 1 new original, the old one is stopped
+PASSED

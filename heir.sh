@@ -22,9 +22,12 @@ mkdir -p work; echo "== without a cut"; alone=$(start alone "$boot" ""); ended "
 vx machine stop "$alone" --force --wait >/dev/null 2>&1; vx machine remove "$alone" --disks all >/dev/null 2>&1
 echo "== the power of its own server is cut $after s after a copy runs elsewhere"
 from=$(date +%s.%N); at() { printf '%6.1f s  ' "$(echo "$(date +%s.%N) - $from" | bc)"; }
-old=$(start program "$second" "LD_PRELOAD=/tributary.so LD_BIND_NOW=1 TRIBUTARY=${COPIES:-2} TRIBUTARY_SERVICE=$service TRIBUTARY_HEIR=1 TRIBUTARY_STATS=1 TRIBUTARY_LIMIT=${LIMIT:-300}"); at; echo "the program runs in $old"
-for _ in $(seq 200); do vx machine list --json | jq -e '.machines[] | select((.name | test("-copy-")) and .on != "worker-0" and .phase == "running")' >/dev/null && break; sleep 0.3; done; at; echo "a copy runs elsewhere"; sleep "$after"
-ssh -n -o ConnectTimeout=5 -o ServerAliveInterval=1 -o ServerAliveCountMax=1 "ubuntu@${FIRST:-10.20.0.202}" 'sudo sh -c "echo 1 > /proc/sys/kernel/sysrq; echo b > /proc/sysrq-trigger"' >/dev/null 2>&1 || true; at; echo "power cut"
+old=$(start program "$second" "LD_PRELOAD=/tributary.so LD_BIND_NOW=1 TRIBUTARY=${COPIES:-2} TRIBUTARY_SERVICE=$service TRIBUTARY_HEIR=1 TRIBUTARY_ALWAYS=1 TRIBUTARY_STATS=1 TRIBUTARY_LIMIT=${LIMIT:-300}"); at; echo "the program runs in $old"
+copy=; for _ in $(seq 100); do vx machine list --json | jq -e '.machines[] | select((.name | test("-copy-")) and .on != "worker-0" and .phase == "running")' >/dev/null && { copy=1; break; }; sleep 0.3; done
+[ -n "$copy" ] || { said "$old" | grep tributary; echo "NOT PASSED: no copy ran elsewhere, so nothing was tested"; exit 1; }; at; echo "a copy runs elsewhere"; sleep "$after"
+server="ubuntu@${FIRST:-10.20.0.202}"; up() { timeout 6 ssh -n -o ConnectTimeout=3 "$server" cat /proc/sys/kernel/random/boot_id 2>/dev/null; }; boot_id=$(up)
+timeout 8 ssh -n -o ConnectTimeout=3 -o ServerAliveInterval=1 -o ServerAliveCountMax=1 "$server" 'sudo sh -c "echo 1 > /proc/sys/kernel/sysrq; echo b > /proc/sysrq-trigger"' >/dev/null 2>&1 || true
+[ "$(up)" != "$boot_id" ] || { echo "NOT PASSED: the server did not lose its power, so nothing was tested"; exit 1; }; at; echo "power cut"
 dead= heir=; for _ in $(seq 400); do
   [ -n "$dead" ] || { vx node list | grep -q '^worker-0 .* dead ' && { dead=1; at; echo "virtax calls the server dead"; }; }
   heir=$(vx machine list --json | jq -r '.machines[] | select(.name | test("-heir-of-")) | .id' | head -1); [ -n "$heir" ] && break; sleep 0.3; done
