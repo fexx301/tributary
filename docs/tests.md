@@ -178,7 +178,7 @@ It also wrote 420 programs by script: every type of index, schedule and reductio
 
 What is left is said at the head of the [library](../guest/tributary.c). The most likely to be met is a program whose answer depends on the number of threads: two copies of four threads are eight.
 
-There are now 108 merge runs, 102 of the 51 programs, and 6 with copies that die.
+There are now 110 merge runs, 102 of the 51 programs, and 6 with copies that die.
 
 What it still does not see is in the head of [guest/tributary.c](../guest/tributary.c): mainly atomics that read in one iteration what another writes. A sum of floating-point numbers may round differently, as it may from one plain OpenMP run to the next.
 
@@ -193,6 +193,19 @@ A copy tells the original every 300 ms that it lives. When one falls silent for 
 ## What a point costs
 
 `./capture-cost.sh`, on GitHub's runners, 23 December 2026: random reads of 256 MiB. The first pass after a point takes 0.6 s longer in the original, and 1.7 to 1.9 s longer in a copy, as each page is touched again. After that the original reads 4 to 5 % slower than before, at the median.
+
+## Many loops in quick turn
+
+`./loops.sh`, on 24 December 2026: a program of 100 loops, each of under a millisecond, one right after the other, on a one-server virtax at GitHub. No run before had forked a machine more than 20 times.
+
+- **It stood still after 62 loops.** Each fork leaves the machine a layer of memory, 64 is virtax's limit, and it merges them only while no point and no copy has them too. We always started a fork while the last one's copies were still being cleared. Then each loop waited for its time limit, 60 s here and 900 s unless told otherwise, and ran at home.
+- **Now a fork waits, once in eight, until nothing is left of the earlier ones.** With that all 100 were merged, but the last ones took up to 11.5 s: virtax also keeps 64 MiB of the pool for each point of a machine, for as long as the machine is there ([its issue 1936](https://github.com/boxd-sh/virtax/issues/1936)), and the test's 16 GiB were running out. So a machine is forked 500 times at most.
+- **Above all, such a loop should not be forked.** A fork took a second for less than a millisecond of work. The copies say how long they worked, so after its first fork the library knows whether it paid. If not, the loop runs at home, is timed there, and gets another once that would pay.
+
+| | Loops | Forks | Time | |
+|---|---|---|---|---|
+| Left to itself | 100 | 1 | 2 s | The right answer. Passed |
+| Told to fork each time, with an 18 GiB pool | 80 | 80 | 98 s, the slowest 2.5 s | The right answer, none at home. Passed |
 
 ## Who does how much
 

@@ -5,10 +5,15 @@ import { once } from "node:events";
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
+import { createServer } from "node:net";
+import { afterEach, test } from "node:test";
 import { connect } from "virtax";
-import { control } from "virtax/testing";
+import { control as fake } from "virtax/testing";
 import { serve } from "./service.mjs";
+
+const open = []; // a check that fails must not leave a cluster behind, which would keep this process alive
+const control = async (options) => { const cluster = await fake(options); open.push(cluster); return cluster; };
+afterEach(async () => { for (const cluster of open.splice(0)) await Promise.race([cluster.close(), new Promise((r) => setTimeout(r, 1000).unref())]).catch(() => {}); });
 
 async function round({ spoil = {} } = {}) {
   const cluster = await control({});
@@ -146,6 +151,7 @@ test("a copy that cannot be stopped at first is swept away later, and a machine 
   const ask = async (path) => (await fetch(`http://127.0.0.1:${server.address().port}${path}`)).text();
   const role = async (round) => { let role; for (let i = 0; i < 500 && (role = await ask(`/role?round=${round}`)) === "wait"; i++) await new Promise((r) => setTimeout(r, 5)); return role; };
   await ask("/fork?round=0&copies=2"); assert.equal(await role(0), "original");
+  for (let i = 0; i < 300 && (await client.machine.list()).length < 3; i++) await new Promise((r) => setTimeout(r, 10));
   await ask("/done?round=0&copies=");
   for (let i = 0; i < 300 && (await client.machine.list()).length > 1; i++) await new Promise((r) => setTimeout(r, 10));
   assert.equal((await client.machine.list()).length, 1); assert.equal((await client.point.list()).length, 0);
@@ -216,10 +222,12 @@ test("the worker is asked over its socket, with what the image holds", async () 
     mkdirSync(join(at, "files"));
     cpSync("host/service.mjs", join(at, "files/service.mjs")); cpSync("node_modules", join(at, "files/node_modules"), { recursive: true });
     writeFileSync(join(at, "config"), "null");
+    const free = createServer().listen(0, "127.0.0.1"); await once(free, "listening");
+    const port = free.address().port; free.close(); await once(free, "close");
     const child = spawn(process.execPath, [join(at, "files/service.mjs"), "--listen=127.0.0.1", `--config=${join(at, "config")}`, `--worker=${join(at, "none.sock")}`],
-      { cwd: at, env: { VIRTAX_API: "127.0.0.1", VIRTAX_API_KEY: "k", TRIBUTARY_PORT: "18080" } });
+      { cwd: at, env: { VIRTAX_API: "127.0.0.1", VIRTAX_API_KEY: "k", TRIBUTARY_PORT: String(port) } });
     let said = ""; child.stdout.on("data", (d) => (said += d)); child.stderr.on("data", (d) => (said += d));
-    let answer; for (let i = 0; i < 100 && !answer; i++) { answer = await fetch("http://127.0.0.1:18080/role?round=0").catch(() => undefined); if (!answer) await new Promise((r) => setTimeout(r, 50)); }
+    let answer; for (let i = 0; i < 100 && !answer; i++) { answer = await fetch(`http://127.0.0.1:${port}/role?round=0`).catch(() => undefined); if (!answer) await new Promise((r) => setTimeout(r, 50)); }
     child.kill();
     assert.equal(answer?.status, 500, said); // no worker is there to answer, and that alone is what fails
     assert.doesNotMatch(said, /ENOENT[^"]*(proto|node_modules)|Cannot find/);

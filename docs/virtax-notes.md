@@ -13,6 +13,8 @@ Notes from building Tributary on virtax 0.1.17 to 0.1.19, 23 December 2026. Most
 
 8. **A point asked for as soon as a machine runs can be refused** with `disk-not-whole`: "the disk was let go by a move that did not finish, and its newest writes were never made whole in the pool". There was one worker, so no machine had been moved. We saw it once, and now ask again after 200 ms.
 
+9. **A machine that always has a point, or a copy, can be captured only some 60 times.** Its layers are then never merged, and at 64 virtax takes no more ([issue 1935](https://github.com/boxd-sh/virtax/issues/1935), found by another). It says so in the machine's `waiting`. Leave a moment now and then with neither.
+
 One more, not virtax's: LLVM's libomp 21 stops at an assertion in `kmp_affinity.cpp` as it reads the processors of an x86-64 virtax machine. `KMP_AFFINITY=disabled` avoids it.
 
-And one that looked like a leak and is none: after 20 points of one machine, with every point removed, 2.4 to 3.2 GiB of the pool is in use. It is the machine's own layers. Remove the machine, and it is 0.
+And one that looked like a leak and is none: after 20 points of one machine, with every point removed, 2.4 to 3.2 GiB of the pool is in use. It is the machine's own layers, of memory and of disk. Remove the machine, and it is 0.

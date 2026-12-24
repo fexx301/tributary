@@ -53,6 +53,7 @@ export function serve({ runtime, control, listen, port = 80, log = console.log, 
       full.set(original, performance.now() + 60_000);
       stop.abort(new Error("the memory of this machine has as many layers as virtax allows"));
     }, watchEvery);
+    watch.unref();
     try { await Promise.all([round.ready, ...placed]); } finally { clearInterval(watch); }
     at("copies placed");
   }

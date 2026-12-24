@@ -54,7 +54,7 @@ Medians of three, but for the power cut. The [rules were committed before the se
 
 - **It is right, or it does nothing.** What the library cannot vouch for runs where it was, as if Tributary were not there.
 - **It survives a server.** Cut one's power in the middle of the loop, and the answer is the same.
-- **Nothing in virtax is changed.** It is a [host service](host/service.mjs) of 190 lines and a [library](guest/tributary.c) to preload.
+- **Nothing in virtax is changed.** It is a [host service](host/service.mjs) of 220 lines and a [library](guest/tributary.c) to preload.
 
 Built for the [virtax holiday hackathon](https://virtax.dev/hackathon/). All of it was written from 23 December 2026 on; there is no earlier code.
 
@@ -106,9 +106,9 @@ A copy says every 300 ms that it lives. After 3 seconds of silence, the original
 
 | You look at | Where to see it |
 |---|---|
-| **What it does with virtax** | [What each part of virtax does here](#what-each-part-of-virtax-does-here), and the [host service](host/service.mjs): points, placement, private networks, `WhoIs` and the control API, in 190 lines |
+| **What it does with virtax** | [What each part of virtax does here](#what-each-part-of-virtax-does-here), and the [host service](host/service.mjs): points, placement, private networks, `WhoIs` and the control API, in 220 lines |
 | **How hard the problem is** | [guest/tributary.c](guest/tributary.c), from `merge` on. [We attacked it](#we-attacked-it) is what makes it hard |
-| **How well it is built** | `test/merge.sh`, `test/holes.sh` and `test/lost.sh`: 216 checks in about two minutes, with no virtax. [docs/tests.md](docs/tests.md) has each rule and the date it was set, and the runs that failed |
+| **How well it is built** | `test/merge.sh`, `test/holes.sh` and `test/lost.sh`: 218 checks in about two minutes, with no virtax. [docs/tests.md](docs/tests.md) has each rule and the date it was set, and the runs that failed |
 | **virtax itself** | [What we ran into](docs/virtax-notes.md): what cost us time and may cost the next person the same |
 
 ## Where it helps, and where it does not
@@ -116,7 +116,7 @@ A copy says every 300 ms that it lives. After 3 seconds of silence, the original
 - Programs built with **Clang's** OpenMP. GCC's makes other calls, which Tributary does not take.
 - Loops that take **some 5 seconds or more** on one server. One of 6.0 s took 4.1 s on two, and no less on three.
 - **A fast pool.** Each copy on another server brings the machine's memory over from it. With the pool on one cloud disk of 165 MB/s, the same loop took 6.5 s on two servers and 12.2 s on three.
-- A few long loops rather than many short ones. Each fork leaves the machine one more layer of memory, and a copy on another server takes [longer to wake](docs/tests.md#fourth-test-the-library-as-it-is-now) the more there are, until virtax merges them.
+- Short loops do no harm: each gets one fork, and if that did not pay, the loop runs at home until it has grown long enough. A program with [100 loops of under a millisecond](docs/tests.md#many-loops-in-quick-turn) takes 2 s in all. A machine is forked 500 times at most, since virtax keeps 64 MiB of its pool for each.
 - Loops that work more than they write. One that filled a gigabyte in 46.2 s took 35.3 s on two servers, and 38.5 s on three.
 - Programs that are right with any number of threads, as OpenMP programs should be. One that counts on having four gets the answer of eight.
 - Regions written for one thread, or where one thread waits for another, run at home. So does all of a program with timers or threads of its own.
