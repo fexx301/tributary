@@ -96,7 +96,7 @@ The first version passed every test we had. Then we set out to get a wrong answe
 | [Has each thread count itself in a reduction](test/holes/08-work-of-each-thread-in-a-reduction.c) | 1004 | 1009 |
 | [Reads a shared file inside the loop](test/holes/04-reads-a-shared-file.c) | 499500 | 125250 |
 
-Then we did it again, three times. Each time there was more: 27 programs that were wrong, crashed or hung, or came close to it. All 51 are right now, or run at home, and they run at every change to the library. We do not claim that there is no 52nd. What it still does not see is under [where it does not help](#where-it-helps-and-where-it-does-not).
+Then we did it again, three times. Each time there was more: 27 programs that were wrong, crashed or hung, or came close to it. All 51 are right now, or run at home, and they run at every change to the library, with one more that guards what we have since allowed. We do not claim that there is no other. What it still does not see is under [where it does not help](#where-it-helps-and-where-it-does-not).
 
 ## A server dies in the middle
 
@@ -108,12 +108,13 @@ A copy says every 300 ms that it lives. After 3 seconds of silence, the original
 |---|---|
 | **What it does with virtax** | [What each part of virtax does here](#what-each-part-of-virtax-does-here), and the [host service](host/service.mjs): points, placement, private networks, `WhoIs` and the control API, in 220 lines |
 | **How hard the problem is** | [guest/tributary.c](guest/tributary.c), from `merge` on. [We attacked it](#we-attacked-it) is what makes it hard |
-| **How well it is built** | `test/merge.sh`, `test/holes.sh` and `test/lost.sh`: 218 checks in about two minutes, with no virtax. [docs/tests.md](docs/tests.md) has each rule and the date it was set, and the runs that failed |
+| **How well it is built** | `test/merge.sh`, `test/holes.sh` and `test/lost.sh`: 228 checks in about two minutes, with no virtax. [docs/tests.md](docs/tests.md) has each rule and the date it was set, and the runs that failed |
 | **virtax itself** | [What we ran into](docs/virtax-notes.md): what cost us time and may cost the next person the same |
 
 ## Where it helps, and where it does not
 
 - Programs built with **Clang's** OpenMP. GCC's makes other calls, which Tributary does not take.
+- Real ones, too: [G'MIC](https://gmic.eu), the image processor behind plug-ins for GIMP and Krita, takes the noise out of a picture on copies of its machine and writes [the same file](docs/tests.md#a-program-that-people-use), byte for byte.
 - Loops that take **some 5 seconds or more** on one server. One of 6.0 s took 4.1 s on two, and no less on three.
 - **A fast pool.** Each copy on another server brings the machine's memory over from it. With the pool on one cloud disk of 165 MB/s, the same loop took 6.5 s on two servers and 12.2 s on three.
 - Short loops do no harm: each gets one fork, and if that did not pay, the loop runs at home until it has grown long enough. A program with [100 loops of under a millisecond](docs/tests.md#many-loops-in-quick-turn) takes 2 to 3 s in all. A machine is forked 500 times at most, since virtax keeps 64 MiB of its pool for each.
@@ -142,7 +143,7 @@ A copy says every 300 ms that it lives. After 3 seconds of silence, the original
 
 | | Needs | What it shows |
 |---|---|---|
-| `test/merge.sh`, `test/holes.sh`, `test/lost.sh` | Linux, `clang`, `libomp-dev` | The merge, the 51 programs, and copies that die, with processes in place of machines. No virtax. About two minutes |
+| `test/merge.sh`, `test/holes.sh`, `test/lost.sh` | Linux, `clang`, `libomp-dev` | The merge, the 52 programs, and copies that die, with processes in place of machines. No virtax. About two minutes |
 | `./programs.sh` | An empty Ubuntu server with KVM and kernel 6.17 or later. It installs virtax, which has no uninstall | XSBench and [smallpt](https://www.kevinbeason.com/smallpt/), unchanged, on copies of a real machine: the same checksum, and the same picture byte for byte |
 | `./test.sh` | The same | 20 forks from inside a function call |
 | `./speed.sh`, `./crash.sh` | Two workers. [cloud/gcp.sh](cloud/gcp.sh) and [mac/](mac) make them | The times above, and the power cut |

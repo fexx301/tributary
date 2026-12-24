@@ -178,7 +178,7 @@ It also wrote 420 programs by script: every type of index, schedule and reductio
 
 What is left is said at the head of the [library](../guest/tributary.c). The most likely to be met is a program whose answer depends on the number of threads: two copies of four threads are eight.
 
-There are now 110 merge runs, 102 of the 51 programs, and 6 with copies that die.
+There are now 118 merge runs, 104 of 52 programs, and 6 with copies that die.
 
 What it still does not see is in the head of [guest/tributary.c](../guest/tributary.c): mainly atomics that read in one iteration what another writes. A sum of floating-point numbers may round differently, as it may from one plain OpenMP run to the next.
 
@@ -193,6 +193,17 @@ A copy tells the original every 300 ms that it lives. When one falls silent for 
 ## What a point costs
 
 `./capture-cost.sh`, on GitHub's runners, 23 December 2026: random reads of 256 MiB. The first pass after a point takes 0.6 s longer in the original, and 1.7 to 1.9 s longer in a copy, as each page is touched again. After that the original reads 4 to 5 % slower than before, at the median.
+
+## A program that people use
+
+[G'MIC](https://gmic.eu) 4.1.2 is an image processor of some 90,000 lines of C++, and what works behind plug-ins for GIMP and Krita. [test/gmic.sh](../test/gmic.sh) builds it from its own sources, at a fixed commit and unchanged. `programs.sh` has it take the noise out of a picture, alone and then on two copies of its machine, on a one-server virtax at GitHub, 24 December 2026:
+
+- the two files are the same, byte for byte;
+- it comes to five loops, all different. Each got a fork and was merged. Four took less than 0.6 s of work, which did not pay, so another picture in the same run would find them at home. The one that compares each patch of the picture with those around it is where the time goes.
+
+This says that it works. How fast it is on several servers we have not measured yet.
+
+One thing had to change in the library for it. Each thread makes itself some memory before the loop, and that was taken for a write outside the loops. It is none, as long as no other thread is told where that memory is: program 52 tells, and runs at home.
 
 ## Many loops in quick turn
 
