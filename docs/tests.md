@@ -182,6 +182,10 @@ The rule is the seventh's: the same file in every run, three servers at least 1.
 - **Four short loops were the other.** Now a child of the process, which may do nothing but compute, first tries a few iterations here and there, and is thrown away with all it wrote. So a loop that is short, or that would be refused, costs a fraction of a second and no fork.
 - What is left: the photograph is read and written by one server, 88 MB come back, and a copy's first write to each page costs it a fault.
 
+## Ninth test: the same after the fixes
+
+Written on 24 December 2026, in the afternoon, before its servers were made. After the eighth test the library changed: three programs that had got a wrong answer are right now, and some that were slow are not ([the reading of 24 December](#never-a-wrong-answer-without-a-word)). None of that was for speed, and none of it should cost any here. The servers, the programs and the rule are the eighth's: the same file in every run, three servers at least 1.5 times as fast as the fastest of them alone; a server's power cut in the middle, with the same file; and XSBench at least 1.9 times as fast. What it gives is written here either way.
+
 ## Never a wrong answer without a word
 
 A region is merged only if the library can vouch for it. Everything else runs in the original, as if the library were not there.
