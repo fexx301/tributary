@@ -106,7 +106,7 @@ The first version passed every test we had. Then we set out to get a wrong answe
 | [Allocates in one loop, fills it in the next](test/holes/01-second-region-writes-memory-a-region-allocated.c) | 1998000 | 0 |
 | [Calls a function that has a loop of its own](test/holes/02-nested-region-shared-out-twice.c) | 10000 | 5000 |
 | [Has each thread count itself in a reduction](test/holes/08-work-of-each-thread-in-a-reduction.c) | 1004 | 1009 |
-| [Reads a shared file inside the loop](test/holes/04-reads-a-shared-file.c) | 499500 | 125250 |
+| [Reads a shared file inside the loop](test/holes/04-reads-a-shared-file.c) | 499500 | 124750 or 125250 |
 
 Then we did it again, five times. Each time there was more: 36 programs that were wrong, crashed or hung, or came close to it. All 60 are right now, or run at home, and they run at every change to the library, with one more that guards what we have since allowed. We do not claim that there is no other. What it still does not see is under [where it does not help](#where-it-helps-and-where-it-does-not).
 

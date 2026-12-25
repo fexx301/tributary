@@ -1,4 +1,4 @@
-// Correct: 499500. Tributary, 2 copies: 250000. Both copies read on from the same place, so the second half of the file is never read.
+// Correct: 499500. Tributary, 2 copies: mostly 124750 or 125250. Both read on from the same place, so half of the file is never read.
 // The file is in stdio's buffer (4 KB, libc's own heap) before the region, so not even a read() happens inside it.
 #include <stdio.h>
 int main(void) { FILE *f = tmpfile(); long s = 0; char line[32];
