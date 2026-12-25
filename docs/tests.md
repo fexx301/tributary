@@ -341,7 +341,7 @@ Twelve of them, on three servers, 25 December 2026. They have a [page of their o
 
 ## Fourteenth test: six servers
 
-Written on 25 December 2026, in the afternoon, before its servers were made. "Every server" had never been more than three. Now there are six, of the kind of the ninth test and with its pool, on virtax 0.1.20, and the library has that day's fixes.
+Written on 25 December 2026, in the afternoon, before its servers were made. "Every server" had never been more than three. Now there are six, with the ninth test's pool, on virtax 0.1.20, and the library has that day's fixes. They are `n2-standard-4`, with 4 processors each and not 8, since Google gives this project 32 in all: that came out as six of the larger kind were asked for, and nothing had run on them. The programs do half as much as on the larger ones, but for the photograph, which is the same.
 
 The rule: every answer is the one that the program gives alone, and each time is held against the fastest that any of the six servers did it alone. On six servers RSBench and XSBench are at least 4 times as fast, miniBUDE, which forks six times, at least 3.5 times, and the photograph, which one server reads and writes, at least 2.3 times. Three servers run by turns with the six. At the end the power of one of the six is cut while they clean the photograph: the same file. What it gives is written here either way.
 
