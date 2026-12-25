@@ -24,4 +24,18 @@ one both 2 'kill -9 $(copy 1) $(copy 2)' & wait
 one twice 2 'kill -9 $(copy 2); sleep 1.5; kill -9 $(pgrep -n -P $p)' & # the second is the one that took its place
 one frozen 1 'f=$(copy 1); kill -STOP $f; (sleep 25; kill -9 $f) >/dev/null 2>&1 &' &
 one revived 1 'f=$(copy 1); kill -STOP $f; sleep 2.5; kill -CONT $f' & wait; } | tee build/t/lost.out
-[ "$(grep -c '^ok' build/t/lost.out)" = 6 ]
+# A program that virtax starts itself goes on in a child from its start (step_aside), and nobody may notice: neither by how it ends, nor by what signals do
+cat > build/t/aside.sh <<'P'
+trap "echo it came; exit 3" TERM; echo ready; while :; do sleep 0.1; done
+P
+aside() { # aside NAME WANT SIGNAL COMMAND...: SIGNAL is sent with f, the process that was started and leads its session
+  local name=$1 want=$2 send=$3 said=build/t/aside.said f got rc=0; shift 3; : > $said
+  LD_PRELOAD=build/tributary.so LD_BIND_NOW=1 TRIBUTARY=2 TRIBUTARY_SERVICE=127.0.0.1 setsid "$@" > $said 2>&1 < /dev/null & f=$!
+  if [ -n "$send" ]; then for _ in $(seq 60); do grep -q ready $said && break; sleep 0.05; done; eval "$send"; fi
+  wait $f 2> /dev/null || rc=$?; got="ends with $rc$(grep -o 'it came' $said | sed 's/^/, /' || true)"; sleep 0.3; got="$got, $(pgrep -fc aside.sh || true) left"
+  if [ "$got" = "$want" ]; then echo "ok   aside, $name: $got"; else echo "FAIL aside, $name: want [$want] got [$got]"; fi
+}
+{ aside "an exit code" "ends with 7, 0 left" "" bash -c "exit 7"; aside "a crash" "ends with 139, 0 left" "" bash -c 'kill -SEGV $$'
+aside "a signal to the first alone" "ends with 3, it came, 0 left" 'kill -TERM $f' bash build/t/aside.sh; aside "a signal to all" "ends with 3, it came, 0 left" 'kill -TERM -- -$f' bash build/t/aside.sh
+aside "the first one killed" "ends with 137, 0 left" 'kill -KILL $f' bash build/t/aside.sh; } | tee -a build/t/lost.out
+[ "$(grep -c '^ok' build/t/lost.out)" = 11 ]

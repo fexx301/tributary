@@ -44,6 +44,28 @@ static int count_loaded(struct dl_phdr_info *info, size_t size, void *to) {
 	return 1;
 }
 
+// virtax ends a command of `vx machine exec`, with all of its process group, once whoever asked for it has gone. In a copy nobody
+// is there from the start, and since 0.1.21 virtax learns of that within 30 s. So a copy leaves the group. But the process that
+// virtax started leads it, and cannot. So from the start the program goes on in a child of that one, which waits for it, hands on
+// what signals it gets alone, and ends as it does. Not later: libomp cannot begin anew in a child on a virtax machine.
+static void step_aside(void) {
+	if (getpid() == 1 || getsid(0) != getpid()) return; // the machine's own command, which nobody ends, or from a shell
+	sigset_t all, was; siginfo_t info; int how = 0;
+	sigfillset(&all); sigprocmask(SIG_BLOCK, &all, &was);
+	pid_t child = fork();
+	if (child <= 0) {
+		if (!child) prctl(PR_SET_PDEATHSIG, SIGKILL);
+		sigprocmask(SIG_SETMASK, &was, NULL);
+		return;
+	}
+	while (waitpid(child, &how, WNOHANG) != child) {
+		int sig = sigwaitinfo(&all, &info);
+		if (sig > 0 && sig != SIGCHLD && info.si_code == SI_USER && info.si_pid) kill(child, sig); // else all of the group has it
+	}
+	if (WIFSIGNALED(how)) { signal(WTERMSIG(how), SIG_DFL); sigprocmask(SIG_UNBLOCK, &all, NULL); raise(WTERMSIG(how)); }
+	_exit(WEXITSTATUS(how));
+}
+
 extern void *__libc_stack_end;
 
 __attribute__((constructor)) static void start(void) {
@@ -54,6 +76,7 @@ __attribute__((constructor)) static void start(void) {
 	stats = getenv("TRIBUTARY_STATS") != NULL;
 	service = at ? at : "10.64.255.200";
 	local = !strcmp(service, "fork");
+	if (!local) step_aside();
 	if (getenv("TRIBUTARY_WORD") && atoi(getenv("TRIBUTARY_WORD")) == 4) word = 4;
 	stack_top = __libc_stack_end;
 	FILE *all = fopen("/proc/self/maps", "re"); char line[512]; unsigned long from, to;

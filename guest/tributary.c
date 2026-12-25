@@ -416,7 +416,10 @@ static int stays_here(Habit *known, const Region *r) { // whether a fork would n
 }
 
 static _Noreturn void be_a_copy(const Region *r) { // from the moment it wakes to its answer
-	if (!local) kill(-1, SIGSTOP); // what else ran on the machine was copied too, and must not do its work twice
+	if (!local) {
+		kill(-1, SIGSTOP); // what else ran on the machine was copied too, and must not do its work twice
+		prctl(PR_SET_PDEATHSIG, 0); setpgid(0, 0); // see step_aside()
+	}
 	hang_up(door);
 	pthread_t pulse;
 	pthread_create(&pulse, NULL, live, NULL);
