@@ -41,10 +41,10 @@ Each ran twice over: left to itself, where a loop is shared out only if that pay
 | LULESH | Stays: loops of microseconds, and some ask which thread they are on | 2,520 merged |
 | HPCG | Stays: the same, and some wait for each other | 2,748 merged |
 | llama2.c | Stays: loops of microseconds | 103 merged. In 142 two copies changed neighbouring numbers, so it did them at home |
-| NPB EP | **Stays, though it is just the kind that would gain:** its threads each fold a sum that all wait for, and the library does not follow that | None |
-| FastTree | Stays: its long regions have a barrier in them, which copies cannot keep | 499 merged, 3,833 done at home, the same tree |
+| NPB EP | **Stays, though it is just the kind that would gain:** its threads wait for each other, and [the library does not follow that](#why-nine-stay-at-home) | None |
+| FastTree | Stays: loops of 1.5 ms, most with a barrier in them, which copies cannot keep | 499 merged, 3,833 done at home, the same tree |
 
-- **So seven of the twelve gain nothing** (from STREAM down), and on [real servers](#on-three-real-servers), where a fork costs more, nine, and EP and FastTree are the ones to be sorry for.
+- **So seven of the twelve gain nothing** (from STREAM down), and on [real servers](#on-three-real-servers), where a fork costs more, nine, and EP is the one to be sorry for.
 - **What is compared** is what a program computes: checksums, energies, pictures, a tree, a text. HPCG goes by the clock as to how often it solves its problem, so it is held to what it solved: the residual, and how fast it got there.
 - **Some do not give the same twice, alone.** The last digit of EP's sum changes from run to run, and CoMD's eleventh with the number of threads. There the answer has to be one that the program gives alone, with as many threads as one copy has or as all have together.
 - **lavaMD makes its input from the second it is started in,** so no two runs of it are alike. Time is held still for it, alone and with the library ([test/clock.c](../test/clock.c)); its source is as it was.
@@ -65,3 +65,22 @@ On 25 December 2026, three `n2-standard-8` servers of Google Cloud and virtax 0.
 - **The other nine stayed at home,** with the right answer: srad, CoMD (two million atoms), LULESH, HPCG, STREAM, EP, FastTree, tinyraytracer and llama2.c. Those that take seconds took as long as alone, give or take what a rented server varies by. tinyraytracer went from 0.14 s to 0.23 s: that is what looking costs.
 - **EP seemed to be twice as fast at home, which cannot be.** Its one run alone had taken 20.8 s. In 26 more it took 8.8 to 10.1 s, alone and with the library. So a single run says little here, and the nine have only one each, but for EP and tinyraytracer.
 - **The server that the program starts on was the slowest of the three,** by 9 % for RSBench. Against that one it would be 3.0 times.
+
+## Why nine stay at home
+
+A fork costs a second or more, and up to 6 s for a program that holds much memory. So we measured, on 25 December 2026, how long the loops of these nine take each time the program comes to them: with 4 processors and at the sizes of the three servers' test ([the record](../results/2026-12-25-programs-of-others/regions.txt), made with [test/odd/regions.c](../test/odd/regions.c)).
+
+| | Of its time in parallel regions | Its main one takes, each time |
+|---|---|---|
+| llama2.c | 93 % | 0.07 ms |
+| srad | 80 % | 1.5 ms |
+| FastTree | 50 % | 1.6 ms |
+| HPCG | 16 % | 2.4 ms |
+| STREAM | 96 % | 19 ms |
+| LULESH | 80 % | 88 ms |
+| tinyraytracer | 83 % | 0.18 s, and it comes once |
+| CoMD, two million atoms | 93 % | 2.0 s |
+| **EP** | 100 % | **20 s, and it comes once** |
+
+- **Eight would gain nothing if the library could follow all that they do.** CoMD comes nearest, but its atoms move from one step to the next, and all copies would need them each time.
+- **EP is the one that is lost to us.** In its one region threads wait for each other at a barrier and at a sum, take turns in a critical section, and ask for their numbers. The library follows none of these.
