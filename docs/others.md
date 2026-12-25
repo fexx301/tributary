@@ -44,9 +44,24 @@ Each ran twice over: left to itself, where a loop is shared out only if that pay
 | NPB EP | **Stays, though it is just the kind that would gain:** its threads each fold a sum that all wait for, and the library does not follow that | None |
 | FastTree | Stays: its long regions have a barrier in them, which copies cannot keep | 499 merged, 3,833 done at home, the same tree |
 
-- **So seven of the twelve gain nothing** (from STREAM down), and EP and FastTree are the ones to be sorry for.
+- **So seven of the twelve gain nothing** (from STREAM down), and on [real servers](#on-three-real-servers), where a fork costs more, nine, and EP and FastTree are the ones to be sorry for.
 - **What is compared** is what a program computes: checksums, energies, pictures, a tree, a text. HPCG goes by the clock as to how often it solves its problem, so it is held to what it solved: the residual, and how fast it got there.
 - **Some do not give the same twice, alone.** The last digit of EP's sum changes from run to run, and CoMD's eleventh with the number of threads. There the answer has to be one that the program gives alone, with as many threads as one copy has or as all have together.
 - **lavaMD makes its input from the second it is started in,** so no two runs of it are alike. Time is held still for it, alone and with the library ([test/clock.c](../test/clock.c)); its source is as it was.
 - **The rule did not say that** before the run, and the first version of the check called EP and HPCG wrong for it, though both had stayed at home. It also stopped LULESH and llama2.c after a minute. They have smaller problems now when every loop is forced. It missed three things too, which came out as the speeds were prepared: lavaMD had only matched when both runs began in the same second, HPCG's residual was not looked at, and a program that failed alone as well would have passed. The records are from after that was put right.
 - **Time, forced:** many times longer than alone, some 700 times for LULESH. Nobody should run it so: it is there to find wrong answers.
+
+## On three real servers
+
+On 25 December 2026, three `n2-standard-8` servers of Google Cloud and virtax 0.1.20, by [others-speed.sh](../others-speed.sh), with problems of a minute or two where the program lets one choose. The time is the whole program's, from its start to its end, held against the fastest that any of the three servers did it alone. All answers were the same as alone, in all 35 runs with copies.
+
+| | The fastest server alone | Two | Three | |
+|---|---|---|---|---|
+| **RSBench**, 80 million lookups | 84.5 s | 45.6, 45.9 s | 30.4, 30.6 s | 1.9 and **2.8 times** |
+| **miniBUDE**, its larger molecule, 6,144 poses | 147.4 s | 81.0, 81.3 s | 54.1, 55.6 s | 1.8 and **2.7 times**, six loops, six forks |
+| **lavaMD**, 64,000 boxes | 64.7 s | 49.5, 49.7 s | 42.6, 43.6 s | 1.3 and **1.5 times** |
+
+- **lavaMD** does its loop in 45.8 s alone and in 22.1 s on three, 2.1 times as fast. Then it writes 256 MB of text with one thread, and no server can help it with that.
+- **The other nine stayed at home,** with the right answer: srad, CoMD (two million atoms), LULESH, HPCG, STREAM, EP, FastTree, tinyraytracer and llama2.c. Those that take seconds took as long as alone, give or take what a rented server varies by. tinyraytracer went from 0.14 s to 0.23 s: that is what looking costs.
+- **EP seemed to be twice as fast at home, which cannot be.** Its one run alone had taken 20.8 s. In 26 more it took 8.8 to 10.1 s, alone and with the library. So a single run says little here, and the nine have only one each, but for EP and tinyraytracer.
+- **The server that the program starts on was the slowest of the three,** by 9 % for RSBench. Against that one it would be 3.0 times.

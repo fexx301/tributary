@@ -100,7 +100,15 @@ Then we did it again, four times. Each time there was more: 32 programs that wer
 
 ## Programs that others wrote
 
-XSBench, smallpt and G'MIC are what this was built with, so they say little about the next program. So we wrote down [twelve more](docs/others.md) before running them: RSBench, miniBUDE, lavaMD, srad, CoMD, LULESH, HPCG, STREAM, NPB EP, FastTree, tinyraytracer and llama2.c. All build unchanged and give the right answer, also with every loop forced to be shared out, 12,512 in all. **Left to itself, seven of them gain nothing:** their loops are too short, or their threads wait for each other. The page says which, and why.
+XSBench, smallpt and G'MIC are what this was built with, so they say little about the next program. So we wrote down [twelve more](docs/others.md) before running them: RSBench, miniBUDE, lavaMD, srad, CoMD, LULESH, HPCG, STREAM, NPB EP, FastTree, tinyraytracer and llama2.c. All build unchanged and give the right answer, also with every loop forced to be shared out, 12,512 in all. On three real servers, against the fastest of them alone:
+
+| | One | Two | Three | |
+|---|---|---|---|---|
+| RSBench, how neutrons meet matter | 84.5 s | 45.6 s | **30.4 s** | 2.8 times |
+| miniBUDE, docks a molecule to a protein | 147.4 s | 81.0 s | **54.1 s** | 2.7 times |
+| lavaMD, particles in boxes | 64.7 s | 49.5 s | **42.6 s** | 1.5 times: its loop 2.1, and then it writes a file |
+
+**The other nine gain nothing, and stay on one server:** their loops are too short, or their threads wait for each other. The page says which, and why.
 
 ## A server dies in the middle
 
@@ -169,7 +177,7 @@ We cut the power of the program's server at a random moment, and the program wen
 | `test/merge.sh`, `test/holes.sh`, `test/lost.sh` | Linux, `clang`, `libomp-dev` | The merge, the 57 programs, and copies that die, with processes in place of machines. No virtax. About two minutes |
 | `./programs.sh` | An empty Ubuntu server with KVM and kernel 6.17 or later. It installs virtax, which has no uninstall | XSBench and [smallpt](https://www.kevinbeason.com/smallpt/), unchanged, on copies of a real machine: the same checksum, and the same picture byte for byte |
 | `./test.sh` | The same | 20 forks from inside a function call |
-| `./speed.sh`, `./crash.sh` | Two workers. [cloud/gcp.sh](cloud/gcp.sh) and [mac/](mac) make them | The times above, and the power cut |
+| `./speed.sh`, `./others-speed.sh`, `./crash.sh` | Two workers. [cloud/gcp.sh](cloud/gcp.sh) and [mac/](mac) make them | The times above, and the power cut |
 
 All but the last row run on GitHub at every push that touches them. [docs/tests.md](docs/tests.md) has every test's rule, result and failure; [results/](results) has the records.
 

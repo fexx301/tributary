@@ -23,7 +23,7 @@ machine=$(timeout 90 vx machine create "$boot" --name others --on worker-0 --cpu
 run() { # run NAME MODE THREADS L ENVIRONMENT...
   local n=$1 mode=$2 t=$3 l=$4 log; shift 4; log=$out/$n-$mode-$(date +%H%M%S).log
   timeout "${LIMIT:-300}" vx machine exec "$machine" --no-terminal -- env L="$l" DECK=bm2 CELLS=80 "LIBRARY=$([[ $mode = alone* ]] || echo /tributary.so)" sh /o/go "$n" "$t" "$@" 2>&1 | tr '\r' '\n' > "$log" || true
-  echo "$n $mode $(awk '/^took/ {printf "%.2f %s %s", $3 - $2, $5, $4}' "$log") $(grep -c ': merged' "$log" || true) $(grep -c 'ran here' "$log" || true)" | tee -a "$out/times.txt"
+  echo "$n $mode $(awk '/^took/ {printf "%.2f %s %s", $3 - $2, $5, $4}' "$log") $(grep -c '^tributary .*: merged' "$log" || true) $(grep -c '^tributary .*ran here' "$log" || true)" | tee -a "$out/times.txt"
   for _ in $(seq 40); do [ "$(vx machine list --json | jq '.machines | length')" = 1 ] && break; sleep 0.5; done
 }
 echo "program mode seconds answer exit merged ran-here"
@@ -38,4 +38,4 @@ while read -r n pairs l <&3; do [ -n "$n" ] || continue
 done 3< "${SIZES:?a file of lines NAME PAIRS L}"
 awk '{if ($2 ~ /^alone/) own[$1, $4]; if (!($1 in at)) {at[$1] = ++count; name[count] = $1}; if ($5 != ($1 == "rsbench" ? 1 : 0)) bad[$1] = 1; if ($2 == "alone") {if (!($1 in low) || $3 < low[$1]) low[$1] = $3} else if ($2 !~ /^alone/) {if (!(($1, $2) in best) || $3 < best[$1, $2]) best[$1, $2] = $3; merged[$1] += $6; got[$1] = got[$1] " " $4; if (!($2 in m)) {m[$2]; order[++ms] = $2}}}
   END {for (i = 1; i <= count; i++) {n = name[i]; k = split(got[n], g, " "); for (j = 1; j <= k; j++) if (!((n, g[j]) in own)) bad[n] = 1
-    line = sprintf("%-5s %-14s alone %7.2f s", (n in bad) ? "WRONG" : "ok", n, low[n]); for (j = 1; j <= ms; j++) if ((n, order[j]) in best) line = line sprintf(", on %s %7.2f s (%.2f x)", order[j], best[n, order[j]], low[n] / best[n, order[j]]); print line ", " merged[n] + 0 " regions merged"; wrong += (n in bad)} exit wrong > 0}' "$out/times.txt" | tee "$out/summary.txt"
+    line = sprintf("%-5s %-14s alone %7.2f s", (n in bad) ? "WRONG" : "ok", n, low[n]); for (j = 1; j <= ms; j++) if ((n, order[j]) in best) line = line sprintf(", on %s %7.2f s%s", order[j], best[n, order[j]], merged[n] ? sprintf(" (%.2f x)", low[n] / best[n, order[j]]) : ""); print line (merged[n] ? ", " merged[n] " regions merged" : ", stayed at home: any difference is chance"); wrong += (n in bad)} exit wrong > 0}' "$out/times.txt" | tee "$out/summary.txt"

@@ -1,4 +1,4 @@
 rsbench 2 80000000
 minibude 2 6144
 lavamd 2 40
-comd 2 40
+comd 1 40

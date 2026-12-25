@@ -1,0 +1,93 @@
+Three n2-standard-8 servers and a pool on two local SSDs, virtax 0.1.20, 25 December 2026, 01:33 to 02:10 (UTC+1). Program, copies, seconds from start to end, answer, exit code, regions merged, regions run at home.
+(RSBench: one region merged in each. Its line was counted twice then.)
+
+rsbench alone 92.03 6f767308ccd799db 1 0 0
+rsbench 2 45.56 6f767308ccd799db 1 2 0
+rsbench 3 30.58 6f767308ccd799db 1 2 0
+rsbench alone 96.12 6f767308ccd799db 1 0 0
+rsbench 2 45.94 6f767308ccd799db 1 2 0
+rsbench 3 30.41 6f767308ccd799db 1 2 0
+minibude alone 148.92 4747cefa8ce999da 0 0 0
+minibude 2 81.27 4747cefa8ce999da 0 6 0
+minibude 3 55.58 4747cefa8ce999da 0 6 0
+minibude alone 147.38 4747cefa8ce999da 0 0 0
+minibude 2 81.00 4747cefa8ce999da 0 6 0
+minibude 3 54.06 4747cefa8ce999da 0 6 0
+lavamd alone 67.93 665f62d58dda8a70 0 0 0
+lavamd 2 49.50 665f62d58dda8a70 0 1 0
+lavamd 3 42.60 665f62d58dda8a70 0 1 0
+lavamd alone 64.65 665f62d58dda8a70 0 0 0
+lavamd 2 49.71 665f62d58dda8a70 0 1 0
+lavamd 3 43.64 665f62d58dda8a70 0 1 0
+comd alone 45.68 5ce76c75a29b8c4f 0 0 0
+comd 2 43.69 5ce76c75a29b8c4f 0 0 0
+comd 3 43.90 5ce76c75a29b8c4f 0 0 0
+srad alone 10.41 10e836e500d1f7c7 0 0 0
+srad 2 10.19 10e836e500d1f7c7 0 0 0
+srad 3 9.44 10e836e500d1f7c7 0 0 0
+lulesh alone 37.61 ca94ea41ee8dbb5b 0 0 0
+lulesh 2 41.52 ca94ea41ee8dbb5b 0 0 0
+lulesh 3 31.86 ca94ea41ee8dbb5b 0 0 0
+hpcg alone 16.73 5a511a77f5510742 0 0 0
+hpcg 2 16.98 5a511a77f5510742 0 0 0
+hpcg 3 15.74 5a511a77f5510742 0 0 0
+stream alone 3.84 02fe761eeb880479 0 0 0
+stream 2 2.90 02fe761eeb880479 0 0 0
+stream 3 3.02 02fe761eeb880479 0 0 0
+ep alone 20.75 25a5ab90c5bd7349 0 0 0
+ep 2 10.12 25a5ab90c5bd7349 0 0 0
+ep 3 9.04 25a5ab90c5bd7349 0 0 0
+fasttree alone 13.41 7ff457fa56881ced 0 0 0
+fasttree 2 13.78 7ff457fa56881ced 0 0 0
+fasttree 3 13.80 7ff457fa56881ced 0 0 0
+tinyraytracer alone 0.15 2ebef7a24ded49b6 0 0 0
+tinyraytracer 2 0.23 2ebef7a24ded49b6 0 0 0
+tinyraytracer 3 0.23 2ebef7a24ded49b6 0 0 0
+tinyraytracer alone 0.14 2ebef7a24ded49b6 0 0 0
+tinyraytracer 2 0.23 2ebef7a24ded49b6 0 0 0
+tinyraytracer 3 0.23 2ebef7a24ded49b6 0 0 0
+llama2c alone 0.71 0c1a5d5c112ac275 0 0 0
+llama2c 2 0.64 0c1a5d5c112ac275 0 0 0
+llama2c 3 0.63 0c1a5d5c112ac275 0 0 0
+
+Each server alone, all three at once, without the library:
+ep worker-1 9.09 25a5ab90c5bd7349
+ep worker-2 9.22 25a5ab90c5bd7349
+ep worker-0 9.45 25a5ab90c5bd7349
+ep worker-1 8.82 25a5ab90c5bd7349
+ep worker-2 8.81 25a5ab90c5bd7349
+ep worker-0 9.06 25a5ab90c5bd7349
+ep worker-1 8.90 25a5ab90c5bd7349
+ep worker-2 8.80 25a5ab90c5bd7349
+ep worker-0 9.06 25a5ab90c5bd7349
+ep worker-1 8.82 25a5ab90c5bd7349
+ep worker-2 8.78 25a5ab90c5bd7349
+ep worker-0 9.10 25a5ab90c5bd7349
+rsbench worker-2 84.51 6f767308ccd799db
+rsbench worker-1 85.78 6f767308ccd799db
+rsbench worker-0 93.01 6f767308ccd799db
+lavamd worker-2 65.24 665f62d58dda8a70
+lavamd worker-1 65.72 665f62d58dda8a70
+lavamd worker-0 68.55 665f62d58dda8a70
+minibude worker-2 154.44 4747cefa8ce999da
+minibude worker-1 155.87 4747cefa8ce999da
+ep worker-2 8.76 25a5ab90c5bd7349
+ep worker-1 8.93 25a5ab90c5bd7349
+ep worker-2 8.79 25a5ab90c5bd7349
+minibude worker-0 161.85 4747cefa8ce999da
+ep worker-1 8.79 25a5ab90c5bd7349
+ep worker-0 9.25 25a5ab90c5bd7349
+ep worker-0 9.17 25a5ab90c5bd7349
+
+EP again, by turns:
+ep alone 9.37 25a5ab90c5bd7349 0 0 0
+ep 3 9.71 25a5ab90c5bd7349 0 0 0
+ep alone 9.14 25a5ab90c5bd7349 0 0 0
+ep 3 9.12 25a5ab90c5bd7349 0 0 0
+ep alone 9.10 25a5ab90c5bd7349 0 0 0
+ep 3 9.03 25a5ab90c5bd7349 0 0 0
+
+XSBench the same night, 17 million lookups:
+alone 65.688 952131 
+2 33.078 952131 region 0: merged; split 497 ms, heard all 33056 ms, merged in 3 ms, done 33062 ms; 31648 bytes sent, 2 pages
+3 22.856 952131 region 0: merged; split 475 ms, heard all 22839 ms, merged in 2 ms, done 22843 ms; 55152 bytes sent, 6 pages

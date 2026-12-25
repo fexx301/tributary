@@ -326,6 +326,10 @@ A copy tells the original every 300 ms that it lives. When one falls silent for 
 
   Three things of our own said "ok" or "FAIL" wrongly on the way: a test script that took the wrong exit status, one that did not see that no power had been cut, and a server left with an older version of the host service.
 
+## Thirteenth test: programs that others wrote
+
+Twelve of them, on three servers, 25 December 2026. They have a [page of their own](others.md#on-three-real-servers).
+
 ## What a point costs
 
 `./capture-cost.sh`, on GitHub's runners, 23 December 2026: random reads of 256 MiB. The first pass after a point takes 0.6 s longer in the original, and 1.7 to 1.9 s longer in a copy, as each page is touched again. After that the original reads 4 to 5 % slower than before, at the median.
