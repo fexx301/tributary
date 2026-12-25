@@ -10,6 +10,8 @@ case $what in
   lost) say="Copies that are killed, frozen, or come back when another has their work already.";;
   others) say="Twelve programs that others wrote, unchanged, with every loop forced to be shared out, however short. The list was written down before they were run: docs/others.md.";;
 esac
-[ "$rc" = 0 ] && [ "$right" -gt 0 ] && [ "$wrong" = 0 ] && verdict="PROVEN: $right of $right right" || verdict="NOT PROVEN: $right right, $wrong wrong, and it ended with $rc"
+[ "$rc" = 0 ] && [ "$right" -gt 0 ] && [ "$wrong" = 0 ] && verdict="PROVEN: $right of $right right" || { verdict="NOT PROVEN: $right right, $wrong wrong, and it ended with $rc"; say="What this should have shown, and did not: $say"; }
 { echo "### $verdict"; echo; echo "$say"; echo; echo '```'; grep -E '^(ok|FAIL|WRONG)' "$out" | cut -c1-200 | head -"${LINES_SHOWN:-30}"; [ "$right" -gt "${LINES_SHOWN:-30}" ] && echo "... and $((right - ${LINES_SHOWN:-30})) more"; echo '```'; } | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
+# GitHub shows the text above and the log only to who is signed in, and a notice to everybody
+[ -z "${GITHUB_ACTIONS:-}" ] || echo "::$([ "${verdict%%:*}" = PROVEN ] && echo notice || echo error) title=$verdict::$say"
 [ "${verdict%%:*}" = PROVEN ]
