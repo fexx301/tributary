@@ -1,0 +1,28 @@
+Short loops, each forked, on a one-server virtax 0.1.21, 25 December 2026. With and without something beside them that writes all the while:
+
+vx machine exec MACHINE --no-terminal -- env ... TRIBUTARY=2 TRIBUTARY_ALWAYS=1 TRIBUTARY_LIMIT=60 sh -c '(while :; do echo noise; usleep 5000; done) & exec env LD_PRELOAD=/tributary.so ... /hundred LOOPS'
+
+== beside the writer, first mend (0d236bf): 2 loops
+old: 0 merged, 2 at home, 8 copies started again, 151 s; 2 rounds: 7744663333698142208
+copy mch_6f30901ca8115a1ec0b3: [    1.815714] virtax-init: INFO the caller of a command run inside went away; it is asked to end pid=76 0 
+copy mch_72bfffa6ad789cefe508: [    1.839830] virtax-init: INFO the caller of a command run inside went away; it is asked to end pid=76 0 
+copy mch_d826fd76eff70cc98080: [    1.840229] virtax-init: INFO the caller of a command run inside went away; it is asked to end pid=76 0 
+copy mch_4401dc0d959b7ce38c43: [    1.824912] virtax-init: INFO the caller of a command run inside went away; it is asked to end pid=76 0 
+tributary: copy 0 is lost, 24117 ms after the call; started again
+tributary: copy 1 is lost, 24121 ms after the call; started again
+tributary: copy 0 is lost, 47158 ms after the call; started again
+tributary: copy 1 is lost, 47162 ms after the call; started again
+tributary: region 0: ran here: the copies did not answer in time; split 1011 ms, heard all 60185 ms, merged in 0 ms, done 60185 ms; 0 bytes sent, 0 pages
+tributary: copy 0 is lost, 23612 ms after the call; started again
+
+== beside the writer, second mend (1e7bb9c): 40 loops
+new: 40 merged, 0 at home, 0 copies started again, 144 s; 40 rounds: 3694590984429502464
+
+== alone, first mend: 400 loops
+old: 399 merged, 1 at home, 2 copies started again, 390 s; 400 rounds: 18394737723099316224
+tributary: copy 0 is lost, 23263 ms after the call; started again
+tributary: copy 0 is lost, 46385 ms after the call; started again
+tributary: region 265: ran here: the copies did not answer in time; split 160 ms, heard all 60197 ms, merged in 0 ms, done 60197 ms; 0 bytes sent, 0 pages
+
+== alone, second mend: 400 loops
+new: 400 merged, 0 at home, 0 copies started again, 299 s; 400 rounds: 18394737723099316224

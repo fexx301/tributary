@@ -256,7 +256,7 @@ The rule: XSBench at least 1.9 times and the photograph at least 1.5 times as fa
 - The program's own server: at a random moment four times of four, twice in a row, and with the photograph, the right answer each time and nothing left.
 - `long`, `network`, `paused`, `stopped` and `killed` as they should.
 - The other two servers were not timed alone here, so these numbers are not to be held against the ninth test's, which has the fastest of three. That is what the README shows.
-- The checks on one server, which run at GitHub, have not been made on 0.1.20 yet.
+- The checks on one server, which run at GitHub, were not made on 0.1.20. On 0.1.21 they were: see the [fifteenth test](#fifteenth-test-virtax-0121-and-the-host-service-in-steps).
 
 ## Never a wrong answer without a word
 
@@ -311,7 +311,7 @@ A reading on 25 December 2026 was of all of it, from end to end. It found progra
 
 What is left is said at the head of the [library](../guest/tributary.c). The most likely to be met is a program whose answer depends on the number of threads: two copies of four threads are eight, and a loop in pieces is more.
 
-There are now 150 merge runs, 122 of 61 programs, and 11 of what copies die of, or must not.
+There are now 150 merge runs, 122 of 61 programs, and 14 of what copies die of, or must not.
 
 What it still does not see is in the head of [guest/tributary.c](../guest/tributary.c): mainly atomics that read in one iteration what another writes. A sum of floating-point numbers may round differently, as it may from one plain OpenMP run to the next.
 
@@ -365,6 +365,27 @@ The rule: every answer is the one that the program gives alone, and each time is
 Written on 25 December 2026, a quarter to five in the afternoon, before the servers for 0.1.21 were made. It came out at noon that day. It repairs the fault that we had reported, and among others two that this page and the README had named: what a point costs in the pool, and disks that could not be read after a power cut. It also tells in another way how a machine has ended, and how a server comes back, and the takeover goes by both. On the same day the host service was put into steps with names, which should change nothing. That runs on 0.1.20 as this is written, on three servers of the same kind, so that the one can be told from the other.
 
 The rule, on three servers of 4 processors each and on both versions: 20 calls are right; XSBench gives its checksum on two servers and on three; a copy's server dies; the program's own dies in the middle of 40 short regions, at two moments, and twice in a row; and `stopped`, `killed`, `paused`, `network` and `long` are as they should be. On 0.1.21 also: the program's own server dies while it cleans the photograph; XSBench on three takes no more than a tenth longer than on 0.1.20; and on one server `prove.sh machines ./programs.sh`, and 80 forced loops in quick turn.
+
+**On 0.1.20 it passed. On 0.1.21 it failed at its first step. A first mend passed all of it but one loop in 80, and a second passed all of it,** all on the same day. [The records](../results/2026-12-25-virtax-0.1.21) have each of them:
+
+| | 0.1.20 | 0.1.21, at first | The first mend | The second |
+|---|---|---|---|---|
+| XSBench, one server alone | 61.3 s | 60.7 s | 62.8 s | 60.3 s |
+| XSBench on two | 32.4 s | **at home, 161.9 s** | 31.3 s | 33.2 s |
+| XSBench on three | 22.7 s | **at home, 93.7 s** | 22.3 s | 23.2 s |
+| 20 calls with four copies, one at the median | right, 0.97 s | | right, 0.98 s | right, 1.03 s |
+| A copy's server dies | right | | right | right |
+| The program's own dies: at two moments of 40 short regions, and twice in a row | right | | right | right |
+| `stopped`, `killed`, `paused`, `network`, `long` | right | | right | right |
+| The program's own dies as it cleans the photograph | | | the same file | the same file |
+| One server: `prove.sh machines ./programs.sh` | | **69 of 71 right** | 71 of 71 right | 73 of 73 right |
+| One server: 80 forced loops | | right, 71 s | **right, but one loop took 60 s** | right, 74 s, no copy lost |
+
+- **What broke.** On 0.1.21 a command that `vx machine exec` has started is ended in a copy of its machine, within half a minute. A loop that needs its copies for longer lost them all, had them made again, lost those too, and then ran at home. So no answer was wrong, but the program took up to 2.7 times as long as without Tributary. Short loops mostly did not notice, and a program that is its machine's own command not at all.
+- **How it was found.** The kernel's log in a copy said that init had asked the program to end, as its caller was gone. It is so with virtax alone: [a script](../results/2026-12-25-virtax-0.1.21/exec-in-a-copy.sh) starts a `sleep` in a machine and copies that. On 0.1.20 it runs on in the copy, on 0.1.21 it is gone after half a minute. We [reported it](https://github.com/boxd-sh/virtax/issues/2141). It was confirmed within the hour, and is to be repaired in the release after 0.1.21.
+- **The first mend.** A program that was started so goes on in a child from its first moment. The process that virtax knows only waits, hands on the signals that it alone gets, and ends as the child does. So a copy can leave the group that virtax ends. It has to be at the start, as Clang's OpenMP cannot begin anew in a child on a virtax machine: that was our first attempt.
+- **What that missed.** A copy left the group once it knew that it was one, a tenth of a second or so after it woke. If virtax's half minute was over in just that moment, all copies of that loop were ended, and those made in their place too, as they are made from the same point. That was one loop of the 80, and later one of 400. It can be had at will: beside something that [writes all the while](../results/2026-12-25-virtax-0.1.21/writes-all-the-while.txt) virtax learns at once that nobody listens in the copy, and then two loops of two lost all their copies. virtax says that this was so before 0.1.21 as well.
+- **The second mend.** The program is out of the group as its machine is copied, and back in it, in the original, once the copies are made. Beside the same writer 40 of 40 loops kept all their copies, and without it 400 of 400. The same goes for a program that a shell began, and `programs.sh` now does five loops of each beside a writer. A loop of 40 s, typed into a shell with a terminal, [kept its copies as well](../results/2026-12-25-virtax-0.1.21/begun-in-four-ways.txt); with the first mend it lost six and took 215 s. `test/lost.sh` has eight checks of both mends: how the program ends, by itself and by a crash; a signal to the first process alone and one to all; the first one killed; and what happens if virtax ends all of it in the original just as its machine is being copied.
 
 ## What a point costs
 

@@ -166,8 +166,8 @@ The other nine stayed on one server. For eight of them [the loops are too short]
 |---|---|
 | **What it does with virtax** | [What each part of virtax does here](#what-each-part-of-virtax-does-here), then the [host service](host/service.mjs): `fork` makes the copies, and `inherit` takes over when the program's own server dies |
 | **How hard the problem is** | [guest/merge.h](guest/merge.h), then `__kmpc_fork_call` in [guest/tributary.c](guest/tributary.c), which is a loop from start to end. The head of that file says how to read the rest |
-| **How well it is built** | 283 checks that need no virtax (`test/merge.sh`, `test/holes.sh`, `test/lost.sh`), 67 tests of the host service, and [docs/tests.md](docs/tests.md): each rule, the date it was set, and the runs that failed |
-| **virtax itself** | [What we ran into](docs/virtax-notes.md). [The fault that we reported](https://github.com/boxd-sh/virtax/issues/2008) was confirmed, and is repaired in 0.1.21 |
+| **How well it is built** | 286 checks that need no virtax (`test/merge.sh`, `test/holes.sh`, `test/lost.sh`), 67 tests of the host service, and [docs/tests.md](docs/tests.md): each rule, the date it was set, and the runs that failed |
+| **virtax itself** | [What we ran into](docs/virtax-notes.md). Both faults that we reported were confirmed: [one](https://github.com/boxd-sh/virtax/issues/2008) is repaired in 0.1.21, and [the other](https://github.com/boxd-sh/virtax/issues/2141) is to be in the release after it |
 
 ## Where it helps, and where it does not
 

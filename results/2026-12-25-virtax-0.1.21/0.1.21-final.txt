@@ -1,0 +1,256 @@
+Three n2-standard-4 servers, virtax 0.1.21, the second mend (commit ab6b001), 25 December 2026. The times in front are UTC.
+
+21:06:03 speed: rc 0 after 503 s; checksums: all the same, run at home: 0
+21:08:37 calls: rc 0 after 145 s; PASSED
+21:10:30 cut: rc 0 after 110 s; PASSED
+21:11:57 regions-1: rc 0 after 76 s; ok   regions: after the cut the new one merged 40 regions in all, 0 at home
+21:13:53 twice: rc 0 after 113 s; ok   twice: after two cuts
+21:15:49 stopped: rc 0 after 113 s; ok   stopped: nobody made it again; copies left: 0
+21:17:43 killed: rc 0 after 111 s; ok   killed: nobody made it again; copies left: 0
+21:19:08 paused: rc 0 after 81 s; ok   paused: the same machine ended it: 0 copies started again
+21:21:24 network: rc 0 after 132 s; ok   network: one new original, the old one is stopped
+21:22:47 regions-2: rc 0 after 80 s; ok   regions: after the cut the new one merged 40 regions in all, 0 at home
+21:24:55 long: rc 0 after 125 s; ok   long: 60 regions merged, 0 at home; copies left a minute later: 0
+21:29:55 heir-photo: rc 0 after 297 s; PASSED
+21:29:57 ALL DONE
+
+== speed
+== images
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+10.20.0.201:5000/service:d3147a7ace82
+10.20.0.201:5000/guest:1
+XSBench ba08e52, unchanged, built with Ubuntu clang version 21.1.8 (6ubuntu1)
+G'MIC 4.1.2, unchanged, built with Ubuntu clang version 21.1.8 (6ubuntu1)
+49b4b1d0024739077ec32098c9476bf3060cd48b6dd5afa48cd5811c031ade2f  build/earthrise.ppm
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+10.20.0.201:5000/xsbench:1
+== the host service
+alone 60.294 474520
+2 33.198 474520 region 0: merged; split 653 ms, heard all 33179 ms, merged in 3 ms, done 33185 ms; 41888 bytes sent, 6 pages
+3 23.211 474520 region 0: merged; split 544 ms, heard all 23194 ms, merged in 2 ms, done 23200 ms; 59376 bytes sent, 6 pages
+{"round":252655679,"steps":{"point taken":23,"copy 0 asked for":106,"point ready":538,"copy 1 asked for":551,"copies placed":551},"copies":[{"copy":0,"host":"tributary-w0","back":33132,"merged":33146},{"copy":1,"host":"tributary-w1","back":33144,"merged":33150}]}
+{"round":551957781,"steps":{"point taken":10,"copy 0 asked for":128,"point ready":451,"copy 1 asked for":467,"copy 2 asked for":467,"copies placed":467},"copies":[{"copy":0,"host":"tributary-w0","back":23171,"merged":23184},{"copy":1,"host":"tributary-w1","back":23182,"merged":23186},{"copy":2,"host":"tributary-w2","back":23187,"merged":23189}]}
+alone, fastest 60.294 s of 60.294
+2 servers (median 33.198 s of 33.198) are 1.82 times as fast
+3 servers (median 23.211 s of 23.211) are 2.60 times as fast
+checksums: all the same, run at home: 0
+
+== calls
+== images
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+10.20.0.201:5000/service:d3147a7ace82
+10.20.0.201:5000/guest:1
+== the host service
+NAME      KIND     ARCHITECTURE  ADDRESS      MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
+ctl-0     control  x86-64        10.20.0.201                                 8c7846ee18fee6db  5-10
+worker-0  worker   x86-64        10.20.0.202  serving     included   alive   8c7846ee18fee6db  5-10
+worker-1  worker   x86-64        10.20.0.203  serving     included   alive   8c7846ee18fee6db  5-10
+worker-2  worker   x86-64        10.20.0.204  serving     included   alive   8c7846ee18fee6db  5-10
+== 20 rounds of machine_fork(4)
+== the pool after
+VOLUME  SIZE       USED     HANDED   FREE       WORKERS
+data    749.7 GiB  1.3 GiB  192 GiB  748.5 GiB  worker-0 1.3 GiB of 64 GiB, worker-1 0 B of 64 GiB, worker-2 0 B of 64 GiB
+Kept for new disks, points and memory: 64 GiB.
+round 0: right true, all back in 779 ms, all merged in 841 ms, 2 elsewhere, {"point taken":10,"copy 0 asked for":69,"copy 3 asked for":69,"point ready":109,"copy 2 asked for":126,"copy 1 asked for":126,"copies placed":126}
+round 1: right true, all back in 834 ms, all merged in 886 ms, 2 elsewhere, {"point taken":10,"copy 3 asked for":61,"copy 0 asked for":62,"point ready":122,"copy 2 asked for":137,"copy 1 asked for":138,"copies placed":138}
+round 2: right true, all back in 859 ms, all merged in 906 ms, 2 elsewhere, {"point taken":10,"copy 0 asked for":62,"copy 3 asked for":62,"point ready":115,"copy 1 asked for":133,"copy 2 asked for":133,"copies placed":133}
+round 3: right true, all back in 967 ms, all merged in 1020 ms, 2 elsewhere, {"point taken":10,"copy 3 asked for":71,"copy 0 asked for":84,"point ready":147,"copy 1 asked for":159,"copy 2 asked for":159,"copies placed":159}
+round 4: right true, all back in 980 ms, all merged in 1030 ms, 2 elsewhere, {"point taken":11,"copy 0 asked for":80,"copy 3 asked for":80,"point ready":121,"copy 1 asked for":137,"copy 2 asked for":137,"copies placed":137}
+round 5: right true, all back in 976 ms, all merged in 1032 ms, 2 elsewhere, {"point taken":11,"copy 3 asked for":82,"copy 0 asked for":82,"point ready":117,"copy 1 asked for":129,"copy 2 asked for":129,"copies placed":129}
+round 6: right true, all back in 1054 ms, all merged in 1103 ms, 2 elsewhere, {"point taken":9,"copy 3 asked for":83,"copy 0 asked for":84,"point ready":128,"copy 1 asked for":140,"copy 2 asked for":140,"copies placed":140}
+round 7: right true, all back in 1050 ms, all merged in 1100 ms, 2 elsewhere, {"point taken":9,"copy 0 asked for":271,"copy 3 asked for":271,"point ready":332,"copy 1 asked for":343,"copy 2 asked for":343,"copies placed":343}
+round 8: right true, all back in 841 ms, all merged in 890 ms, 2 elsewhere, {"point taken":8,"copy 3 asked for":49,"copy 0 asked for":53,"point ready":114,"copy 2 asked for":126,"copy 1 asked for":126,"copies placed":126}
+round 9: right true, all back in 880 ms, all merged in 931 ms, 2 elsewhere, {"point taken":8,"copy 3 asked for":69,"copy 0 asked for":69,"point ready":125,"copy 2 asked for":137,"copy 1 asked for":137,"copies placed":137}
+round 10: right true, all back in 921 ms, all merged in 973 ms, 2 elsewhere, {"point taken":9,"copy 3 asked for":54,"copy 0 asked for":56,"point ready":130,"copy 1 asked for":143,"copy 2 asked for":143,"copies placed":143}
+round 11: right true, all back in 976 ms, all merged in 1034 ms, 2 elsewhere, {"point taken":8,"copy 0 asked for":52,"copy 3 asked for":53,"point ready":111,"copy 1 asked for":124,"copy 2 asked for":124,"copies placed":124}
+round 12: right true, all back in 1029 ms, all merged in 1076 ms, 2 elsewhere, {"point taken":8,"copy 3 asked for":46,"copy 0 asked for":47,"point ready":98,"copy 1 asked for":110,"copy 2 asked for":110,"copies placed":110}
+round 13: right true, all back in 1017 ms, all merged in 1075 ms, 2 elsewhere, {"point taken":8,"copy 3 asked for":51,"copy 0 asked for":58,"point ready":113,"copy 2 asked for":125,"copy 1 asked for":125,"copies placed":125}
+round 14: right true, all back in 1050 ms, all merged in 1101 ms, 2 elsewhere, {"point taken":8,"copy 3 asked for":317,"copy 0 asked for":318,"point ready":372,"copy 2 asked for":383,"copy 1 asked for":383,"copies placed":383}
+round 15: right true, all back in 845 ms, all merged in 896 ms, 2 elsewhere, {"point taken":9,"copy 0 asked for":46,"copy 3 asked for":49,"point ready":110,"copy 1 asked for":122,"copy 2 asked for":122,"copies placed":122}
+round 16: right true, all back in 872 ms, all merged in 927 ms, 2 elsewhere, {"point taken":8,"copy 0 asked for":49,"copy 3 asked for":55,"point ready":107,"copy 1 asked for":119,"copy 2 asked for":119,"copies placed":119}
+round 17: right true, all back in 888 ms, all merged in 940 ms, 2 elsewhere, {"point taken":8,"copy 0 asked for":50,"copy 3 asked for":52,"point ready":98,"copy 1 asked for":111,"copy 2 asked for":111,"copies placed":111}
+round 18: right true, all back in 1014 ms, all merged in 1067 ms, 2 elsewhere, {"point taken":9,"copy 0 asked for":60,"copy 3 asked for":63,"point ready":136,"copy 1 asked for":148,"copy 2 asked for":148,"copies placed":148}
+round 19: right true, all back in 979 ms, all merged in 1028 ms, 2 elsewhere, {"point taken":9,"copy 0 asked for":65,"copy 3 asked for":65,"point ready":118,"copy 1 asked for":131,"copy 2 asked for":131,"copies placed":131}
+{"early":"mch_c827d76501c6b762304c","ms":267}
+the original made every call and is still here
+{
+  "virtax": "0.1.21",
+  "kernel": "7.0.0-1022-gcp",
+  "asked": 20,
+  "copies": 4,
+  "complete": 20,
+  "right": 20,
+  "one_original": true,
+  "elsewhere_each": [
+    2
+  ],
+  "within_limit": 20,
+  "limit_ms": 5000,
+  "back_ms": {
+    "min": 779,
+    "median": 976,
+    "max": 1054
+  },
+  "merged_ms": {
+    "min": 841,
+    "median": 1028,
+    "max": 1103
+  },
+  "passed": true
+}
+PASSED
+
+== cut
+== without a cut
+Runtime:     63.963 seconds
+Verification checksum: 474520 (WARNING - INVALID CHECKSUM!)
+== power of worker-1 cut 4 s after its copy runs
+ID                        NAME                                                KIND  PHASE    CPUS  MEMORY  WORKER
+mch_a2dda922f20e3ffc794a  program                                             oci   running  4     2 GiB   worker-0
+mch_75b63ef17b170333a4f4  round-741624979-copy-0-of-mch_a2dda922f20e3ffc794a  oci   running  4     2 GiB   worker-0
+mch_7eec3e4d2b0ecadbdc3a  round-741624979-copy-1-of-mch_a2dda922f20e3ffc794a  oci   running  4     2 GiB   worker-1
+mch_db4895e335ba07e4de45  round-741624979-copy-2-of-mch_a2dda922f20e3ffc794a  oci   running  4     2 GiB   worker-2
+cut at 38 s
+tributary: copy 1 is lost, 10354 ms after the call; started again
+tributary: region 0: merged; split 659 ms, heard all 34454 ms, merged in 5 ms, done 34462 ms; 58608 bytes sent, 6 pages
+Runtime:     34.486 seconds
+Verification checksum: 474520 (WARNING - INVALID CHECKSUM!)
+{"round":19,"right":true,"back_ms":979,"merged_ms":1028,"returned_ms":126,"wrong_words":0,"elsewhere":2,"steps":{"point taken":9,"copy 0 asked for":65,"copy 3 asked for":65,"point ready":118,"copy 1 asked for":131,"copy 2 asked for":131,"copies placed":131},"original":"mch_c827d76501c6b762304c","on":"worker-0","copies":[{"copy":3,"id":"mch_c7ba6e61e3fec2e41d8f","host":"tributary-w0","pid":"1","back":407,"merged":514,"on":"worker-0"},{"copy":0,"id":"mch_0fab61350082671a5141","host":"tributary-w0","pid":"1","back":514,"merged":566,"on":"worker-0"},{"copy":2,"id":"mch_a231b90b778511f96ee7","host":"tributary-w2",
+{"round":741624979,"again":1,"tried":1,"lost_on":["worker-1"],"on":"worker-2","ms":10283}
+{"round":741624979,"right":true,"back_ms":34454,"merged_ms":34462,"returned_ms":659,"wrong_words":0,"elsewhere":2,"steps":{"point taken":10,"copy 0 asked for":96,"point ready":551,"copy 2 asked for":569,"copy 1 asked for":570,"copies placed":570},"original":"mch_a2dda922f20e3ffc794a","on":"worker-0","copies":[{"copy":0,"id":"mch_75b63ef17b170333a4f4","host":"tributary-w0","pid":"8","back":34351,"merged":34366,"on":"worker-0"},{"copy":1,"id":"mch_ecc515d8c3778d0a5673","host":"tributary-w2","pid":"8","back":34370,"merged":34373,"on":"worker-2"},{"copy":2,"id":"mch_db4895e335ba07e4de45","host":"tributary-w2","pi
+PASSED
+
+== regions-1
+  5 s: runs in mch_176f8753c014b78d5d7b
+  14 s: 9 regions merged
+  19 s: cut the power of ubuntu@10.20.0.202
+  35 s: heir mch_affc71783f16dbab701b worker-2 stopped
+  76 s: said: 40 rounds: 3694590984429502464
+ok   regions: after the cut the new one merged 40 regions in all, 0 at home
+
+== regions-2
+  4 s: runs in mch_bfaeb96606c6f30c453b
+  19 s: 15 regions merged
+  24 s: cut the power of ubuntu@10.20.0.202
+  44 s: heir mch_bdcbe37977d0b50e44d6 worker-1 running
+  80 s: said: 40 rounds: 3694590984429502464
+ok   regions: after the cut the new one merged 40 regions in all, 0 at home
+
+== twice
+  29 s: alone: Verification checksum: 930848
+  30 s: runs in mch_fe5a690c9c33b56d8183
+  41 s: cut the power of ubuntu@10.20.0.202
+  61 s: heir mch_e2be08af30e830270db2 worker-1 running
+  61 s: it is on worker-1
+  78 s: cut the power of ubuntu@10.20.0.203
+  98 s: heir mch_6a4b78760e52cf455e9f worker-2 running
+  113 s: said: Verification checksum: 930848 (WARNING - INVALID CHECKSUM!)
+ok   twice: after two cuts
+
+== stopped
+  31 s: alone: Verification checksum: 930848
+  32 s: runs in mch_387489967d5288865c3b
+  37 s: stopped by its user
+ok   stopped: nobody made it again; copies left: 0
+
+== killed
+  30 s: alone: Verification checksum: 930848
+  32 s: runs in mch_8935c812f6671011b739
+  35 s: the program killed in its machine
+ok   killed: nobody made it again; copies left: 0
+
+== paused
+  29 s: alone: Verification checksum: 930848
+  30 s: runs in mch_6197519ce5fa133d3fe1
+  34 s: paused
+  75 s: goes on
+  81 s: said: Verification checksum: 930848 (WARNING - INVALID CHECKSUM!)
+ok   paused: the same machine ended it: 0 copies started again
+
+== network
+  29 s: alone: Verification checksum: 930848
+  31 s: runs in mch_6f4db1d344c70ae71ebf
+  37 s: no network for 50 s
+  63 s: heir mch_37f2d98848b9a122f3ae worker-1 running
+  87 s: said: Verification checksum: 930848 (WARNING - INVALID CHECKSUM!)
+ok   network: one new original, the old one is stopped
+
+== long
+  5 s: runs in mch_e641482b1b1c159c4a54
+  65 s: said: 60 rounds: 15096896822407069696
+ok   long: 60 regions merged, 0 at home; copies left a minute later: 0
+
+== heir-photo
+== without a cut
+127.1 s, checksum e3d3b9a33e7641f65fa1bb0a3395bd65582c951a69d195d3396dccd087af16be
+== the power of its own server is cut 20 s after a copy runs elsewhere
+   2.7 s  the program runs in mch_0ad2f43b73cc1821601b
+   8.0 s  a copy runs elsewhere
+  34.7 s  power cut
+  53.6 s  it goes on in mch_0eed37b464af971bf29b
+ 122.8 s  ended
+tributary: region 3: merged; split 12048 ms, heard all 57454 ms, merged in 690 ms, done 58144 ms; 90366192 bytes sent, 22065 pages
+tributary: region 4: merged; split 442 ms, heard all 3018 ms, merged in 370 ms, done 3388 ms; 71025904 bytes sent, 17341 pages
+[gmic]./ Round values of image [0] to the nearest 1, using nearest rounding.tributary: region 5: merged; split 553 ms, heard all 3022 ms, merged in 385 ms, done 3408 ms; 69648160 bytes sent, 17005 pag
+[gmic]./ Output image [0] as a .png file 'clean.png'.tributary: region 6: ran here: a barrier inside a region; split 474 ms, heard all 650 ms, merged in 0 ms, done 650 ms; 0 bytes sent, 0 pages
+took 1.85 82.98
+ 162.8 s  the server is back
+ID                        NAME                                                KIND  PHASE    CPUS  MEMORY  WORKER
+mch_0ad2f43b73cc1821601b  program                                             oci   stopped  4     4 GiB
+mch_0eed37b464af971bf29b  round-459116167-heir-1-of-mch_0ad2f43b73cc1821601b  oci   running  4     4 GiB   worker-1
+checksum e3d3b9a33e7641f65fa1bb0a3395bd65582c951a69d195d3396dccd087af16be (alone e3d3b9a33e7641f65fa1bb0a3395bd65582c951a69d195d3396dccd087af16be), 1 new original, the old one is stopped, 0 copies left
+PASSED
+
+== one server: prove.sh machines ./programs.sh
+XSBench ba08e52, unchanged, built with Ubuntu clang version 21.1.8 (6ubuntu1)
+build/smallpt/smallpt.cpp: FAILED open or read
+G'MIC 4.1.2, unchanged, built with Ubuntu clang version 21.1.8 (6ubuntu1)
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+localhost:5000/programs:1
+ok   XSBench: 945990 (Valid), region 0: merged; split 632 ms, heard all 24892 ms, merged in 2 ms, done 24897 ms; 31136 bytes sent, 2 pages
+ok   smallpt: 5fbe400dad9223fb616102105524ea0c2de23e5663f8da2262baed90f217e6d1, region 0: merged; split 443 ms, heard all 5495 ms, merged in 137 ms, done 5632 ms; 19044512 bytes sent, 4650 pages
+region 0: merged; split 624 ms, heard all 7208 ms, merged in 121 ms, done 7328 ms; 11674880 bytes sent, 2852 pages
+ok   G'MIC: ac4a3f199d6f777c2e847b7ceadc9a2cef7830790bae9091a4e32213ec7ff2fe, region 0: merged; split 624 ms, heard all 7208 ms, merged in 121 ms, done 7328 ms; 11674880 bytes sent, 2852 pages
+ok   beside a writer, by exec env: 5 rounds: 9397235049945661440, 5 merged, region 4: merged; split 359 ms, heard all 968 ms, merged in 9 ms, done 978 ms; 539680 bytes sent, 133 pages
+ok   beside a writer, by env: 5 rounds: 9397235049945661440, 5 merged, region 4: merged; split 200 ms, heard all 832 ms, merged in 13 ms, done 845 ms; 807008 bytes sent, 199 pages
+ok   ended in the middle: 2 copies and their point gone 31 s later
+### PROVEN: 73 of 73 right
+A whole machine was copied by virtax in the middle of a parallel loop. The copies shared the work, and their memory was merged into the one program that went on. Each of these gave what it gives alone, byte for byte; the last one was killed in the middle, and its copies cleared themselves away.
+```
+... and 43 more
+```
+
+== one server: 80 forced loops
+regions 0 to 9: 952 ms each
+regions 10 to 19: 858 ms each
+regions 20 to 29: 954 ms each
+regions 30 to 39: 870 ms each
+regions 40 to 49: 966 ms each
+regions 50 to 59: 884 ms each
+regions 60 to 69: 884 ms each
+regions 70 to 79: 978 ms each
+80 regions, 0 at home, slowest 1693 ms, region 63:
+      1 {"early":"mch_81fe341a4c65d3748219","ms":845}
+2026-12-25T21:08:27.118659Z  INFO virtax_worker::link: answered a volume question=3067 volume=dsk_820e67bf11c9895efda1 layers=13 segments=23
+2026-12-25T21:08:27.118820Z  INFO virtax_worker::link: answered a volume question=3069 volume=dsk_d828524986b2a2c74198 layers=13 segments=24
+2026-12-25T21:08:27.120055Z  INFO virtax_worker::link: answered a volume question=3070 volume=dsk_d828524986b2a2c74198 layers=13 segments=24
+2026-12-25T21:08:27.139635Z  INFO virtax_worker::link: answered a volume question=3072 volume=dsk_820e67bf11c9895efda1 layers=13 segments=24
+2026-12-25T21:08:27.143667Z  INFO virtax_worker::link: answered a volume question=3073 volume=dsk_820e67bf11c9895efda1 layers=13 segments=24
+VOLUME  SIZE    USED     HANDED  FREE      WORKERS
+local   18 GiB  2.1 GiB  18 GiB  15.9 GiB  worker-0 2.1 GiB of 18 GiB
+Kept for new disks, points and memory: 9 GiB.
+ok   80 regions in 74 s: 80 rounds: 18444317659644297216

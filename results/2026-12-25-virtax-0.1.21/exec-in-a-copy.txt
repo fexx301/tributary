@@ -1,0 +1,18 @@
+One server, before and after virtax-install up took it from 0.1.20 to 0.1.21, 25 December 2026
+
+== 0.1.20
+original: runs, copy: runs
+original: runs, copy: runs
+original: runs, copy: runs
+original: runs, copy: runs
+original: runs, copy: runs
+vx 0.1.20, built from 29f53836edd998a25ee6ca6dd8ad66c9b3f6311c.
+
+== 0.1.21
+original: runs, copy: runs
+original: runs, copy: runs
+original: runs, copy: runs
+original: runs, copy: gone
+original: runs, copy: gone
+[   30.828294] virtax-init: INFO the caller of a command run inside went away; it is asked to end pid=64
+vx 0.1.21, built from defc4b89c7bf02fb8206424f1e828d8444fabe9f.

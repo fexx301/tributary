@@ -1,0 +1,28 @@
+A loop of some 40 s, begun in four ways, on three servers with virtax 0.1.21, 25 December 2026
+
+typed: 42 s; sum 7942373326619940832 region 0: merged 0 started again
+by-a-shell: 41 s; sum 7942373326619940832 region 0: merged 0 started again
+by-virtax: 43 s; sum 7942373326619940832 region 0: merged 0 started again
+typed-first-mend: 215 s; sum 7942373326619940832 region 0: ran here: copies keep breaking off 6 started again
+
+== typed into a shell with a terminal, second mend
+tributary: region 0: merged; split 531 ms, heard all 41631 ms, merged in 3 ms, done 41634 ms; 116704 bytes sent, 29 pages
+sum 7942373326619940832
+
+== by a shell without one, second mend
+tributary: region 0: merged; split 460 ms, heard all 41551 ms, merged in 3 ms, done 41554 ms; 126112 bytes sent, 31 pages
+sum 7942373326619940832
+
+== by virtax itself, second mend
+tributary: region 0: merged; split 467 ms, heard all 43581 ms, merged in 3 ms, done 43584 ms; 115136 bytes sent, 29 pages
+sum 7942373326619940832
+
+== typed into a shell with a terminal, first mend
+tributary: copy 0 is lost, 33733 ms after the call; started again
+tributary: copy 1 is lost, 33938 ms after the call; started again
+tributary: copy 0 is lost, 67057 ms after the call; started again
+tributary: copy 1 is lost, 67544 ms after the call; started again
+tributary: copy 0 is lost, 100467 ms after the call; started again
+tributary: copy 1 is lost, 100953 ms after the call; started again
+tributary: region 0: ran here: copies keep breaking off; split 435 ms, heard all 133876 ms, merged in 0 ms, done 133876 ms; 0 bytes sent, 0 pages
+sum 7942373326619940832

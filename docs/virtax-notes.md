@@ -15,6 +15,8 @@ Notes from building Tributary on virtax 0.1.17 to 0.1.19, 23 and 24 December 202
 
 9. **A machine that always has a point, or a copy, can be captured only some 60 times.** Its layers are then never merged, and at 64 virtax takes no more ([issue 1935](https://github.com/boxd-sh/virtax/issues/1935), found by another). It says so in the machine's `waiting`. Leave a moment now and then with neither.
 
+10. **On 0.1.21 what `vx machine exec` has started is ended in a copy of the machine,** within half a minute, while it runs on in the original. Init takes its caller for gone. We [reported it](https://github.com/boxd-sh/virtax/issues/2141), with [a script that shows it](../results/2026-12-25-virtax-0.1.21/exec-in-a-copy.sh). It was confirmed the same day, and is to be repaired in the release after 0.1.21. Until then: what is to live on in a copy has to be the machine's own command, be started by an SDK with `keep`, or be out of its process group as the point is taken, as our program is. In the copy it is too late to leave it: virtax may be the quicker one. On every version, says virtax there, such a command is ended in the copy as soon as it writes to its output.
+
 One more, not virtax's: LLVM's libomp 21 stops at an assertion in `kmp_affinity.cpp` as it reads the processors of an x86-64 virtax machine. `KMP_AFFINITY=disabled` avoids it.
 
 And one that looked like a leak and is none: after 20 points of one machine, with every point removed, 2.4 to 3.2 GiB of the pool is in use. It is the machine's own layers, of memory and of disk. Remove the machine, and it is 0.

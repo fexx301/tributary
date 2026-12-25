@@ -1,0 +1,239 @@
+The same on virtax 0.1.21, before the mend. Stopped after its first step, which failed.
+
+16:10:13 cluster: rc 0 after 271 s;
+16:21:35 speed: rc 0 after 682 s; checksums: all the same, run at home: 2
+16:22:16 film: rc 0 after 31 s; ok   film: the first library printed 0 on a real machine
+
+== speed
+== images
+✔ the worker of an original dies: one new original goes on from the point, with copies that know where it is (1037.208609ms)
+✔ the worker of an original loses its power and is back: one new original goes on from the point, with copies that know where it is (642.02686ms)
+✔ the worker of an original is back, but the machine there answers nobody: one new original goes on from the point, with copies that know where it is (784.54105ms)
+✔ an original that ended, and its machine with it is not made again (889.564345ms)
+✔ an original that is paused by somebody is not made again (986.522451ms)
+✔ an original that is being moved is not made again (1013.584854ms)
+✔ services that all act at the same moment leave one new original (3385.283148ms)
+✔ a new original whose worker dies too is followed by another, and the point stays until the last is done (131.743634ms)
+✔ a new original whose service has forgotten it goes on alone, once the old one is stopped (58.446585ms)
+✔ services that decide at the same moment, on a slow cluster, do not get in each other's way for ever (4523.559968ms)
+✔ one failed machine.list after the heir is made: the program still goes on (2832.828396ms)
+✔ one failed machine.net after the heir is made: the program still goes on (2832.375089ms)
+✔ one failed machine.stop after the heir is made: the program still goes on (2828.057946ms)
+✔ node.list fails after the round is written: the old machine is still stopped (2833.086064ms)
+✔ two heirs made, the second's service restarts before it clears it: one goes on (1785.901091ms)
+✔ its user stops it while the heir is being made: it stays stopped (2236.544711ms)
+✔ a program that ended, seen as ended, and then its worker dies: stays ended (2299.843597ms)
+✔ paused by its user, seen so, then its worker dies: not brought back (2474.712225ms)
+✔ hibernated by its user, seen so, then its worker dies: not brought back (2489.819887ms)
+✔ out of reach for a moment twice, long apart: living copies stay (724.280269ms)
+✔ a stranger's machine, by its name alone, stops nobody (52.812861ms)
+✔ the heir's worker dies before its copies are there: another follows (1769.660318ms)
+✔ a copy that could not be stopped at its first /alone is cleared at a later one (477.098035ms)
+✔ the heir rests stopped (its start called off) on a living worker: another follows (4390.644261ms)
+✔ a create whose answer is lost, and a second heir: one goes on (2497.399276ms)
+✔ the heir has the egress and names of the original's net (692.429805ms)
+✔ a heir that goes on alone and is stopped by its user leaves no point (1249.602297ms)
+✔ the stop of an old one that fails at once is not asked without pause (587.305687ms)
+✔ between two regions one copy on another worker stays, and with it the program outlives its server (100.928926ms)
+✔ the watch stays for some regions, then a later one takes over, and nothing piles up (1744.603703ms)
+✔ in long regions the watch changes with the time (258.857584ms)
+✔ the server dies long after the watch's region: the program goes on from there (354.712885ms)
+✔ without the wish for an heir nothing stays (64.312578ms)
+✔ the server dies in a region, with the watch of the one before still there: only the later region goes on (1613.678528ms)
+✔ a region that was refused leaves the watch of the one before (156.738748ms)
+✔ the program ends: its watch goes too (329.910826ms)
+✔ only once in many changes does the watch go before the next is there, for virtax to merge what lies under it (1110.001493ms)
+✔ the original's service restarts, next region's watch takes over: the old watch goes (2230.472452ms)
+✔ one failed machine.get in finish: its copies go (2464.717609ms)
+✔ watch and a later region's copies act at the same moment: the later goes on (1512.78787ms)
+✔ both creates end together: watch and a later region's copies act at the same moment: one goes on (2058.010081ms)
+✔ a copy that is not the watch could not be cleared at once: the watch stays (472.153381ms)
+✔ after an heir's own first region there is a watch too (2225.651784ms)
+✔ stopped by its user between regions, seen so, then started by its user: nobody takes its place (974.824096ms)
+✔ one failed point.remove as the watch changes: no point stays (719.36051ms)
+✔ the program ends, one failed point.remove: no point stays (2150.383931ms)
+✔ the watch lost its connection for a moment (pause, stall), the program lives and forks on, then its server dies (886.736754ms)
+✔ the watch's own worker dies, a region later the original's: goes on (179.193941ms)
+✔ in 500 regions never more than one copy and one point stay (29001.21322ms)
+✔ a third server dies in the region: the watch of it stays, and the program outlives its own server after (482.044083ms)
+✔ once an heir goes on, all that is left of the old original goes, of whatever region (148.868566ms)
+✔ a fork is made once, numbered, checked and cleared (660.850396ms)
+✔ a lost copy is started again, once, and its answer counts (229.196787ms)
+✔ a copy whose original is gone, and a round from before the service started, are swept away (179.601478ms)
+✔ rounds in quick turn leave virtax moments at which nothing is left of any, to merge the layers of memory (1213.379763ms)
+✔ a machine that virtax takes no more points of is told so soon, and is let be for a while (67.809329ms)
+✔ a copy that cannot be stopped at first is swept away later, and a machine is forked only so often (77.045155ms)
+✔ a machine that asks for ever more regions at once gets four, and one more when their copies are gone (149.976056ms)
+✔ an early point that is refused at first is asked for again (608.920717ms)
+✔ the original goes on only once its memory is surely saved: a copy is awake, or the point is ready (230.335809ms)
+✔ a copy that is started again as the region ends is cleared too (183.366922ms)
+✔ a fork that fails at capture is told to the original, and nothing is left of it (32.613486ms)
+✔ a fork that fails at create is told to the original, and nothing is left of it (69.760916ms)
+✔ not right: a copy lost its memory (191.45245ms)
+✔ not right: a copy woke on another server than the cluster says (191.756986ms)
+✔ not right: a copy sent a wrong word (178.352377ms)
+✔ the worker is asked over its socket, with what the image holds (611.303916ms)
+ℹ tests 67
+ℹ suites 0
+ℹ pass 67
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 100032.185954
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+10.20.0.201:5000/service:d3147a7ace82
+10.20.0.201:5000/guest:1
+guest/tributary.c:133:45: warning: attribute declaration must precede definition [-Wignored-attributes]
+  133 | #pragma clang attribute push(__attribute__((noinline)), apply_to = function)
+      |                                             ^
+/usr/include/x86_64-linux-gnu/bits/stdio.h:118:1: note: previous definition is here
+  118 | getline (char **__lineptr, size_t *__n, FILE *__stream)
+      | ^
+In file included from guest/tributary.c:134:
+guest/memory.h:220:62: warning: static function 'line_of' is used in an inline function with external linkage [-Wstatic-in-inline]
+  220 | ssize_t getline(char **line, size_t *room, FILE *f) { return line_of(line, room, '\n', f, PROGRAMS()); }
+      |                                                              ^
+guest/memory.h:196:16: note: 'line_of' declared here
+  196 | static ssize_t line_of(char **line, size_t *room, int end, FILE *f, int programs) {
+      |                ^
+guest/memory.h:220:91: warning: static function 'is_programs' is used in an inline function with external linkage [-Wstatic-in-inline]
+  220 | ssize_t getline(char **line, size_t *room, FILE *f) { return line_of(line, room, '\n', f, PROGRAMS()); }
+      |                                                                                           ^
+guest/memory.h:68:20: note: expanded from macro 'PROGRAMS'
+   68 | #define PROGRAMS() is_programs(__builtin_return_address(0))
+      |                    ^
+guest/memory.h:64:12: note: 'is_programs' declared here
+   64 | static int is_programs(char *caller) {
+      |            ^
+XSBench ba08e52, unchanged, built with Ubuntu clang version 21.1.8 (6ubuntu1)
+build/smallpt/smallpt.cpp: FAILED open or read
+G'MIC 4.1.2, unchanged, built with Ubuntu clang version 21.1.8 (6ubuntu1)
+668aa744a7a260911e7dd19c2b0ec9c75c10c9cbff83d26c6d7ab3e4ef294c94  build/earthrise.ppm
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+10.20.0.201:5000/xsbench:1
+== the host service
+alone 60.715 474520
+2 161.902 474520 region 0: ran here: copies keep breaking off; split 660 ms, heard all 100139 ms, merged in 0 ms, done 100139 ms; 0 bytes sent, 0 pages
+3 93.690 474520 region 0: ran here: copies keep breaking off; split 596 ms, heard all 31314 ms, merged in 0 ms, done 31314 ms; 0 bytes sent, 0 pages
+{"round":90479755,"steps":{"point taken":22,"copy 0 asked for":119,"point ready":549,"copy 1 asked for":559,"copies placed":560},"copies":[]}
+{"round":17741362,"steps":{"point taken":10,"copy 0 asked for":113,"point ready":538,"copy 2 asked for":558,"copy 1 asked for":558,"copies placed":558},"copies":[]}
+alone, fastest 60.715 s of 60.715
+2 servers (median 161.902 s of 161.902) are 0.38 times as fast
+3 servers (median 93.690 s of 93.690) are 0.65 times as fast
+checksums: all the same, run at home: 2
+
+== calls
+== images
+✔ the worker of an original dies: one new original goes on from the point, with copies that know where it is (1040.969674ms)
+✔ the worker of an original loses its power and is back: one new original goes on from the point, with copies that know where it is (615.483355ms)
+✔ the worker of an original is back, but the machine there answers nobody: one new original goes on from the point, with copies that know where it is (780.69124ms)
+✔ an original that ended, and its machine with it is not made again (893.427275ms)
+✔ an original that is paused by somebody is not made again (984.56241ms)
+✔ an original that is being moved is not made again (1001.629966ms)
+✔ services that all act at the same moment leave one new original (3384.651746ms)
+✔ a new original whose worker dies too is followed by another, and the point stays until the last is done (137.244978ms)
+✔ a new original whose service has forgotten it goes on alone, once the old one is stopped (61.054015ms)
+✔ services that decide at the same moment, on a slow cluster, do not get in each other's way for ever (5158.92025ms)
+✔ one failed machine.list after the heir is made: the program still goes on (2825.151161ms)
+✔ one failed machine.net after the heir is made: the program still goes on (2829.806296ms)
+✔ one failed machine.stop after the heir is made: the program still goes on (2838.658752ms)
+Interrupted while running:
+⚠ host/heir.test.mjs (host/heir.test.mjs:1:1)
+⚠ host/service.test.mjs (host/service.test.mjs:1:1)
+✖ host/heir.test.mjs (24833.055675ms)
+✔ a fork is made once, numbered, checked and cleared (669.141536ms)
+✔ a lost copy is started again, once, and its answer counts (248.672819ms)
+✔ a copy whose original is gone, and a round from before the service started, are swept away (195.146565ms)
+✔ rounds in quick turn leave virtax moments at which nothing is left of any, to merge the layers of memory (1205.03389ms)
+✔ a machine that virtax takes no more points of is told so soon, and is let be for a while (68.552807ms)
+✔ a copy that cannot be stopped at first is swept away later, and a machine is forked only so often (78.065043ms)
+✔ a machine that asks for ever more regions at once gets four, and one more when their copies are gone (140.996449ms)
+✔ an early point that is refused at first is asked for again (609.334722ms)
+✔ the original goes on only once its memory is surely saved: a copy is awake, or the point is ready (233.904174ms)
+✔ a copy that is started again as the region ends is cleared too (183.590561ms)
+✔ a fork that fails at capture is told to the original, and nothing is left of it (33.687567ms)
+✔ a fork that fails at create is told to the original, and nothing is left of it (68.2091ms)
+✔ not right: a copy lost its memory (195.627217ms)
+✔ not right: a copy woke on another server than the cluster says (179.754991ms)
+✔ not right: a copy sent a wrong word (171.885842ms)
+✔ the worker is asked over its socket, with what the image holds (622.935497ms)
+ℹ tests 30
+ℹ suites 0
+ℹ pass 29
+ℹ fail 0
+ℹ cancelled 1
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 24841.331678
+✖ failing tests:
+test at host/heir.test.mjs:1:1
+✖ host/heir.test.mjs (24833.055675ms)
+  'Promise resolution is still pending but the event loop has already resolved'
+
+== one server: prove.sh machines ./programs.sh
+XSBench ba08e52, unchanged, built with Ubuntu clang version 21.1.8 (6ubuntu1)
+build/smallpt/smallpt.cpp: FAILED open or read
+G'MIC 4.1.2, unchanged, built with Ubuntu clang version 21.1.8 (6ubuntu1)
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+localhost:5000/programs:1
+FAIL XSBench: want [945990 (Valid)] got [945990 (Valid)]
+Runtime:     132.069 seconds
+Lookups:     17,000,000
+Lookups/s:   128,720
+Verification checksum: 945990 (Valid)
+================================================================================
+ok   smallpt: 5fbe400dad9223fb616102105524ea0c2de23e5663f8da2262baed90f217e6d1, region 0: merged; split 450 ms, heard all 15768 ms, merged in 167 ms, done 15935 ms; 19135168 bytes sent, 4672 pages
+region 0: merged; split 647 ms, heard all 7568 ms, merged in 112 ms, done 7680 ms; 10190432 bytes sent, 2490 pages
+ok   G'MIC: 83dcb82049421d9ba4210ace6c9965247e603f0a51cbf906aa93bd637cb21f3d, region 0: merged; split 647 ms, heard all 7568 ms, merged in 112 ms, done 7680 ms; 10190432 bytes sent, 2490 pages
+FAIL ended in the middle: machines and points 1 0, 3 1, 3 1
+== the host service said
+{"early":"mch_edcbb04107cf41c7b1fd","ms":965}
+{"round":793162561,"again":0,"tried":1,"lost_on":["worker-0"],"on":"worker-0","ms":24656}
+{"round":793162561,"again":1,"tried":1,"lost_on":["worker-0"],"on":"worker-0","ms":24657}
+{"round":793162561,"again":0,"tried":2,"lost_on":["worker-0"],"on":"worker-0","ms":48789}
+{"round":793162561,"again":1,"tried":2,"lost_on":["worker-0"],"on":"worker-0","ms":48800}
+{"round":793162561,"again":0,"tried":3,"lost_on":["worker-0"],"on":"worker-0","ms":72933}
+{"round":793162561,"again":1,"tried":3,"lost_on":["worker-0"],"on":"worker-0","ms":72944}
+{"round":793162561,"right":false,"back_ms":97130,"merged_ms":97130,"returned_ms":625,"wrong_words":0,"elsewhere":0,"steps":{"point taken":227,"copy 1 asked for":441,"copy 0 asked for":447,"point ready":529,"copies placed":529},"original":"mch_edcbb04107cf41c7b1fd","on":"worker-0","copies":[]}
+{"round":125551037,"again":0,"tried":1,"lost_on":["worker-0"],"on":"worker-0","ms":5301}
+{"round":125551037,"again":1,"tried":1,"lost_on":["worker-0"],"on":"worker-0","ms":5322}
+{"round":125551037,"again":0,"tried":2,"lost_on":["worker-0"],"on":"worker-0","ms":10270}
+{"round":125551037,"again":1,"tried":2,"lost_on":["worker-0"],"on":"worker-0","ms":10866}
+{"round":125551037,"right":true,"back_ms":15768,"merged_ms":15935,"returned_ms":450,"wrong_words":0,"elsewhere":0,"steps":{"point taken":15,"copy 1 asked for":145,"copy 0 asked for":146,"point ready":377,"copies placed":377},"original":"mch_edcbb04107cf41c7b1fd","on":"worker-0","copies":[{"copy":0,"id":"mch_1e8b0f32a2ef6f2ef94a","host":"trib-one-prove","pid":"11","back":14848,"merged":14976,"on":"worker-0"},{"copy":1,"id":"mch_effbf38cd8f3394f6552","host":"trib-one-prove","pid":"11","back":15650,"merged":15762,"on":"worker-0"}]}
+{"round":439955864,"right":true,"back_ms":7568,"merged_ms":7680,"returned_ms":647,"wrong_words":0,"elsewhere":0,"steps":{"point taken":15,"copy 0 asked for":172,"copy 1 asked for":173,"point ready":577,"copies placed":577},"original":"mch_edcbb04107cf41c7b1fd","on":"worker-0","copies":[{"copy":0,"id":"mch_11cad4623b1ff698153b","host":"trib-one-prove","pid":"26","back":7215,"merged":7322,"on":"worker-0"},{"copy":1,"id":"mch_58bec3c345bdf9b02d67","host":"trib-one-prove","pid":"26","back":7366,"merged":7447,"on":"worker-0"}]}
+### NOT PROVEN: 69 right, 2 wrong, and it ended with 1
+What this should have shown, and did not: A whole machine was copied by virtax in the middle of a parallel loop. The copies shared the work, and their memory was merged into the one program that went on. Each of these gave what it gives alone, byte for byte; the last one was killed in the middle, and its copies cleared themselves away.
+```
+... and 39 more
+```
+
+== one server: 80 forced loops
+regions 0 to 9: 942 ms each
+regions 10 to 19: 824 ms each
+regions 20 to 29: 914 ms each
+regions 30 to 39: 843 ms each
+regions 40 to 49: 937 ms each
+regions 50 to 59: 854 ms each
+regions 60 to 69: 828 ms each
+regions 70 to 79: 956 ms each
+80 regions, 0 at home, slowest 1703 ms, region 70:
+      1 {"early":"mch_dab657be6eea64d715f6","ms":854}
+2026-12-25T16:12:36.681502Z  INFO virtax_worker::link: answered a volume question=3026 volume=dsk_c9e2a9a600ace30fc656 layers=14 segments=25
+2026-12-25T16:12:36.684962Z  INFO virtax_worker::link: answered a volume question=3029 volume=dsk_562e7b11331e85322c83 layers=14 segments=26
+2026-12-25T16:12:36.685988Z  INFO virtax_worker::link: answered a volume question=3030 volume=dsk_562e7b11331e85322c83 layers=14 segments=26
+2026-12-25T16:12:36.702029Z  INFO virtax_worker::link: answered a volume question=3031 volume=dsk_c9e2a9a600ace30fc656 layers=14 segments=26
+2026-12-25T16:12:36.703527Z  INFO virtax_worker::link: answered a volume question=3032 volume=dsk_c9e2a9a600ace30fc656 layers=14 segments=26
+VOLUME  SIZE    USED     HANDED  FREE      WORKERS
+local   18 GiB  2.2 GiB  18 GiB  15.8 GiB  worker-0 2.2 GiB of 18 GiB
+Kept for new disks, points and memory: 9 GiB.
+ok   80 regions in 71 s: 80 rounds: 18444317659644297216
