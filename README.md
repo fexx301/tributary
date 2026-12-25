@@ -56,7 +56,7 @@ Each gave the same file, checksum or energies as on one server. The time has eve
 
 - **It is right, or it stays at home.** What the library cannot vouch for runs where it was, as if Tributary were not there. We wrote [61 programs to get a wrong answer out of it](#we-attacked-it), and say [what it still does not see](#where-it-helps-and-where-it-does-not).
 - **It survives a server,** and if you ask for it [the program's own](#when-the-programs-own-server-dies): another server takes the program over in the middle of its loop.
-- **Nothing in virtax is changed.** It is a [host service](host/service.mjs) of 380 lines and a [library](guest/tributary.c) to preload.
+- **Nothing in virtax is changed.** It is a [host service](host/service.mjs) of 590 lines and a [library](guest/tributary.c) to preload.
 - **See for yourself:** one of GitHub's free runners [does it in front of you](#check-it-yourself), and says whether it was right.
 
 <sub>Servers: `n2-standard-8` of Google Cloud, 8 processors each, in which virtax's machines are nested; the pool is on two NVMe disks of a fourth. RSBench and miniBUDE ran on virtax 0.1.20, the rest on 0.1.19. Times: the photograph's are medians of three, the others' the better of two. The photograph's rules were [committed before its runs](docs/tests.md#ninth-test-the-same-after-the-fixes), and that page has the runs that missed them too: the same morning, three servers were no faster with the photograph than one.</sub>
@@ -139,7 +139,7 @@ We cut the power of the program's server at a random moment, and the program wen
 
 | You look at | Where to see it |
 |---|---|
-| **What it does with virtax** | [What each part of virtax does here](#what-each-part-of-virtax-does-here), and the [host service](host/service.mjs): points, placement, private networks, `WhoIs` and the control API, in 380 lines |
+| **What it does with virtax** | [What each part of virtax does here](#what-each-part-of-virtax-does-here), and the [host service](host/service.mjs): points, placement, private networks, `WhoIs` and the control API, in 590 lines |
 | **How hard the problem is** | [guest/merge.h](guest/merge.h), the merge, in 140 lines. Then `__kmpc_fork_call` in [guest/tributary.c](guest/tributary.c): what happens at a loop, from start to end. The head of that file says how to read the rest. [We attacked it](#we-attacked-it) is what makes it hard |
 | **How well it is built** | `test/merge.sh`, `test/holes.sh` and `test/lost.sh`: 270 checks in about two minutes, with no virtax. [docs/tests.md](docs/tests.md) has each rule and the date it was set, and the runs that failed |
 | **virtax itself** | [What we ran into](docs/virtax-notes.md): what cost us time and may cost the next person the same |
