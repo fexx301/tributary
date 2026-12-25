@@ -43,11 +43,12 @@ sum() { sed -n 's/^Verification checksum: *\(.*\)/\1/p'; }
   in_it $g noisy.png denoise 25,25,7,11,1,0 round o clean.png > /dev/null; a=$(in_it sha256sum clean.png | cut -d' ' -f1); in_it rm clean.png
   two=$(in_it $with $g noisy.png denoise 25,25,7,11,1,0 round o clean.png | tr '\r' '\n'); grep -oE "region [0-9]*: (merged|ran here|from now).*" <<<"$two" | cut -c1-150
   check "G'MIC" "$a" "$(in_it sha256sum clean.png | cut -d' ' -f1)" "$two"; }
-# next to something that writes all the while: virtax finds at once that in a copy nobody reads that, and ends all that `vx machine exec` began there
+# beside something that writes all the while: virtax finds at once that in a copy nobody reads that, and ends all that `vx machine exec` began there.
+# Begun by it itself, and by a shell
 # shellcheck disable=SC2086
 { h="LD_LIBRARY_PATH=/l /l/loader /hundred 5"; alone=$(in_it $h)
-  two=$(in_it sh -c "while kill -0 \$\$; do echo .; usleep 5000; done & exec env $with TRIBUTARY_ALWAYS=1 $h")
-  check "beside a writer" "$(grep rounds: <<<"$alone"), 5 merged" "$(grep rounds: <<<"$two"), $(grep -c ': merged' <<<"$two") merged" "$(grep -v '^\.$' <<<"$two")"; }
+  for by in "exec env" env; do two=$(in_it sh -c "while kill -0 \$\$; do echo .; usleep 5000; done & $by $with TRIBUTARY_ALWAYS=1 $h; exit")
+    check "beside a writer, by $by" "$(grep rounds: <<<"$alone"), 5 merged" "$(grep rounds: <<<"$two"), $(grep -c ': merged' <<<"$two") merged" "$(grep -v '^\.$' <<<"$two")"; done; }
 # a program that is ended in the middle of a region: its copies find nobody there, and have themselves taken away
 count() { echo "$(vx machine list --json | jq '.machines | length') $(vx point list --json | jq '.points | length')"; }
 for _ in $(seq 30); do [ "$(count)" = "1 0" ] && break; sleep 1; done; before=$(count)

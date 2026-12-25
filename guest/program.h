@@ -71,11 +71,14 @@ static void step_aside(void) {
 	_exit(WEXITSTATUS(how));
 }
 
-static void out_of_the_group(int out) { // before the machine is copied, and back in the original
+// Before the machine is copied, and back in the original. One that a shell began can leave the group itself, and misses what the group
+// is sent in between. One that leads a group of its own, from a shell that somebody types into, can only do what be_a_copy() does.
+static void out_of_the_group(int out) {
 	static pid_t group; // the program may have changed it
-	if (!first) return;
+	if (getsid(0) <= 1) return; // the machine's own command, or begun by it: nobody ends that
 	if (out) group = getpgrp();
 	setpgid(0, out ? 0 : group);
+	if (!first) return;
 	prctl(PR_SET_PDEATHSIG, out ? 0 : SIGKILL);
 	if (!out && getppid() != first) raise(SIGKILL); // it was ended in between
 }
