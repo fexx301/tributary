@@ -9,6 +9,7 @@
 
 <p align="center">
   <a href="#what-happens-at-a-loop">How it works</a> ·
+  <a href="#a-server-dies-in-the-middle">A server dies</a> ·
   <a href="#we-attacked-it">How we attacked it</a> ·
   <a href="#for-judges">For judges</a> ·
   <a href="#check-it-yourself">Check it yourself</a> ·
@@ -20,45 +21,54 @@
   <a href="https://github.com/fexx301/tributary/actions/workflows/test.yml"><img alt="On real virtax machines" src="https://github.com/fexx301/tributary/actions/workflows/test.yml/badge.svg?branch=main"></a>
 </p>
 
-A program that needs more processors than its server has two bad options. It can be **rewritten** for MPI or Ray, and ship its state around. Or it can **wait**, while the servers beside it sit idle.
+**Three servers clean this photograph together. The program that does it was written for one, and nobody changed it. In the middle we cut the power of one of them. The file comes out the same, byte for byte, and still sooner than from one healthy server.**
 
-[virtax](https://virtax.dev) can already start a copy of a running machine on another server, memory and all. What it does not do is put the copies back together. Tributary does: an unchanged program reaches a parallel loop, its machine is copied to every server, each copy does a share, and what they wrote is merged into the original's memory. The program goes on, and never learns that it was somewhere else.
+<p align="center"><img alt="The Earth over the edge of the Moon's shadow, on the left full of noise, on the right clean" src="docs/assets/earthrise.png" width="100%"></p>
+
+```console
+# one server: 62.8 s
+$ gmic earthrise.ppm denoise 10,45,7,15,1,0 round o clean.png && sha256sum clean.png
+240205157debb035...  clean.png
+
+# three servers, and in the middle one of them loses its power: 43.9 s
+$ TRIBUTARY=3 TRIBUTARY_STATS=1 LD_PRELOAD=/tributary.so LD_BIND_NOW=1 \
+  gmic earthrise.ppm denoise 10,45,7,15,1,0 round o clean.png && sha256sum clean.png
+...
+tributary: copy 1 is lost, 15793 ms after the call; started again
+tributary: region 0: merged; ... 82605616 bytes sent, 20170 pages
+...
+240205157debb035...  clean.png
+```
+
+<sub>From one [recorded run](results/2026-12-24-after-the-fixes/last/power-cut.txt), shortened: some settings that the run needs are left out ([how to use it](#use-it-on-a-cluster-of-yours)). The photograph is a part of [Earthrise](https://commons.wikimedia.org/wiki/File:NASA-Apollo8-Dec24-Earthrise.jpg), taken by Bill Anders of Apollo 8 on 24 December 1968, with noise added by us. [G'MIC](https://gmic.eu) is the image processor behind plug-ins for GIMP and Krita.</sub>
+
+A program that needs more processors than its server has can be **rewritten** to pass messages, or it can **wait**, while the servers beside it sit idle. [virtax](https://virtax.dev) can start a copy of a running machine on another server, memory and all, but then you have several programs. Tributary makes them one again: at a parallel loop the machine is copied to every server, each copy does a share, and what they wrote is merged into the original's memory. The program goes on, and never learns that it was somewhere else.
+
+| Unchanged program | Fastest server alone | Two servers | Three | Speed |
+|---|---|---|---|---|
+| G'MIC cleans the photograph | 60.7 s | 42.9 s | **31.3 s** | 1.9 × |
+| The same, and **the power of one server cut** | 60.7 s | | **43.9 s** | 1.4 × |
+| [RSBench](docs/others.md), how neutrons meet matter | 84.5 s | 45.6 s | **30.4 s** | 2.8 × |
+| [miniBUDE](docs/others.md), docks a molecule to a protein | 147.4 s | 81.0 s | **54.1 s** | 2.7 × |
+| XSBench, neutrons again, in another way | 56.1 s | 31.8 s | **21.7 s** | 2.6 × |
+
+Each gave the same file, checksum or energies as on one server. The time has everything in it: the copies' start, their work, sending it back and the merge. **Not every program gains:** of [twelve that others wrote](#programs-that-others-wrote), all gave the right answer, three were faster, and nine stayed on one server.
+
+- **It is right, or it does nothing.** What the library cannot vouch for runs where it was, as if Tributary were not there. We wrote [57 programs to get a wrong answer out of it](#we-attacked-it).
+- **It survives a server,** and if you ask for it [the program's own](#when-the-programs-own-server-dies): another server takes the program over in the middle of its loop.
+- **Nothing in virtax is changed.** It is a [host service](host/service.mjs) of 380 lines and a [library](guest/tributary.c) to preload.
+- **See for yourself:** one of GitHub's free runners [does it in front of you](#check-it-yourself), and says whether it was right.
+
+<sub>Times: the photograph's are medians of three, the others' the better of two. The photograph's rules were [committed before its runs](docs/tests.md#ninth-test-the-same-after-the-fixes), and that page has the runs that missed them too: the same morning, three servers were no faster with the photograph than one.</sub>
+
+Built for the [virtax holiday hackathon](https://virtax.dev/hackathon/). All of it was written from 23 December 2026 on; there is no earlier code.
+
+## What happens at a loop
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/timeline-dark.svg">
   <img alt="Timeline of one run of XSBench: 21.7 seconds on three servers with Tributary, 56.1 on the fastest of them without" src="docs/assets/timeline-light.svg" width="100%">
 </picture>
-
-The program is not rebuilt and not told:
-
-```console
-$ TRIBUTARY=3 LD_PRELOAD=/tributary.so LD_BIND_NOW=1 ./XSBench -t 8 -m event -s large -G nuclide
-Runtime:     21.681 seconds                       # 56.133 without the first three words
-Verification checksum: 952131 (Valid)
-```
-
-<sub>Shortened: the path to its libraries is left out, and `KMP_AFFINITY=disabled`, which both runs had, since libomp 21 stops at an assertion of its own as it reads the processors of an x86-64 virtax machine.</sub>
-
-**2.6 times as fast on three servers as on the fastest of them,** with everything counted: the point, the copies' start, their work, sending it back and the merge.
-
-<p align="center"><img alt="The Earth over the edge of the Moon's shadow, on the left full of noise, on the right clean" src="docs/assets/earthrise.png" width="100%"></p>
-<p align="center"><sub>A part of <a href="https://commons.wikimedia.org/wiki/File:NASA-Apollo8-Dec24-Earthrise.jpg">Earthrise</a>, taken by Bill Anders of Apollo 8 on 24 December 1968, with noise added by us; and cleaned on three servers by <a href="https://gmic.eu">G'MIC</a>, the image processor behind plug-ins for GIMP and Krita, unchanged. The same file as from one server, byte for byte.</sub></p>
-
-| Unchanged program | The fastest server alone | Two servers | Three |
-|---|---|---|---|
-| G'MIC cleans a photograph | 60.7 s | 42.9 s | **31.3 s**, the same file |
-| The same, and **the power of one server cut** in the middle | 60.7 s | | **43.9 s**, the same file |
-| XSBench, neutron transport | 56.1 s | 31.8 s | **21.7 s**, the same checksum |
-
-The photograph's times are medians of three from start to end, XSBench's the better of two by its own count, and each server was timed alone twice. The [rules were committed before the runs](docs/tests.md#ninth-test-the-same-after-the-fixes), and the page has the runs that missed them too: the same morning, three servers were no faster with the photograph than one.
-
-- **It is right, or it does nothing.** What the library cannot vouch for runs where it was, as if Tributary were not there.
-- **It survives a server.** Cut one's power in the middle, and the answer is the same. With `TRIBUTARY_HEIR=1` that can be the program's own.
-- **Nothing in virtax is changed.** It is a [host service](host/service.mjs) of 380 lines and a [library](guest/tributary.c) to preload.
-
-Built for the [virtax holiday hackathon](https://virtax.dev/hackathon/). All of it was written from 23 December 2026 on; there is no earlier code.
-
-## What happens at a loop
 
 1. The program calls `__kmpc_fork_call`, as every program built with Clang's OpenMP does. [tributary.so](guest/tributary.c), preloaded, takes the call and asks the host service for copies.
 2. The [host service](host/service.mjs) learns from its worker who is asking, takes a point, and starts one machine from it on each worker. No machine holds a key, and none can fork another.
@@ -100,13 +110,7 @@ Then we did it again, four times. Each time there was more: 32 programs that wer
 
 ## Programs that others wrote
 
-XSBench, smallpt and G'MIC are what this was built with, so they say little about the next program. So we wrote down [twelve more](docs/others.md) before running them: RSBench, miniBUDE, lavaMD, srad, CoMD, LULESH, HPCG, STREAM, NPB EP, FastTree, tinyraytracer and llama2.c. All build unchanged and give the right answer, also with every loop forced to be shared out, 12,512 in all. On three real servers, against the fastest of them alone:
-
-| | One | Two | Three | |
-|---|---|---|---|---|
-| RSBench, how neutrons meet matter | 84.5 s | 45.6 s | **30.4 s** | 2.8 times |
-| miniBUDE, docks a molecule to a protein | 147.4 s | 81.0 s | **54.1 s** | 2.7 times |
-| lavaMD, particles in boxes | 64.7 s | 49.5 s | **42.6 s** | 1.5 times: its loop 2.1, and then it writes a file |
+XSBench, smallpt and G'MIC are what this was built with, so they say little about the next program. So we set down a list of [twelve more](docs/others.md), and the rule for them, before the runs that count; five had been tried with small problems the night before: RSBench, miniBUDE, lavaMD, srad, CoMD, LULESH, HPCG, STREAM, NPB EP, FastTree, tinyraytracer and llama2.c. All build unchanged and give the right answer, also with every loop forced to be shared out, 12,512 in all. On three real servers RSBench was 2.8 times as fast as on the fastest of them alone, miniBUDE 2.7 times, and lavaMD 1.5 times: 64.7 s became 42.6 s. Its loop is 2.1 times as fast, and then it writes a file of 256 MB, on one server.
 
 **The other nine gain nothing, and stay on one server:** their loops are too short, or their threads wait for each other. The page says which, and why.
 
@@ -133,7 +137,7 @@ We cut the power of the program's server at a random moment, and the program wen
 
 | You look at | Where to see it |
 |---|---|
-| **What it does with virtax** | [What each part of virtax does here](#what-each-part-of-virtax-does-here), and the [host service](host/service.mjs): points, placement, private networks, `WhoIs` and the control API, in 220 lines |
+| **What it does with virtax** | [What each part of virtax does here](#what-each-part-of-virtax-does-here), and the [host service](host/service.mjs): points, placement, private networks, `WhoIs` and the control API, in 380 lines |
 | **How hard the problem is** | [guest/merge.h](guest/merge.h), the merge, in 140 lines. Then `__kmpc_fork_call` in [guest/tributary.c](guest/tributary.c): what happens at a loop, from start to end. The head of that file says how to read the rest. [We attacked it](#we-attacked-it) is what makes it hard |
 | **How well it is built** | `test/merge.sh`, `test/holes.sh` and `test/lost.sh`: 262 checks in about two minutes, with no virtax. [docs/tests.md](docs/tests.md) has each rule and the date it was set, and the runs that failed |
 | **virtax itself** | [What we ran into](docs/virtax-notes.md): what cost us time and may cost the next person the same |
@@ -164,7 +168,7 @@ We cut the power of the program's server at a random moment, and the program wen
    command = ["/node", "/var/lib/virtax/services/host/tributary/files/service.mjs"]
    variables = { VIRTAX_API = "10.0.0.10", VIRTAX_API_KEY = { store = "sto_...", name = "key" } }
    ```
-3. Start the program with `TRIBUTARY=2 LD_PRELOAD=/tributary.so LD_BIND_NOW=1`. `TRIBUTARY_STATS=1` says of each region whether it was merged, or why it ran at home.
+3. Start the program with `TRIBUTARY=2 LD_PRELOAD=/tributary.so LD_BIND_NOW=1`. `TRIBUTARY_STATS=1` says of each region whether it was merged, or why it ran at home. Set `OMP_NUM_THREADS` to the machine's processors, and on x86-64 `KMP_AFFINITY=disabled`, with or without Tributary: libomp 21 stops at an assertion of its own as it reads the processors of a virtax machine.
 
 ## Check it yourself
 
