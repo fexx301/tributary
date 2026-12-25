@@ -8,7 +8,8 @@ what() { # what NAME: the arguments, its directory, and what of its output count
     srad) echo "${L:-60} 0.5 502 458 THREADS|a/b/c|sha256sum < image_out.pgm";;
     comd) echo "-x ${CELLS:-20} -y ${CELLS:-20} -z ${CELLS:-20} -N ${L:-20} -n 10|.|grep -E 'Initial energy|Final energy|eFinal|Final atom' said; awk '\$1 ~ /^[0-9]+\$/ && NF == 8 {print \$1, \$3, \$4, \$5, \$8}' said";;
     lulesh) echo "-s ${L:-$([ -n "${ALWAYS:-}" ] && echo 8 || echo 20)} -i $([ -n "${ALWAYS:-}" ] && echo 6 || echo 40)|.|grep -E 'Final Origin|Iteration count|Diff' said";;
-    hpcg) echo "--nx=${L:-32} --rt=1|.|cat HPCG-Benchmark*.txt | grep -E 'Unpreconditioned CG|Preconditioned CG|Departure|Scaled Residual|Number of (Equations|Nonzero)|HPCG result is VALID' | sed 's/with a GFLOP.*//; s/\(SpMV\|MG\)=.*/\1/'";;
+    # its residual ends among the last digits of a double, where it differs from run to run: then it is solved, and else its first digits count. How many rounds it does goes by the clock
+    hpcg) echo "--nx=${L:-32} --rt=1|.|cat HPCG-Benchmark*.txt | grep -E 'Unpreconditioned CG|Preconditioned CG|Departure|::Number of (Equations|Nonzero)|HPCG result is VALID' | sed 's/with a GFLOP.*//; s/\\(SpMV\\|MG\\)=.*/\\1/'; awk -F= '/Scaled residual mean/ {if (\$2 + 0 > 0 && \$2 < 1e-19) print \"solved\"; else printf \"residual %.3g\\n\", \$2}' HPCG-Benchmark*.txt";;
     stream) echo "|.|grep Solution said";;
     ep) echo "|.|grep -E 'N=|No. Gaussian|Sums|^ *[0-9]+ +[0-9]+\.|Verification' said";;
     fasttree) echo "-nt -quiet $O/fasttree/16S500/16S.${L:-1}.p|.|sha256sum < said";;
