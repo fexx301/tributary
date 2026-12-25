@@ -85,6 +85,8 @@ Built for the [virtax holiday hackathon](https://virtax.dev/hackathon/). All of 
 | Placement, and points kept in the pool | No copy on another server, and no second try when a server dies |
 | A network of the machines' own | A copy could not answer the original directly |
 | Host services and `WhoIs` | Each machine would need an API key to fork itself |
+| Points that outlive their server | The program would be gone with its own server. But in the point it waits for its copies, so a machine made from it elsewhere goes on in its place, inside the same call ([if you ask for it](#when-the-programs-own-server-dies)) |
+| A service on every server, and the control API | Nobody would be left to make that machine, or could tell a server that is dead from a program that has ended |
 
 ## It is right, or it runs at home
 
