@@ -345,6 +345,21 @@ Written on 25 December 2026, in the afternoon, before its servers were made. "Ev
 
 The rule: every answer is the one that the program gives alone, and each time is held against the fastest that any of the six servers did it alone. On six servers RSBench and XSBench are at least 4 times as fast, miniBUDE, which forks six times, at least 3.5 times, and the photograph, which one server reads and writes, at least 2.3 times. Three servers run by turns with the six. At the end the power of one of the six is cut while they clean the photograph: the same file. What it gives is written here either way.
 
+**Not passed, by one of its parts,** the same afternoon: XSBench was 3.6 times as fast, and the rule asks for 4. [The records](../results/2026-12-25-six-servers), of the library and the service as they are in commit `7be9320`:
+
+| | The fastest of the six alone | Three | Six | |
+|---|---|---|---|---|
+| RSBench | 83.9 s | 32.1, 32.3 s | 16.8, 17.1 s | 2.6 and **5.0 times** |
+| miniBUDE | 142.1 s | 59.1, 59.3 s | 37.7, 38.3 s | 2.4 and **3.8 times** |
+| The photograph | 115.1 s | 51.1, 52.6 s | 33.3, 34.5 s | 2.3 and **3.5 times** |
+| XSBench | 53.6 s | 22.9, 23.7 s | 14.8, 15.2 s | 2.3 and **3.6 times. Not passed** |
+| One of six servers cut | | | 39.7 s | The same file |
+
+- **Every answer was the one that the program gives alone,** and 37 regions were merged in these runs, up to six copies in each.
+- **The servers were not alike.** XSBench took 53.6 s on the fastest and 70.4 s on the slowest. The one that the program runs on takes 65.7 s, and against that one six would be 4.4 times as fast, which is what the script's own summary says. The rule counts the fastest.
+- **Each further server adds less.** Of what the servers could do together, by their own times, three reach 96 % with RSBench, 91 % with XSBench, 82 % with miniBUDE and 79 % with the photograph. Six reach 89, 67, 64 and 60 %.
+- **What XSBench loses more than doubles,** from 2.1 s with three servers to 4.9 s with six, where RSBench loses 1.2 and 1.8 s. Its six copies ended within 40 ms of each other, so none waited for another. The likely reason is the memory that each copy has to bring over: XSBench reads all over some 190 MB, RSBench far less, and all of it comes from the pool on one server, now for five copies at once. We did not measure the pool here, so that is not shown.
+
 ## What a point costs
 
 `./capture-cost.sh`, on GitHub's runners, 23 December 2026: random reads of 256 MiB. The first pass after a point takes 0.6 s longer in the original, and 1.7 to 1.9 s longer in a copy, as each page is touched again. After that the original reads 4 to 5 % slower than before, at the median.

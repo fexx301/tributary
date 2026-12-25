@@ -52,7 +52,7 @@ A program that needs more processors than its server has can be **rewritten** to
 | [miniBUDE](docs/others.md), docks a molecule to a protein | 147.4 s | 81.0 s | **54.1 s** | 2.7 × |
 | XSBench, neutrons again, in another way | 56.1 s | 31.8 s | **21.7 s** | 2.6 × |
 
-Each gave the same file, checksum or energies as on one server. The time has everything in it: the copies' start, their work, sending it back and the merge. **Not every program gains:** of [twelve that others wrote](#programs-that-others-wrote), all gave the right answer, three were faster, and nine stayed on one server.
+Each gave the same file, checksum or energies as on one server. The time has everything in it: the copies' start, their work, sending it back and the merge. **With six servers,** of 4 processors each, RSBench was 5.0 times as fast as on the fastest of them alone, miniBUDE 3.8, XSBench 3.6 and the photograph 3.5 times; [of XSBench we had asked 4](docs/tests.md#fourteenth-test-six-servers). **Not every program gains:** of [twelve that others wrote](#programs-that-others-wrote), all gave the right answer, three were faster, and nine stayed on one server.
 
 - **It is right, or it stays at home.** What the library cannot vouch for runs where it was, as if Tributary were not there. We wrote [61 programs to get a wrong answer out of it](#we-attacked-it), and say [what it still does not see](#where-it-helps-and-where-it-does-not).
 - **It survives a server,** and if you ask for it [the program's own](#when-the-programs-own-server-dies): another server takes the program over in the middle of its loop.

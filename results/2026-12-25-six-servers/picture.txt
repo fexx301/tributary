@@ -1,0 +1,6 @@
+alone 124.79 66d5840cae7a0e85 
+3 52.60 66d5840cae7a0e85 region 0: merged, done 45274 ms
+6 33.27 66d5840cae7a0e85 region 0: merged, done 27561 ms
+alone 120.64 66d5840cae7a0e85 
+3 51.05 66d5840cae7a0e85 region 0: merged, done 45669 ms
+6 34.49 66d5840cae7a0e85 region 0: merged, done 29559 ms

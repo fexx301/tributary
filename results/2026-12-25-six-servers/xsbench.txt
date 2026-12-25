@@ -1,0 +1,6 @@
+alone 65.652 474520 
+3 23.677 474520 region 0: merged; split 556 ms, heard all 23644 ms, merged in 3 ms, done 23650 ms; 63984 bytes sent, 9 pages
+6 14.802 474520 region 0: merged; split 638 ms, heard all 14784 ms, merged in 2 ms, done 14789 ms; 91872 bytes sent, 6 pages
+alone 70.951 474520 
+3 22.941 474520 region 0: merged; split 644 ms, heard all 22916 ms, merged in 4 ms, done 22922 ms; 61296 bytes sent, 9 pages
+6 15.214 474520 region 0: merged; split 705 ms, heard all 15194 ms, merged in 3 ms, done 15201 ms; 91872 bytes sent, 6 pages

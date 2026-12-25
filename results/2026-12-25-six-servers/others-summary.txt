@@ -1,0 +1,2 @@
+ok    rsbench        alone   91.00 s, on 3   32.09 s (2.84 x), on 6   16.84 s (5.40 x), 4 regions merged
+ok    minibude       alone  147.98 s, on 3   59.06 s (2.51 x), on 6   37.70 s (3.93 x), 24 regions merged
