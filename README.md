@@ -54,7 +54,7 @@ A program that needs more processors than its server has can be **rewritten** to
 
 Each gave the same file, checksum or energies as on one server. The time has everything in it: the copies' start, their work, sending it back and the merge. **Not every program gains:** of [twelve that others wrote](#programs-that-others-wrote), all gave the right answer, three were faster, and nine stayed on one server.
 
-- **It is right, or it does nothing.** What the library cannot vouch for runs where it was, as if Tributary were not there. We wrote [61 programs to get a wrong answer out of it](#we-attacked-it).
+- **It is right, or it stays at home.** What the library cannot vouch for runs where it was, as if Tributary were not there. We wrote [61 programs to get a wrong answer out of it](#we-attacked-it), and say [what it still does not see](#where-it-helps-and-where-it-does-not).
 - **It survives a server,** and if you ask for it [the program's own](#when-the-programs-own-server-dies): another server takes the program over in the middle of its loop.
 - **Nothing in virtax is changed.** It is a [host service](host/service.mjs) of 380 lines and a [library](guest/tributary.c) to preload.
 - **See for yourself:** one of GitHub's free runners [does it in front of you](#check-it-yourself), and says whether it was right.
@@ -153,7 +153,7 @@ We cut the power of the program's server at a random moment, and the program wen
 - A plain loop whose iterations take unequally long is dealt out in small pieces only if the program never asks how many threads there are, and does not set it. G'MIC sets it unless `OMP_NUM_THREADS` is set, so set that.
 - Regions written for one thread, or where one thread waits for another, run at home. So does all of a program with timers or threads of its own.
 - One such program to a machine. What else runs there is copied too: a copy stops it as soon as it wakes, but not before.
-- Not seen: atomics that read in one iteration what another writes. The [head of the library](guest/tributary.c) lists what else.
+- Not seen: atomics that read in one iteration what another writes, and writes to memory that libc made for itself, as `realpath` and `open_memstream` do. The [head of the library](guest/tributary.c) lists what else.
 
 ## Use it on a cluster of yours
 
