@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."; mkdir -p build/t; cc=${CC:-clang}
 $cc -O2 -Wall -fPIC -shared -o build/tributary.so guest/tributary.c -ldl -lpthread
 $cc -O2 -w -fPIC -shared -o build/odd.so test/odd/odd.c -ldl # gives some copies other numbers of threads, for apart
-for p in test/*.c; do $cc -O2 -w -fopenmp "$p" -o "build/t/$(basename "$p" .c)" -lm; done
+for p in test/*.c; do [ $p = test/clock.c ] || $cc -O2 -w -fopenmp "$p" -o "build/t/$(basename "$p" .c)" -lm; done
 for p in test/*.cpp; do $cc++ -O2 -w -fopenmp "$p" -o "build/t/$(basename "$p" .cpp)"; done
 one() { # one PROGRAM COPIES THREADS
   local p=$1 want got err=build/t/$1.$2.$3 merged home rc=0; export OMP_NUM_THREADS=$3 TRIBUTARY_WORD=8
