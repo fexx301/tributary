@@ -1,24 +1,24 @@
-ok   comd, 2 copies: as alone with 6 threads; 9 lines; 283 ms alone, 695 with it; 10 it stays here 1 from now on it runs here 1 : merged 
-ok   comd, 3 copies: as alone with 9 threads; 9 lines; 283 ms alone, 670 with it; 10 it stays here 1 from now on it runs here 1 : merged 
-ok   ep, 2 copies: as alone with 3 threads, in one run of 4; 4 lines; 795 ms alone, 815 with it; 1 cannot be shared out 
-ok   ep, 3 copies: as alone with 3 threads; 4 lines; 795 ms alone, 786 with it; 1 cannot be shared out 
-ok   fasttree, 2 copies: the same; 2 lines; 5491 ms alone, 5384 with it; 4 cannot be shared out 3 it stays here 
-ok   fasttree, 3 copies: the same; 2 lines; 5491 ms alone, 5362 with it; 4 cannot be shared out 3 it stays here 
-ok   hpcg, 2 copies: as alone with 6 threads; 15 lines; 2102 ms alone, 2061 with it; 11 it stays here 3 cannot be shared out 
-ok   hpcg, 3 copies: the same; 15 lines; 2102 ms alone, 1943 with it; 11 it stays here 3 cannot be shared out 
-ok   lavamd, 2 copies: the same; 2 lines; 296 ms alone, 456 with it; 1 : merged 
-ok   lavamd, 3 copies: the same; 2 lines; 296 ms alone, 560 with it; 1 : merged 
-ok   llama2c, 2 copies: the same; 4 lines; 114 ms alone, 127 with it; 2 it stays here 
-ok   llama2c, 3 copies: the same; 4 lines; 114 ms alone, 136 with it; 2 it stays here 
-ok   lulesh, 2 copies: the same; 6 lines; 115 ms alone, 399 with it; 26 it stays here 4 cannot be shared out 
-ok   lulesh, 3 copies: the same; 6 lines; 115 ms alone, 414 with it; 26 it stays here 4 cannot be shared out 
-ok   minibude, 2 copies: the same; 11 lines; 248 ms alone, 340 with it; 1 it stays here 1 from now on it runs here 1 : merged 
-ok   minibude, 3 copies: the same; 11 lines; 248 ms alone, 352 with it; 1 it stays here 1 from now on it runs here 1 : merged 
-ok   rsbench, 2 copies: the same; 2 lines; 950 ms alone, 774 with it; 1 : merged 
-ok   rsbench, 3 copies: the same; 2 lines; 950 ms alone, 632 with it; 1 : merged 
-ok   srad, 2 copies: the same; 2 lines; 79 ms alone, 189 with it; 2 it stays here 
-ok   srad, 3 copies: the same; 2 lines; 79 ms alone, 192 with it; 2 it stays here 
-ok   stream, 2 copies: the same; 2 lines; 461 ms alone, 1488 with it; 7 it stays here 4 from now on it runs here 4 : merged 1 cannot be shared out 
-ok   stream, 3 copies: the same; 2 lines; 461 ms alone, 1371 with it; 7 it stays here 4 from now on it runs here 4 : merged 1 cannot be shared out 
-ok   tinyraytracer, 2 copies: the same; 2 lines; 110 ms alone, 143 with it; 1 from now on it runs here 1 : merged 
-ok   tinyraytracer, 3 copies: the same; 2 lines; 110 ms alone, 149 with it; 1 from now on it runs here 1 : merged 
+ok   comd, 2 copies: the same; 9 lines; 197 ms alone, 541 with it; 11 it stays here 
+ok   comd, 3 copies: as alone with 9 threads; 9 lines; 197 ms alone, 542 with it; 10 it stays here 1 from now on it runs here 1 : merged 
+ok   ep, 2 copies: the same; 4 lines; 518 ms alone, 522 with it; 1 cannot be shared out 
+ok   ep, 3 copies: the same; 4 lines; 518 ms alone, 526 with it; 1 cannot be shared out 
+ok   fasttree, 2 copies: the same; 2 lines; 3453 ms alone, 3576 with it; 4 cannot be shared out 3 it stays here 
+ok   fasttree, 3 copies: the same; 2 lines; 3453 ms alone, 3522 with it; 4 cannot be shared out 3 it stays here 
+ok   hpcg, 2 copies: the same; 15 lines; 1627 ms alone, 1844 with it; 11 it stays here 3 cannot be shared out 
+ok   hpcg, 3 copies: the same; 15 lines; 1627 ms alone, 1538 with it; 11 it stays here 3 cannot be shared out 
+ok   lavamd, 2 copies: the same; 2 lines; 150 ms alone, 234 with it; 1 : merged 
+ok   lavamd, 3 copies: the same; 2 lines; 150 ms alone, 181 with it; 1 : merged 
+ok   llama2c, 2 copies: the same; 4 lines; 80 ms alone, 90 with it; 2 it stays here 
+ok   llama2c, 3 copies: the same; 4 lines; 80 ms alone, 90 with it; 2 it stays here 
+ok   lulesh, 2 copies: the same; 6 lines; 81 ms alone, 280 with it; 26 it stays here 4 cannot be shared out 
+ok   lulesh, 3 copies: the same; 6 lines; 81 ms alone, 276 with it; 26 it stays here 4 cannot be shared out 
+ok   minibude, 2 copies: the same; 11 lines; 158 ms alone, 254 with it; 1 it stays here 1 from now on it runs here 1 : merged 
+ok   minibude, 3 copies: the same; 11 lines; 158 ms alone, 221 with it; 1 it stays here 1 from now on it runs here 1 : merged 
+ok   rsbench, 2 copies: the same; 2 lines; 604 ms alone, 604 with it; 1 : merged 
+ok   rsbench, 3 copies: the same; 2 lines; 604 ms alone, 320 with it; 1 : merged 
+ok   srad, 2 copies: the same; 2 lines; 51 ms alone, 219 with it; 2 it stays here 
+ok   srad, 3 copies: the same; 2 lines; 51 ms alone, 149 with it; 2 it stays here 
+ok   stream, 2 copies: the same; 2 lines; 257 ms alone, 1062 with it; 7 it stays here 4 from now on it runs here 4 : merged 1 cannot be shared out 
+ok   stream, 3 copies: the same; 2 lines; 257 ms alone, 1380 with it; 7 it stays here 7 : merged 4 from now on it runs here 1 cannot be shared out 
+ok   tinyraytracer, 2 copies: the same; 2 lines; 74 ms alone, 213 with it; 1 from now on it runs here 1 : merged 
+ok   tinyraytracer, 3 copies: the same; 2 lines; 74 ms alone, 208 with it; 1 from now on it runs here 1 : merged 

@@ -100,7 +100,7 @@ Then we did it again, four times. Each time there was more: 32 programs that wer
 
 ## Programs that others wrote
 
-XSBench, smallpt and G'MIC are what this was built with, so they say little about the next program. So we wrote down [twelve more](docs/others.md) before running them: RSBench, miniBUDE, lavaMD, srad, CoMD, LULESH, HPCG, STREAM, NPB EP, FastTree, tinyraytracer and llama2.c. All build unchanged and give the right answer, also with every loop forced to be shared out, 12,521 in all. **Left to itself, seven of them gain nothing:** their loops are too short, or their threads wait for each other. The page says which, and why.
+XSBench, smallpt and G'MIC are what this was built with, so they say little about the next program. So we wrote down [twelve more](docs/others.md) before running them: RSBench, miniBUDE, lavaMD, srad, CoMD, LULESH, HPCG, STREAM, NPB EP, FastTree, tinyraytracer and llama2.c. All build unchanged and give the right answer, also with every loop forced to be shared out, 12,512 in all. **Left to itself, seven of them gain nothing:** their loops are too short, or their threads wait for each other. The page says which, and why.
 
 ## A server dies in the middle
 
