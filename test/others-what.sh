@@ -11,7 +11,8 @@ what() { # what NAME: the arguments, its directory, and what of its output count
     # its residual ends among the last digits of a double, where it differs from run to run: then it is solved, and else its first digits count. How many rounds it does goes by the clock
     hpcg) echo "--nx=${L:-32} --rt=1|.|cat HPCG-Benchmark*.txt | grep -E 'Unpreconditioned CG|Preconditioned CG|Departure|::Number of (Equations|Nonzero)|HPCG result is VALID' | sed 's/with a GFLOP.*//; s/\\(SpMV\\|MG\\)=.*/\\1/'; awk -F= '/Scaled residual mean/ {if (\$2 + 0 > 0 && \$2 < 1e-19) print \"solved\"; else printf \"residual %.3g\\n\", \$2}' HPCG-Benchmark*.txt";;
     stream) echo "|.|grep Solution said";;
-    ep) echo "|.|grep -E 'N=|No. Gaussian|Sums|^ *[0-9]+ +[0-9]+\.|Verification' said";;
+    # its sums are of doubles, in the order in which its threads end: the last digits differ from run to run
+    ep) echo "|.|grep -E 'N=|No. Gaussian|^ *[0-9]+ +[0-9]+\.|Verification' said; awk '/Sums/ {printf \"Sums %.11e %.11e\\n\", \$3, \$4}' said";;
     fasttree) echo "-nt -quiet $O/fasttree/16S500/16S.${L:-1}.p|.|sha256sum < said";;
     tinyraytracer) echo "|.|sha256sum < out.ppm";;
     llama2c) echo "$O/llama2c/stories15M.bin -z $O/llama2c/tokenizer.bin -t 0 -s 1 -n ${L:-$([ -n "${ALWAYS:-}" ] && echo 5 || echo 120)}|.|cat said";;

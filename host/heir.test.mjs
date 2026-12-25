@@ -124,7 +124,7 @@ test("a new original whose service has forgotten it goes on alone, once the old 
 });
 test("services that decide at the same moment, on a slow cluster, do not get in each other's way for ever", async () => {
   for (const how of ["dead", "silent"]) for (let k = 0; k < 3; k++) {
-    const world = await orphaned({ copies: 5, slow: 25 });
+    const world = await orphaned({ copies: 5, slow: 25, options: { turnsEvery: 600 } }); // as in earnest, well over what one takes, or a busy server makes two
     if (how === "dead") world.dead.add("one"); else world.boots.set(world.original.id, "");
     const asking = (async () => { while (!world.over) { await Promise.all((await world.named(/-copy-/)).filter((copy) => copy.name.endsWith(world.original.id) && world.on.get(copy.id) !== "one").map((copy) => world.ask(copy, "/heir?round=7&copies=5&boot=first"))); await new Promise((r) => setTimeout(r, 20)); } })();
     await world.wait("one that goes on", async () => world.lines.some((line) => line.heir));
