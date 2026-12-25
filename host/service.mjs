@@ -16,7 +16,7 @@ const copiesOf = (machines, original, number) => machines.filter(({ name }) => {
 const ORDER = "tributary-order"; // of two rounds of one original the later is told by this, a time of its service's
 const heirsOf = (machines, first, number) => machines.filter((machine) => line(machine, number).nth > 0 && line(machine, number).first === first);
 
-export function serve({ runtime, control, listen, port = 80, log = console.log, host = hostname(), watchEvery = 1000, sweepEvery = 30_000, turnsEvery = 5000, silentFor = 15_000, endedFor = 30_000, forgetAfter = 10_000, watchFor = 30_000, changesMost = 12, most = 500 }) {
+export function serve({ runtime, control, listen, port = 80, log = console.log, host = hostname(), watchEvery = 1000, sweepEvery = 30_000, turnsEvery = 5000, silentFor = 15_000, endedFor = 30_000, forgetAfter = 10_000, watchFor = 30_000, changesMost = 12, most = 500, atOnce = 4 }) {
   const rounds = new Map(); // `${original's id} ${round}` -> what is known of that fork
   const since = new Map(); // a machine's id -> points taken of it since there last was nothing left of any
   const taken = new Map(); // a machine's id -> points taken of it in all
@@ -43,6 +43,14 @@ export function serve({ runtime, control, listen, port = 80, log = console.log, 
     if (full.get(original) > performance.now()) throw new Error("virtax takes no point of this machine for now");
     // For each point virtax keeps 64 MiB of the pool for the machine's disk, until the machine is gone. Others need room too.
     if ((taken.get(original) ?? 0) >= most) throw new Error(`this machine has been forked ${most} times, which is all it may`);
+    // A program has one region at a time, and the copies of the last are cleared away meanwhile. Who asks for more is none, and each
+    // could be 16 machines. Or programs were ended in the middle of one: their copies see to it that they are gone.
+    const open = () => [...rounds.values()].filter((other) => other.original === original && !other.failed && !other.cleared);
+    if (open().indexOf(round) >= atOnce) {
+      const there = new Set((await client.machine.list()).map(({ id }) => id));
+      for (const other of open()) if (other !== round && other.steps["copies placed"] && !other.made.some(({ id }) => there.has(id))) other.cleared = true;
+      if (open().indexOf(round) >= atOnce) throw new Error(`this machine has ${atOnce} regions under way, which is all it may`);
+    }
     taken.set(original, (taken.get(original) ?? 0) + 1);
     // Each point leaves the machine a layer of memory, and virtax merges them only while no point and no copy has them too. So
     // now and then a round waits for all that earlier ones left; else for all but the last, so that copies do not pile up.

@@ -159,6 +159,22 @@ test("a copy that cannot be stopped at first is swept away later, and a machine 
   await ask("/fork?round=1&copies=2"); assert.equal(await role(1), "failed");
   server.close(); await client.close(); await cluster.close();
 });
+test("a machine that asks for ever more regions at once gets four, and one more when their copies are gone", async () => {
+  const cluster = await control({}), client = await connect({ endpoint: "api.virtax.example", apiKey: "k" }), network = await client.network.create({ name: "n" });
+  const original = await client.machine.create({ name: "original", from: await client.image.oci("docker.io/library/busybox:1.37"), devices: [client.machine.device.net({ name: "eth0", network })] });
+  const server = serve({ control: client, listen: "127.0.0.1", port: 0, log: () => {}, runtime: { whoIs: async () => original } });
+  server.unref(); await once(server, "listening");
+  const ask = async (path) => (await fetch(`http://127.0.0.1:${server.address().port}${path}`)).text();
+  const role = async (round) => { let role; for (let i = 0; i < 500 && (role = await ask(`/role?round=${round}`)) === "wait"; i++) await new Promise((r) => setTimeout(r, 5)); return role; };
+  const copies = async () => (await client.machine.list()).filter(({ id }) => id !== original.id);
+  for (let round = 0; round < 12; round++) await ask(`/fork?round=${round}&copies=2`);
+  assert.deepEqual(await Promise.all(Array.from({ length: 12 }, (_, round) => role(round))), [...Array(4).fill("original"), ...Array(8).fill("failed")]);
+  for (let i = 0; i < 300 && (await copies()).length < 8; i++) await new Promise((r) => setTimeout(r, 10));
+  assert.equal((await copies()).length, 8);
+  for (const { id } of await copies()) { await client.machine.stop(id, { force: true, wait: true }); await client.machine.remove(id, { disks: "all" }); } // as copies do whose program was ended
+  await ask("/fork?round=20&copies=2"); assert.equal(await role(20), "original");
+  server.close(); await client.close(); await cluster.close();
+});
 test("an early point that is refused at first is asked for again", async () => {
   let asked = 0; const lines = [];
   const client = { machine: { capture: async () => { if (++asked < 3) throw new Error("disk-not-whole"); return { id: "p" }; } }, point: { remove: async () => {} } };
