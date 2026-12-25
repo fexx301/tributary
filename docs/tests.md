@@ -311,7 +311,7 @@ A reading on 25 December 2026 was of all of it, from end to end. It found progra
 
 What is left is said at the head of the [library](../guest/tributary.c). The most likely to be met is a program whose answer depends on the number of threads: two copies of four threads are eight, and a loop in pieces is more.
 
-There are now 142 merge runs, 122 of 61 programs, and 6 with copies that die.
+There are now 150 merge runs, 122 of 61 programs, and 6 with copies that die.
 
 What it still does not see is in the head of [guest/tributary.c](../guest/tributary.c): mainly atomics that read in one iteration what another writes. A sum of floating-point numbers may round differently, as it may from one plain OpenMP run to the next.
 
