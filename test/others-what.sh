@@ -1,0 +1,18 @@
+# shellcheck shell=sh
+# How each of the twelve programs of docs/others.md is run, and what of its output counts. For test/others-check.sh, and for others-speed.sh, inside the machine.
+what() { # what NAME: the arguments, its directory, and what of its output counts, as three lines
+  case $1 in
+    rsbench) echo "-t THREADS -m event -s small -l ${L:-1000000}|.|grep -i checksum said";;
+    minibude) echo "--deck $O/minibude/data/${DECK:-bm1} -n ${L:-4096} -i 4|.|grep -aE '^ *- *-?[0-9]+\.[0-9]+ *$|valid|max_diff' said";;
+    lavamd) echo "-cores THREADS -boxes1d ${L:-8}|.|sha256sum < result.txt";;
+    srad) echo "${L:-60} 0.5 502 458 THREADS|a/b/c|sha256sum < image_out.pgm";;
+    comd) echo "-x ${CELLS:-20} -y ${CELLS:-20} -z ${CELLS:-20} -N ${L:-20} -n 10|.|grep -E 'Initial energy|Final energy|eFinal|Final atom' said; awk '\$1 ~ /^[0-9]+\$/ && NF == 8 {print \$1, \$3, \$4, \$5, \$8}' said";;
+    lulesh) echo "-s ${L:-$([ -n "${ALWAYS:-}" ] && echo 8 || echo 20)} -i $([ -n "${ALWAYS:-}" ] && echo 6 || echo 40)|.|grep -E 'Final Origin|Iteration count|Diff' said";;
+    hpcg) echo "--nx=${L:-32} --rt=1|.|cat HPCG-Benchmark*.txt | grep -E 'Unpreconditioned CG|Preconditioned CG|Departure|Scaled Residual|Number of (Equations|Nonzero)|HPCG result is VALID' | sed 's/with a GFLOP.*//; s/\(SpMV\|MG\)=.*/\1/'";;
+    stream) echo "|.|grep Solution said";;
+    ep) echo "|.|grep -E 'N=|No. Gaussian|Sums|^ *[0-9]+ +[0-9]+\.|Verification' said";;
+    fasttree) echo "-nt -quiet $O/fasttree/16S500/16S.${L:-1}.p|.|sha256sum < said";;
+    tinyraytracer) echo "|.|sha256sum < out.ppm";;
+    llama2c) echo "$O/llama2c/stories15M.bin -z $O/llama2c/tokenizer.bin -t 0 -s 1 -n ${L:-$([ -n "${ALWAYS:-}" ] && echo 5 || echo 120)}|.|cat said";;
+  esac
+}

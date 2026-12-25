@@ -15,11 +15,15 @@ fetch karpathy/llama2.c 350e04fe35433e6d2941dce5a1f53308f87058eb llama2c & wait
 c="clang -O2 -march=$march -fopenmp -w -Wno-error=implicit-function-declaration -Wno-error=implicit-int" cc="clang++ -O2 -march=$march -fopenmp -w"
 b() { local n=$1 d=$2; shift 2; (cd "$d" && "$@" -o "$O/bin/$n" -lm) > "log/$n" 2>&1 && echo "built $n" || { echo "NOT BUILT $n: $(grep -m1 -i error "log/$n" | cut -c1-160)"; touch log/failed; }; }
 rm -f log/failed
+clang -O2 -fPIC -shared -o bin/clock.so ../../test/clock.c
 # what their own build systems would write into a header or say on the command line
 v='"-"'; for k in VARIANT HOSTNAME KERNEL_NAME KERNEL_RELEASE PROCESSOR COMPILER COMPILER_VERSION CFLAGS LDFLAGS; do echo "#define CoMD_$k $v"; done > comd/src-openmp/CoMD_info.h
 mkdir -p minibude/gen; printf '#pragma once\n#include <string>\n#include <utility>\n#include <vector>\nstatic const std::vector<std::pair<std::string, std::string>> COMPILE_COMMANDS{};\n#define CMAKE_CXX_COMPILER "clang++"\n' > minibude/gen/meta_build.h
 printf '#pragma once\n#define MINIBUDE_VERSION "-"\n#define GIT_HEAD_SHA1 "-"\n#define GIT_IS_DIRTY "0"\n#define GIT_COMMIT_DATE_ISO8601 "-"\n#define GIT_COMMIT_SUBJECT "-"\n' > minibude/gen/meta_vcs.h
 (cd npb/NPB-OMP/sys && clang++ -w -O1 -fopenmp setparams.cpp -o setparams && cd ../EP && for class in ${NPB_CLASS:-W}; do ../sys/setparams ep "$class" > /dev/null; done)
+# the smallest model that llama2.c names in its README
+model="cd590644d963867a2b6e5a1107f51fad663c41d79c149fbecbbb1f95fa81f49a  llama2c/stories15M.bin"
+sha256sum -c --status <<<"$model" 2>/dev/null || curl -fsSL --retry 3 -o llama2c/stories15M.bin https://huggingface.co/karpathy/tinyllamas/resolve/main/stories15M.bin; sha256sum -c --status <<<"$model" || { echo "NOT FETCHED: llama2.c's model"; touch log/failed; }
 [ -d fasttree/16S500 ] || tar -xzf fasttree/16S_500.tar.gz -C fasttree
 # shellcheck disable=SC2086
 { b rsbench rsbench/openmp-threading sh -c "$c *.c \"\$@\"" - & b minibude minibude $cc -std=c++17 -DOMP -DUSE_PPWI=16 -Igen -Isrc -Isrc/omp src/main.cpp &

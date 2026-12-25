@@ -1,0 +1,8 @@
+srad 1 6000
+lulesh 1 90
+hpcg 1 64
+stream 1
+ep 1
+fasttree 1 1
+tinyraytracer 2
+llama2c 1 256
