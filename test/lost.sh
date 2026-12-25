@@ -38,4 +38,15 @@ aside() { # aside NAME WANT SIGNAL COMMAND...: SIGNAL is sent with f, the proces
 { aside "an exit code" "ends with 7, 0 left" "" bash -c "exit 7"; aside "a crash" "ends with 139, 0 left" "" bash -c 'kill -SEGV $$'
 aside "a signal to the first alone" "ends with 3, it came, 0 left" 'kill -TERM $f' bash build/t/aside.sh; aside "a signal to all" "ends with 3, it came, 0 left" 'kill -TERM -- -$f' bash build/t/aside.sh
 aside "the first one killed" "ends with 137, 0 left" 'kill -KILL $f' bash build/t/aside.sh; } | tee -a build/t/lost.out
-[ "$(grep -c '^ok' build/t/lost.out)" = 11 ]
+# As its machine is copied it is out of the group that virtax ends, since in a copy virtax may do so at once. Nobody answers here, so that lasts for the whole LIMIT. One after the other: both listen for copies at the same port
+$cc -O2 -fopenmp test/clash.c -o build/clash
+copied() { # copied NAME WANT LIMIT SIGNALS, which are sent to f and its group, a second after the program has asked for copies
+  local name=$1 want=$2 limit=$3 send=$4 f p got rc=0
+  LD_PRELOAD=build/tributary.so LD_BIND_NOW=1 TRIBUTARY=2 TRIBUTARY_ALWAYS=1 TRIBUTARY_LIMIT=$limit TRIBUTARY_SERVICE=127.0.0.1 setsid build/clash 4 > /dev/null 2>&1 < /dev/null & f=$!
+  sleep 1; p=$(pgrep -P $f); eval "$send"; sleep 0.5; got=$(kill -0 $p 2> /dev/null && echo lives || echo gone)
+  wait $f 2> /dev/null || rc=$?; sleep 3; got="$got, then $(kill -0 $p 2> /dev/null && echo lives || echo gone), ends with $rc"
+  if [ "$got" = "$want" ]; then echo "ok   copied, $name: $got"; else echo "FAIL copied, $name: want [$want] got [$got]"; fi
+}
+{ copied "a signal to all" "lives, then gone, ends with 143" 3 'kill -TERM -- -$f'
+copied "ended by virtax" "lives, then gone, ends with 137" 6 'kill -TERM -- -$f; sleep 3; kill -KILL -- -$f'; } | tee -a build/t/lost.out
+[ "$(grep -c '^ok' build/t/lost.out)" = 13 ]

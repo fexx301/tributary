@@ -276,7 +276,9 @@ static int split(double limit) {
 		original = own_address(); // it may be another than at the last region: the program can have gone on in another machine
 		original.sin_port = open;
 		if (!boot[0]) read_boot();
+		out_of_the_group(1);
 		int is = machine_fork(round_number, copies, limit);
+		if (is < 0) out_of_the_group(0);
 		if (is >= 0 && moved.s_addr) original.sin_addr = moved;
 		return is;
 	}
@@ -416,10 +418,7 @@ static int stays_here(Habit *known, const Region *r) { // whether a fork would n
 }
 
 static _Noreturn void be_a_copy(const Region *r) { // from the moment it wakes to its answer
-	if (!local) {
-		kill(-1, SIGSTOP); // what else ran on the machine was copied too, and must not do its work twice
-		prctl(PR_SET_PDEATHSIG, 0); setpgid(0, 0); // see step_aside()
-	}
+	if (!local) kill(-1, SIGSTOP); // what else ran on the machine was copied too, and must not do its work twice
 	hang_up(door);
 	pthread_t pulse;
 	pthread_create(&pulse, NULL, live, NULL);

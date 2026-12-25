@@ -45,25 +45,39 @@ static int count_loaded(struct dl_phdr_info *info, size_t size, void *to) {
 }
 
 // virtax ends a command of `vx machine exec`, with all of its process group, once whoever asked for it has gone. In a copy nobody
-// is there from the start, and since 0.1.21 virtax learns of that within 30 s. So a copy leaves the group. But the process that
-// virtax started leads it, and cannot. So from the start the program goes on in a child of that one, which waits for it, hands on
-// what signals it gets alone, and ends as it does. Not later: libomp cannot begin anew in a child on a virtax machine.
+// is there from the start, and virtax learns of that when the command writes something, or, on 0.1.21, within 30 s. So the program
+// is out of the group whenever its machine is copied: see out_of_the_group(). But the process that virtax started leads the group,
+// and cannot leave it. So from the start the program goes on in a child of that one, which waits for it, hands on what signals it
+// gets alone, and ends as it does. Not later: libomp cannot begin anew in a child on a virtax machine.
+static pid_t first; // the process that virtax started, if this one goes on in its place
 static void step_aside(void) {
 	if (getpid() == 1 || getsid(0) != getpid()) return; // the machine's own command, which nobody ends, or from a shell
 	sigset_t all, was; siginfo_t info; int how = 0;
 	sigfillset(&all); sigprocmask(SIG_BLOCK, &all, &was);
-	pid_t child = fork();
+	pid_t self = getpid(), child = fork();
 	if (child <= 0) {
-		if (!child) prctl(PR_SET_PDEATHSIG, SIGKILL);
+		if (!child) { first = self; prctl(PR_SET_PDEATHSIG, SIGKILL); }
 		sigprocmask(SIG_SETMASK, &was, NULL);
 		return;
 	}
 	while (waitpid(child, &how, WNOHANG) != child) {
-		int sig = sigwaitinfo(&all, &info);
-		if (sig > 0 && sig != SIGCHLD && info.si_code == SI_USER && info.si_pid) kill(child, sig); // else all of the group has it
+		int sig = sigwaitinfo(&all, &info), out = 0;
+		if (sig <= 0 || sig == SIGCHLD) continue;
+		// Out of the group, it is being copied, and this may be the copy. That one never comes back, and stops this process
+		while (getpgid(child) != self && out++ < 4000) usleep(1000);
+		if (out || (info.si_code == SI_USER && info.si_pid)) kill(child, sig); // else all of the group has it
 	}
 	if (WIFSIGNALED(how)) { signal(WTERMSIG(how), SIG_DFL); sigprocmask(SIG_UNBLOCK, &all, NULL); raise(WTERMSIG(how)); }
 	_exit(WEXITSTATUS(how));
+}
+
+static void out_of_the_group(int out) { // before the machine is copied, and back in the original
+	static pid_t group; // the program may have changed it
+	if (!first) return;
+	if (out) group = getpgrp();
+	setpgid(0, out ? 0 : group);
+	prctl(PR_SET_PDEATHSIG, out ? 0 : SIGKILL);
+	if (!out && getppid() != first) raise(SIGKILL); // it was ended in between
 }
 
 extern void *__libc_stack_end;
