@@ -98,6 +98,10 @@ The first version passed every test we had. Then we set out to get a wrong answe
 
 Then we did it again, four times. Each time there was more: 32 programs that were wrong, crashed or hung, or came close to it. All 56 are right now, or run at home, and they run at every change to the library, with one more that guards what we have since allowed. We do not claim that there is no other. What it still does not see is under [where it does not help](#where-it-helps-and-where-it-does-not).
 
+## Programs that others wrote
+
+XSBench, smallpt and G'MIC are what this was built with, so they say little about the next program. So we wrote down [twelve more](docs/others.md) before running them: RSBench, miniBUDE, lavaMD, srad, CoMD, LULESH, HPCG, STREAM, NPB EP, FastTree, tinyraytracer and llama2.c. All build unchanged and give the right answer, also with every loop forced to be shared out, 12,521 in all. **Left to itself, seven of them gain nothing:** their loops are too short, or their threads wait for each other. The page says which, and why.
+
 ## A server dies in the middle
 
 A copy says every 300 ms that it lives. After 3 seconds of silence, the original has it started again from the same point, on a server that did not lose it. The original has not changed while it waited, so the new copy does the very same work. We cut the power of one of three servers while G'MIC worked on the photograph. The file was [the same](docs/tests.md#ninth-test-the-same-after-the-fixes), after 43.9 s; one server without Tributary takes 60.7 s. The original's own server is covered too, if you ask for it: see [below](#when-the-programs-own-server-dies). If the program itself is ended in the middle, its copies notice within 30 seconds and have themselves removed.
@@ -155,6 +159,10 @@ We cut the power of the program's server at a random moment, and the program wen
 3. Start the program with `TRIBUTARY=2 LD_PRELOAD=/tributary.so LD_BIND_NOW=1`. `TRIBUTARY_STATS=1` says of each region whether it was merged, or why it ran at home.
 
 ## Check it yourself
+
+**On GitHub, without a server:** fork this repository, allow workflows under *Actions*, choose **prove** and press *Run workflow*. One job makes the runner into a virtax cluster of one, copies the machine of three programs and merges them; the other runs all the programs that were written to break it, and the twelve that others wrote. The page of the run ends with `PROVEN`, or with what was not. One runner is one server, so it shows that the answers are right, and not how fast it is, nor a server that dies.
+
+**On servers of your own:**
 
 | | Needs | What it shows |
 |---|---|---|

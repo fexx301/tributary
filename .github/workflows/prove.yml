@@ -1,0 +1,35 @@
+# For anybody who wants to see it and not take our word: fork this repository, allow workflows under Actions, choose "prove" and press "Run workflow".
+# The page of the run then ends with what came out, right or not.
+name: prove
+on: { workflow_dispatch: }
+permissions: { contents: read }
+jobs:
+  machines:
+    name: Copies of a real virtax machine, merged into one program
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: Make room, for a virtax worker keeps 20 GiB free
+        run: for d in /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift /opt/hostedtoolcache/CodeQL; do sudo rm -rf "$d" & done; wait
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq clang libomp-dev libpng-dev >/dev/null
+      - name: Install virtax here, fork three programs, and compare
+        run: ./prove.sh machines ./programs.sh
+        env: { LONGEST: 32, POOL_GIB: 16 }
+  answers:
+    name: Programs written to get a wrong answer, and twelve that others wrote
+    runs-on: ubuntu-26.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq clang libomp-dev >/dev/null; sudo sysctl -q vm.max_map_count=65530
+      - run: ./prove.sh merge ./test/merge.sh
+      - if: always()
+        run: ./prove.sh holes ./test/holes.sh
+      - if: always()
+        run: ./prove.sh lost ./test/lost.sh
+      - if: always()
+        run: ./test/others.sh && ALWAYS=1 LIMIT=120 ATONCE=2 ./prove.sh others ./test/others-check.sh
+        env: { MARCH: x86-64-v2 }
