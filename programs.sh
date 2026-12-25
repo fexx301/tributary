@@ -18,7 +18,7 @@ in_it() { timeout 200 vx machine exec "$machine" --no-terminal -- env KMP_AFFINI
 with="LD_PRELOAD=/tributary.so LD_BIND_NOW=1 TRIBUTARY=2 TRIBUTARY_SERVICE=$service TRIBUTARY_STATS=1 TRIBUTARY_LIMIT=180"
 bad=0
 check() { # check NAME WANT GOT OUTPUT
-  if [ -n "$2" ] && [ "$2" = "$3" ] && grep -q ': merged' <<<"$4"; then echo "ok   $1: $3, $(grep -o "region.*" <<<"$4" | tail -1)"; else echo "FAIL $1: want [$2] got [$3]"; tail -5 <<<"$4"; bad=1; fi
+  if [ -n "$2" ] && [ "$2" = "$3" ] && grep -q ': merged' <<<"$4"; then echo "ok   $1: $3, $(grep -o "region [0-9]*: merged.*" <<<"$4" | tail -1)"; else echo "FAIL $1: want [$2] got [$3]"; tail -5 <<<"$4"; bad=1; fi
 }
 if [ -n "${LOOPS:-}" ]; then # loops.sh: many regions in quick turn, each of them merged, and none held up
   # shellcheck disable=SC2086
