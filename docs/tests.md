@@ -306,6 +306,8 @@ A reading on 25 December 2026 was of all of it, from end to end. It found progra
 - **A crash after the merge, on a real machine too:** the region made memory larger that libc had made for itself, and only the copy's libc knew where it was then.
 - **With processes for copies only:** a library that starts a thread as it is loaded. On a real machine that region was refused.
 - **`test/merge.sh` had not run since the night before.** A file that is no program had come to lie beside its programs, and GitHub was told to leave the checks out, as its free minutes were used up. All 142 were right once it ran. And with Node 22 the host service's tests were ended after 60 s: it counts a file of tests as one.
+- **Three checks went by the clock or by luck,** and could say wrong where nothing was: how many forks a loop gets on a busy server, the last digits of EP's sums, and how long one service takes to make a new original while others wait for their turn. With the processors kept busy, that last one failed 14 times of 21, and now none of 21.
+- **Nothing kept a machine from asking for more and more copies.** 40 requests at once gave it 640, on virtax's simulated cluster. Now it has those of four regions at most.
 
 What is left is said at the head of the [library](../guest/tributary.c). The most likely to be met is a program whose answer depends on the number of threads: two copies of four threads are eight, and a loop in pieces is more.
 
@@ -336,6 +338,12 @@ A copy tells the original every 300 ms that it lives. When one falls silent for 
 ## Thirteenth test: programs that others wrote
 
 Twelve of them, on three servers, 25 December 2026. They have a [page of their own](others.md#on-three-real-servers).
+
+## Fourteenth test: six servers
+
+Written on 25 December 2026, in the afternoon, before its servers were made. "Every server" had never been more than three. Now there are six, of the kind of the ninth test and with its pool, on virtax 0.1.20, and the library has that day's fixes.
+
+The rule: every answer is the one that the program gives alone, and each time is held against the fastest that any of the six servers did it alone. On six servers RSBench and XSBench are at least 4 times as fast, miniBUDE, which forks six times, at least 3.5 times, and the photograph, which one server reads and writes, at least 2.3 times. Three servers run by turns with the six. At the end the power of one of the six is cut while they clean the photograph: the same file. What it gives is written here either way.
 
 ## What a point costs
 
