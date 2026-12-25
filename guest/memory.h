@@ -127,13 +127,20 @@ static void *grow(void *p, size_t n) {
 	if (p && to) { memcpy(to, p, had < n ? had : n); let_go(p); }
 	return to;
 }
-void *realloc(void *p, size_t n) { return (p ? !mine(p) : !PROGRAMS()) ? __libc_realloc(p, n) : grow(p, n); }
+static void libcs(void *p, char *caller) { // where such memory is then, only the copy's libc would know
+	if (p && number >= 0 && !mine(p) && is_programs(caller)) tell("memory of libc's own made larger inside a region");
+}
+void *realloc(void *p, size_t n) {
+	libcs(p, __builtin_return_address(0));
+	return (p ? !mine(p) : !PROGRAMS()) ? __libc_realloc(p, n) : grow(p, n);
+}
 void *reallocarray(void *p, size_t a, size_t b) {
 	size_t n;
 	if (__builtin_mul_overflow(a, b, &n)) {
 		errno = ENOMEM;
 		return NULL;
 	}
+	libcs(p, __builtin_return_address(0));
 	return (p ? !mine(p) : !PROGRAMS()) ? __libc_realloc(p, n) : grow(p, n);
 }
 #define ALIGNED(a, n) (PROGRAMS() ? take(n, (a) < 16 ? 16 : (a)) : __libc_memalign(a, n))

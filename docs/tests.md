@@ -300,9 +300,16 @@ Then 570 more programs written by script ran on the library as it is now, 224 of
 
 One thing it found is as it was: a program that frees very many small blocks of one size and then needs others keeps the memory of both.
 
+A reading on 25 December 2026 was of all of it, from end to end. It found programs 58 to 61, each of which got a wrong answer from the library of the day before:
+
+- **Wrong without a word, on a real machine too:** memory that a program maps by a system call of its own was not watched. And a system call that writes to memory which is watched fails, for the kernel does not write there: `sched_getaffinity`, or a clock that counts a thread's own time, left nothing behind.
+- **A crash after the merge, on a real machine too:** the region made memory larger that libc had made for itself, and only the copy's libc knew where it was then.
+- **With processes for copies only:** a library that starts a thread as it is loaded. On a real machine that region was refused.
+- **`test/merge.sh` had not run since the night before.** A file that is no program had come to lie beside its programs, and GitHub was told to leave the checks out, as its free minutes were used up. All 142 were right once it ran. And with Node 22 the host service's tests were ended after 60 s: it counts a file of tests as one.
+
 What is left is said at the head of the [library](../guest/tributary.c). The most likely to be met is a program whose answer depends on the number of threads: two copies of four threads are eight, and a loop in pieces is more.
 
-There are now 142 merge runs, 114 of 57 programs, and 6 with copies that die.
+There are now 142 merge runs, 122 of 61 programs, and 6 with copies that die.
 
 What it still does not see is in the head of [guest/tributary.c](../guest/tributary.c): mainly atomics that read in one iteration what another writes. A sum of floating-point numbers may round differently, as it may from one plain OpenMP run to the next.
 

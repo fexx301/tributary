@@ -91,3 +91,20 @@ void *mremap(void *at, size_t from, size_t to, int flags, ...) {
 	if (copies && PROGRAMS()) { if (number >= 0) tell("memory mapped inside a region"); off = "it moves its mappings"; }
 	return (void *)syscall(SYS_mremap, at, from, to, flags, where);
 }
+// A program that calls the kernel itself goes round all that is followed here
+long syscall(long n, ...) {
+	va_list v; va_start(v, n); long a[6]; for (int i = 0; i < 6; i++) a[i] = va_arg(v, long); va_end(v);
+	if (copies && PROGRAMS()) {
+		if (number >= 0) tell("a system call of the program's own");
+		if (n == SYS_mmap || n == SYS_mremap || n == SYS_mprotect || n == SYS_brk || n == SYS_shmat || n == SYS_clone || n == SYS_clone3 || n == SYS_io_uring_setup)
+			off = "it calls the kernel itself for memory or threads";
+	}
+	return REAL(syscall)(n, a[0], a[1], a[2], a[3], a[4], a[5]); // libc's, so that the filter of a copy sees who calls
+}
+// The kernel does not write to a page that is watched, it says EFAULT. So what it tells goes by way of the stack, or the region stays
+IN_NO_COPY(int, sched_getaffinity, (pid_t p, size_t n, cpu_set_t *s), (p, n, s), "a region that asks which processors it has")
+int clock_gettime(clockid_t c, struct timespec *t) {
+	struct timespec own; int failed = REAL(clock_gettime)(c, &own);
+	if (!failed) *t = own;
+	return failed;
+}

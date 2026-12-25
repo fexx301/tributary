@@ -70,6 +70,8 @@ __attribute__((constructor)) static void start(void) {
 		if (!within(early[i], runtime, runtimes) && !(within(early[i], &cxx, 1) && !by_cxx++))
 			off = "a library of its allocated before this one started";
 	if (earlies == EARLY) off = "a library of its allocated before this one started";
+	struct stat tasks; // a library can have started a thread as it was loaded, before this one could see it
+	if (!stat("/proc/self/task", &tasks) && tasks.st_nlink > 3) off = "it has threads of its own";
 	if (sysconf(_SC_PAGESIZE) != PAGE) off = "pages are not of 4 KiB here";
 	if ((void *)syscall(SYS_mmap, ARENA, PART * (MOST + 1), PROT_READ | PROT_WRITE,
 			MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0) != ARENA) {

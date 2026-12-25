@@ -54,7 +54,7 @@ A program that needs more processors than its server has can be **rewritten** to
 
 Each gave the same file, checksum or energies as on one server. The time has everything in it: the copies' start, their work, sending it back and the merge. **Not every program gains:** of [twelve that others wrote](#programs-that-others-wrote), all gave the right answer, three were faster, and nine stayed on one server.
 
-- **It is right, or it does nothing.** What the library cannot vouch for runs where it was, as if Tributary were not there. We wrote [57 programs to get a wrong answer out of it](#we-attacked-it).
+- **It is right, or it does nothing.** What the library cannot vouch for runs where it was, as if Tributary were not there. We wrote [61 programs to get a wrong answer out of it](#we-attacked-it).
 - **It survives a server,** and if you ask for it [the program's own](#when-the-programs-own-server-dies): another server takes the program over in the middle of its loop.
 - **Nothing in virtax is changed.** It is a [host service](host/service.mjs) of 380 lines and a [library](guest/tributary.c) to preload.
 - **See for yourself:** one of GitHub's free runners [does it in front of you](#check-it-yourself), and says whether it was right.
@@ -106,7 +106,7 @@ The first version passed every test we had. Then we set out to get a wrong answe
 | [Has each thread count itself in a reduction](test/holes/08-work-of-each-thread-in-a-reduction.c) | 1004 | 1009 |
 | [Reads a shared file inside the loop](test/holes/04-reads-a-shared-file.c) | 499500 | 125250 |
 
-Then we did it again, four times. Each time there was more: 32 programs that were wrong, crashed or hung, or came close to it. All 56 are right now, or run at home, and they run at every change to the library, with one more that guards what we have since allowed. We do not claim that there is no other. What it still does not see is under [where it does not help](#where-it-helps-and-where-it-does-not).
+Then we did it again, five times. Each time there was more: 36 programs that were wrong, crashed or hung, or came close to it. All 60 are right now, or run at home, and they run at every change to the library, with one more that guards what we have since allowed. We do not claim that there is no other. What it still does not see is under [where it does not help](#where-it-helps-and-where-it-does-not).
 
 ## Programs that others wrote
 
@@ -139,7 +139,7 @@ We cut the power of the program's server at a random moment, and the program wen
 |---|---|
 | **What it does with virtax** | [What each part of virtax does here](#what-each-part-of-virtax-does-here), and the [host service](host/service.mjs): points, placement, private networks, `WhoIs` and the control API, in 380 lines |
 | **How hard the problem is** | [guest/merge.h](guest/merge.h), the merge, in 140 lines. Then `__kmpc_fork_call` in [guest/tributary.c](guest/tributary.c): what happens at a loop, from start to end. The head of that file says how to read the rest. [We attacked it](#we-attacked-it) is what makes it hard |
-| **How well it is built** | `test/merge.sh`, `test/holes.sh` and `test/lost.sh`: 262 checks in about two minutes, with no virtax. [docs/tests.md](docs/tests.md) has each rule and the date it was set, and the runs that failed |
+| **How well it is built** | `test/merge.sh`, `test/holes.sh` and `test/lost.sh`: 270 checks in about two minutes, with no virtax. [docs/tests.md](docs/tests.md) has each rule and the date it was set, and the runs that failed |
 | **virtax itself** | [What we ran into](docs/virtax-notes.md): what cost us time and may cost the next person the same |
 
 ## Where it helps, and where it does not
@@ -178,7 +178,7 @@ We cut the power of the program's server at a random moment, and the program wen
 
 | | Needs | What it shows |
 |---|---|---|
-| `test/merge.sh`, `test/holes.sh`, `test/lost.sh` | Linux, `clang`, `libomp-dev` | The merge, the 57 programs, and copies that die, with processes in place of machines. No virtax. About two minutes |
+| `test/merge.sh`, `test/holes.sh`, `test/lost.sh` | Linux, `clang`, `libomp-dev` | The merge, the 61 programs, and copies that die, with processes in place of machines. No virtax. About two minutes |
 | `./programs.sh` | An empty Ubuntu server with KVM and kernel 6.17 or later. It installs virtax, which has no uninstall | XSBench and [smallpt](https://www.kevinbeason.com/smallpt/), unchanged, on copies of a real machine: the same checksum, and the same picture byte for byte |
 | `./test.sh` | The same | 20 forks from inside a function call |
 | `./speed.sh`, `./others-speed.sh`, `./crash.sh` | Two workers. [cloud/gcp.sh](cloud/gcp.sh) and [mac/](mac) make them | The times above, and the power cut |
