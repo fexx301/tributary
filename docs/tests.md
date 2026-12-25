@@ -360,6 +360,12 @@ The rule: every answer is the one that the program gives alone, and each time is
 - **Each further server adds less.** Of what the servers could do together, by their own times, three reach 96 % with RSBench, 91 % with XSBench, 82 % with miniBUDE and 79 % with the photograph. Six reach 89, 67, 64 and 60 %.
 - **What XSBench loses more than doubles,** from 2.1 s with three servers to 4.9 s with six, where RSBench loses 1.2 and 1.8 s. Its six copies ended within 40 ms of each other, so none waited for another. The likely reason is the memory that each copy has to bring over: XSBench reads all over some 190 MB, RSBench far less, and all of it comes from the pool on one server, now for five copies at once. We did not measure the pool here, so that is not shown.
 
+## Fifteenth test: virtax 0.1.21, and the host service in steps
+
+Written on 25 December 2026, a quarter to five in the afternoon, before the servers for 0.1.21 were made. It came out at noon that day. It repairs the fault that we had reported, and among others two that this page and the README had named: what a point costs in the pool, and disks that could not be read after a power cut. It also tells in another way how a machine has ended, and how a server comes back, and the takeover goes by both. On the same day the host service was put into steps with names, which should change nothing. That runs on 0.1.20 as this is written, on three servers of the same kind, so that the one can be told from the other.
+
+The rule, on three servers of 4 processors each and on both versions: 20 calls are right; XSBench gives its checksum on two servers and on three; a copy's server dies; the program's own dies in the middle of 40 short regions, at two moments, and twice in a row; and `stopped`, `killed`, `paused`, `network` and `long` are as they should be. On 0.1.21 also: the program's own server dies while it cleans the photograph; XSBench on three takes no more than a tenth longer than on 0.1.20; and on one server `prove.sh machines ./programs.sh`, and 80 forced loops in quick turn.
+
 ## What a point costs
 
 `./capture-cost.sh`, on GitHub's runners, 23 December 2026: random reads of 256 MiB. The first pass after a point takes 0.6 s longer in the original, and 1.7 to 1.9 s longer in a copy, as each page is touched again. After that the original reads 4 to 5 % slower than before, at the median.

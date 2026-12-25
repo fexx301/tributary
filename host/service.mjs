@@ -127,7 +127,8 @@ export function serve({
   async function admit(client, round) {
     const { original } = round;
     if (full.get(original) > performance.now()) throw new Error("virtax takes no point of this machine for now");
-    // For each point virtax keeps 64 MiB of the pool for the machine's disk, until the machine is gone. Others need room too.
+    // For each point virtax can keep 64 MiB of the pool for the machine's disk, until the machine is gone: since 0.1.21 only if
+    // that was written since the last. Others need room too.
     if ((taken.get(original) ?? 0) >= most) throw new Error(`this machine has been forked ${most} times, which is all it may`);
     // A program has one region at a time, and the copies of the last are cleared away meanwhile. Who asks for more is none, and
     // each could be 16 machines. Or programs were ended in the middle of one: their copies see to it that they are gone.

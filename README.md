@@ -124,7 +124,7 @@ A copy says every 300 ms that it lives. After 3 seconds of silence, the original
 
 With `TRIBUTARY_HEIR=1` the program outlives that as well, from its first region on. The point of a region is in the pool, and in it the original waits for its copies. So when a copy does not reach it any more, and its server is dead or has begun anew, the host service beside that copy starts a machine from the point on its own server. It goes on as the original, inside the same call, with new copies, and does that region again. The old machine is stopped, and kept. Between two regions one copy stays on another server, to see it then too.
 
-virtax by itself starts the program from the beginning when its server is back. In our tests on 0.1.19 it could not even do that: the machine's disk was no longer readable after the power cut ([issue 2009](https://github.com/boxd-sh/virtax/issues/2009), which others had already reported).
+virtax by itself starts the program from the beginning when its server is back.
 
 We cut the power of the program's server at a random moment, and the program went on to the right answer. [How often, and what failed on the way](docs/tests.md#eleventh-test-the-server-dies-at-any-moment).
 
@@ -142,14 +142,14 @@ We cut the power of the program's server at a random moment, and the program wen
 | **What it does with virtax** | [What each part of virtax does here](#what-each-part-of-virtax-does-here), and the [host service](host/service.mjs): points, placement, private networks, `WhoIs` and the control API, in 590 lines |
 | **How hard the problem is** | [guest/merge.h](guest/merge.h), the merge, in 140 lines. Then `__kmpc_fork_call` in [guest/tributary.c](guest/tributary.c): what happens at a loop, from start to end. The head of that file says how to read the rest. [We attacked it](#we-attacked-it) is what makes it hard |
 | **How well it is built** | `test/merge.sh`, `test/holes.sh` and `test/lost.sh`: 270 checks in about two minutes, with no virtax. [docs/tests.md](docs/tests.md) has each rule and the date it was set, and the runs that failed |
-| **virtax itself** | [What we ran into](docs/virtax-notes.md): what cost us time and may cost the next person the same |
+| **virtax itself** | [What we ran into](docs/virtax-notes.md): what cost us time and may cost the next person the same. [The fault that we reported](https://github.com/boxd-sh/virtax/issues/2008) was confirmed, and is repaired in 0.1.21 |
 
 ## Where it helps, and where it does not
 
 - Programs built with **Clang's** OpenMP. GCC's makes other calls, which Tributary does not take.
 - Loops that take **some 5 seconds or more** on one server. One of 6.0 s took 4.1 s on two, and no less on three.
 - **A fast pool.** Each copy on another server brings the machine's memory over from it. With the pool on one cloud disk of 165 MB/s, the same loop took 6.5 s on two servers and 12.2 s on three.
-- Short loops do no harm. Before a loop's first fork, a child of the process tries a few of its iterations: if it is short, or would be refused, it stays at home, until it has grown long enough. A machine is forked 500 times at most, since virtax keeps 64 MiB of its pool for each, and has the copies of no more than four regions at one time.
+- Short loops do no harm. Before a loop's first fork, a child of the process tries a few of its iterations: if it is short, or would be refused, it stays at home, until it has grown long enough. A machine is forked 500 times at most, since virtax can keep 64 MiB of its pool for each, and has the copies of no more than four regions at one time.
 - Loops that work more than they write. One that filled a gigabyte in 46.2 s took 35.3 s on two servers, and 38.5 s on three.
 - Programs that are right with any number of threads, as OpenMP programs should be. One that counts on having four gets the answer of eight, or of more.
 - A plain loop whose iterations take unequally long is dealt out in small pieces only if the program never asks how many threads there are, and does not set it. G'MIC sets it unless `OMP_NUM_THREADS` is set, so set that.

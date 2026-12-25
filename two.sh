@@ -2,7 +2,7 @@
 # The same calls on the two workers that mac/cluster.sh sets up, run on ctl: half the copies wake on the other server.
 set -euo pipefail
 cd "$(dirname "$0")"
-version=${VIRTAX_VERSION:-0.1.20} registry=10.20.0.201:5000 first=10.20.0.202
+version=${VIRTAX_VERSION:-0.1.21} registry=10.20.0.201:5000 first=10.20.0.202
 . ./lib.sh
 . ~/v/env
 echo "== images"; images "$registry"
