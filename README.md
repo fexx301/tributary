@@ -59,7 +59,7 @@ Each gave the same file, checksum or energies as on one server. The time has eve
 - **Nothing in virtax is changed.** It is a [host service](host/service.mjs) of 380 lines and a [library](guest/tributary.c) to preload.
 - **See for yourself:** one of GitHub's free runners [does it in front of you](#check-it-yourself), and says whether it was right.
 
-<sub>Times: the photograph's are medians of three, the others' the better of two. The photograph's rules were [committed before its runs](docs/tests.md#ninth-test-the-same-after-the-fixes), and that page has the runs that missed them too: the same morning, three servers were no faster with the photograph than one.</sub>
+<sub>Servers: `n2-standard-8` of Google Cloud, 8 processors each, in which virtax's machines are nested; the pool is on two NVMe disks of a fourth. RSBench and miniBUDE ran on virtax 0.1.20, the rest on 0.1.19. Times: the photograph's are medians of three, the others' the better of two. The photograph's rules were [committed before its runs](docs/tests.md#ninth-test-the-same-after-the-fixes), and that page has the runs that missed them too: the same morning, three servers were no faster with the photograph than one.</sub>
 
 Built for the [virtax holiday hackathon](https://virtax.dev/hackathon/). All of it was written from 23 December 2026 on; there is no earlier code.
 
@@ -112,7 +112,7 @@ Then we did it again, five times. Each time there was more: 36 programs that wer
 
 XSBench, smallpt and G'MIC are what this was built with, so they say little about the next program. So we set down a list of [twelve more](docs/others.md), and the rule for them, before the runs that count; five had been tried with small problems the night before: RSBench, miniBUDE, lavaMD, srad, CoMD, LULESH, HPCG, STREAM, NPB EP, FastTree, tinyraytracer and llama2.c. All build unchanged and give the right answer, also with every loop forced to be shared out, 12,512 in all. On three real servers RSBench was 2.8 times as fast as on the fastest of them alone, miniBUDE 2.7 times, and lavaMD 1.5 times: 64.7 s became 42.6 s. Its loop is 2.1 times as fast, and then it writes a file of 256 MB, on one server.
 
-**The other nine gain nothing, and stay on one server:** their loops are too short, or their threads wait for each other. The page says which, and why.
+**The other nine gain nothing, and stay on one server.** For eight that is [how short their loops are](docs/others.md#why-nine-stay-at-home), whatever the library could follow; in the ninth, EP, threads wait for each other.
 
 ## A server dies in the middle
 
@@ -147,7 +147,7 @@ We cut the power of the program's server at a random moment, and the program wen
 - Programs built with **Clang's** OpenMP. GCC's makes other calls, which Tributary does not take.
 - Loops that take **some 5 seconds or more** on one server. One of 6.0 s took 4.1 s on two, and no less on three.
 - **A fast pool.** Each copy on another server brings the machine's memory over from it. With the pool on one cloud disk of 165 MB/s, the same loop took 6.5 s on two servers and 12.2 s on three.
-- Short loops do no harm. Before a loop's first fork, a child of the process tries a few of its iterations: if it is short, or would be refused, it stays at home, until it has grown long enough. A machine is forked 500 times at most, since virtax keeps 64 MiB of its pool for each.
+- Short loops do no harm. Before a loop's first fork, a child of the process tries a few of its iterations: if it is short, or would be refused, it stays at home, until it has grown long enough. A machine is forked 500 times at most, since virtax keeps 64 MiB of its pool for each, and has the copies of no more than four regions at one time.
 - Loops that work more than they write. One that filled a gigabyte in 46.2 s took 35.3 s on two servers, and 38.5 s on three.
 - Programs that are right with any number of threads, as OpenMP programs should be. One that counts on having four gets the answer of eight, or of more.
 - A plain loop whose iterations take unequally long is dealt out in small pieces only if the program never asks how many threads there are, and does not set it. G'MIC sets it unless `OMP_NUM_THREADS` is set, so set that.
@@ -179,7 +179,7 @@ We cut the power of the program's server at a random moment, and the program wen
 | | Needs | What it shows |
 |---|---|---|
 | `test/merge.sh`, `test/holes.sh`, `test/lost.sh` | Linux, `clang`, `libomp-dev` | The merge, the 61 programs, and copies that die, with processes in place of machines. No virtax. About two minutes |
-| `./programs.sh` | An empty Ubuntu server with KVM and kernel 6.17 or later. It installs virtax, which has no uninstall | XSBench and [smallpt](https://www.kevinbeason.com/smallpt/), unchanged, on copies of a real machine: the same checksum, and the same picture byte for byte |
+| `./programs.sh` | An empty Ubuntu server with KVM and kernel 6.17 or later, `sudo apt install docker.io jq gcc clang libomp-dev libpng-dev nodejs npm`, and its user in the group `docker`. It installs virtax, which has no uninstall | XSBench and [smallpt](https://www.kevinbeason.com/smallpt/), unchanged, on copies of a real machine: the same checksum, and the same picture byte for byte |
 | `./test.sh` | The same | 20 forks from inside a function call |
 | `./speed.sh`, `./others-speed.sh`, `./crash.sh` | Two workers. [cloud/gcp.sh](cloud/gcp.sh) and [mac/](mac) make them | The times above, and the power cut |
 
