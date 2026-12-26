@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."; mkdir -p build/s/bin; cc=${CC:-clang}
 $cc -O2 -Wall -fPIC -shared -static-libgcc -o build/tributary.so guest/tributary.c -ldl -lpthread; export cc SO=$PWD/build/tributary.so OMP_NUM_THREADS=4
 cd build/s
 [ -d llvm ] || { git clone -q --depth 1 --branch llvmorg-21.1.8 --filter=blob:none --sparse https://github.com/llvm/llvm-project llvm 2> /dev/null; git -C llvm sparse-checkout set openmp/runtime/test; }
-[ -d vv ] || { git init -q vv; git -C vv fetch -q --depth 1 https://github.com/OpenMP-Validation-and-Verification/OpenMP_VV b56395c; git -C vv checkout -q FETCH_HEAD; }
+[ -d vv ] || { git init -q vv; git -C vv fetch -q --depth 1 https://github.com/OpenMP-Validation-and-Verification/OpenMP_VV b56395caed85f48a03f12e92a422a1c9ac865eb8; git -C vv checkout -q FETCH_HEAD; }
 # Left out is redetect.c: it forks with a line still in its buffer, which then comes out twice. The library has it out before
 one() { # one FILE
   local f=$1 n c=$cc k r merged B=$PWD/bin; n=$(echo "$f" | tr '/ ' '__'); [ "${f##*.}" = cpp ] && c=$cc++

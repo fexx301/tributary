@@ -3,15 +3,31 @@
    and takes another. So in a copy there is a breakpoint on each of them, and a region that comes to one stays here.
 
    That takes the place of every instruction, since a breakpoint in the middle of one would make another of it. So the functions
-   are read from their beginnings, which the table that compilers leave for exceptions tells. */
+   are read from their beginnings, which the table that compilers leave for exceptions tells. Assembly may have a table of numbers among its
+   instructions, and a breakpoint must not change one of these. So a function with something that no program has an instruction for gets
+   one at its beginning instead: then nobody may call it. */
 
 static struct { uint8_t *at, was; } *atomic; static size_t atomics, atomic_room; // where they are, and the first byte of each
 static Range code[IMAGES]; static int codes; // and the memory they are in
 
 #if defined __x86_64__
 static const uint8_t stop[] = {0xcc}; // int3
-// How long this instruction is, or 0 if it is none that this knows. Whether it is an atomic, a fence, or what one waits for another with.
-// Where its operand is told
+static int lockable(int map, int op, int kind) {
+	if (map == 1) switch (op) {
+	case 0xab: case 0xb0: case 0xb1: case 0xb3: case 0xbb: case 0xc0: case 0xc1: return 1; // bts, cmpxchg, btr, btc, xadd
+	case 0xba: return kind > 4;
+	case 0xc7: return kind == 1; // cmpxchg of 8 or 16 bytes
+	} else if (map == 0) switch (op) {
+	case 0x80: case 0x81: case 0x83: return kind < 7;
+	case 0x86: case 0x87: return 1;
+	case 0xf6: case 0xf7: return kind == 2 || kind == 3; // not, neg
+	case 0xfe: case 0xff: return kind < 2;                // inc, dec
+	default: return op < 0x38 && (op & 7) < 2;            // add, or, adc, sbb, and, sub, xor
+	}
+	return 0;
+}
+// How long this instruction is, or 0 if it is none that a program has: those for the kernel are left out. Whether it is an atomic, a fence,
+// or what one waits for another with. Where its operand is told
 static size_t instruction(const uint8_t *at, int *is_atomic, const uint8_t **operand) {
 	const uint8_t *p = at; int locked = 0, small = 0, wide = 0, map = 0, newer = 0, has_operand = 1, constant = 0;
 	for (;; p++)
@@ -31,13 +47,10 @@ static size_t instruction(const uint8_t *at, int *is_atomic, const uint8_t **ope
 		if ((op & 7) > 5) return 0;
 		has_operand = (op & 7) < 4; constant = (op & 7) == 4 ? 1 : (op & 7) == 5 ? number : 0;
 		break;
-	case 0x50 ... 0x5f: case 0x6c ... 0x6f: case 0x90 ... 0x99: case 0x9b ... 0x9f: case 0xa4 ... 0xa7: case 0xaa ... 0xaf: case 0xc3:
-	case 0xc9: case 0xcb: case 0xcc: case 0xcf: case 0xd7: case 0xec ... 0xef: case 0xf1: case 0xf4: case 0xf5: case 0xf8 ... 0xfd:
-		has_operand = 0;
-		break;
-	case 0x6a: case 0x70 ... 0x7f: case 0xa8: case 0xb0 ... 0xb7: case 0xcd: case 0xe0 ... 0xe7: case 0xeb: has_operand = 0; constant = 1; break;
-	case 0xc2: case 0xca: has_operand = 0; constant = 2; break;
-	case 0xc8: has_operand = 0; constant = 3; break;
+	case 0x50 ... 0x5f: case 0x90 ... 0x99: case 0x9b ... 0x9f: case 0xa4 ... 0xa7: case 0xaa ... 0xaf: case 0xc3: case 0xc9: case 0xcc:
+	case 0xf5: case 0xf8: case 0xf9: case 0xfc: case 0xfd: has_operand = 0; break;
+	case 0x6a: case 0x70 ... 0x7f: case 0xa8: case 0xb0 ... 0xb7: case 0xe0 ... 0xe3: case 0xeb: has_operand = 0; constant = 1; break;
+	case 0xc2: has_operand = 0; constant = 2; break;
 	case 0x68: case 0xa9: has_operand = 0; constant = number; break;
 	case 0xe8: case 0xe9: has_operand = 0; constant = 4; break;
 	case 0xb8 ... 0xbf: has_operand = 0; constant = wide ? 8 : number; break;
@@ -49,15 +62,17 @@ static size_t instruction(const uint8_t *at, int *is_atomic, const uint8_t **ope
 	case 0x63: case 0x84 ... 0x8e: case 0xd0 ... 0xd3: case 0xd8 ... 0xdf: case 0xfe: case 0xff: break;
 	default: return 0;
 	} else if (map == 1) switch (op) {
-	case 0x05 ... 0x09: case 0x0b: case 0x0e: case 0x30 ... 0x37: case 0xa0 ... 0xa2: case 0xa8 ... 0xaa: case 0xc8 ... 0xcf: has_operand = newer; break;
+	case 0x05: case 0x0b: case 0x31: case 0xa0 ... 0xa2: case 0xa8 ... 0xaa: case 0xc8 ... 0xcf: has_operand = newer; break;
 	case 0x77: has_operand = 0; break;
 	case 0x80 ... 0x8f: has_operand = newer; constant = newer ? 0 : 4; break;
 	case 0x0f: case 0x70 ... 0x73: case 0xa4: case 0xac: case 0xba: case 0xc2: case 0xc4 ... 0xc6: constant = 1; break;
-	case 0x04: case 0x0a: case 0x0c: case 0x24 ... 0x27: case 0x78: if (!newer) return 0;
+	case 0x04: case 0x06 ... 0x0a: case 0x0c: case 0x0e: case 0x20 ... 0x27: case 0x30: case 0x32 ... 0x37: case 0x39: case 0x3b ... 0x3f:
+	case 0x78 ... 0x7b: if (!newer) return 0;
 	} else if (map == 3 || map == 8) constant = 1;
 	else if (map == 10) constant = 4;
 	else if (map != 2 && map != 5 && map != 6 && map != 9) return 0;
 	if (operand) *operand = has_operand ? p : NULL;
+	if (locked && (!has_operand || *p >= 0xc0 || newer || !lockable(map, op, *p >> 3 & 7))) return 0;
 	// xchg with memory is one without saying so, mfence is the fence, and pause stands in loops that wait
 	*is_atomic = locked || (map == 0 && op == 0x90 && *at == 0xf3) || (map == 0 && (op & 0xfe) == 0x86 && *p < 0xc0) || (map == 1 && !newer && op == 0xae && (*p & 0xf8) == 0xf0);
 	if (has_operand) {

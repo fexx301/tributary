@@ -6,9 +6,11 @@ cd ..
 clang -O2 -Wall -fPIC -shared -static-libgcc -o build/tributary.so guest/tributary.c -ldl -lpthread
 MARCH=x86-64-v2 ./test/xsbench.sh; MARCH=x86-64-v2 ./test/smallpt.sh; clang -O2 -march=x86-64-v2 -fopenmp test/hundred.c -o build/hundred
 [ -n "${LOOPS:-}" ] || MARCH=x86-64-v2 ./test/gmic.sh
+rm -rf build/chance; mkdir -p build/chance; [ -z "${CHANCE:-}" ] || { python3 test/chance.py build/chance 50001 "$CHANCE"; for p in build/chance/*.c build/chance/*.cpp; do
+  c=clang; [ "${p##*.}" = cpp ] && c=clang++; $c -O1 -w -march=x86-64-v2 -fopenmp "$p" -o "${p%.*}" -lm -latomic; rm "$p"; done; }
 mkdir -p build/lib; [ -x build/gmic.bin ] || cp build/hundred build/gmic.bin # loops.sh has no use for it
-for b in XSBench smallpt.bin gmic.bin hundred tributary.so; do ldd build/$b | awk '$3 ~ /^\// {print $3}'; done | sort -u | while read -r l; do cp -L "$l" build/lib/; done; cp -L "$(ldd build/XSBench | awk '$1 ~ /^\// {print $1}')" build/lib/loader
-printf 'FROM busybox:1.37-glibc\nCOPY lib /l\nCOPY XSBench smallpt.bin gmic.bin hundred tributary.so /\n' | docker build -q -t localhost:5000/programs:1 -f - build >/dev/null; docker push -q localhost:5000/programs:1
+for b in XSBench smallpt.bin gmic.bin hundred tributary.so $(cd build && ls -d chance/* 2> /dev/null); do ldd build/$b | awk '$3 ~ /^\// {print $3}'; done | sort -u | while read -r l; do cp -L "$l" build/lib/; done; cp -L "$(ldd build/XSBench | awk '$1 ~ /^\// {print $1}')" build/lib/loader
+printf 'FROM busybox:1.37-glibc\nCOPY lib /l\nCOPY XSBench smallpt.bin gmic.bin hundred tributary.so /\nCOPY chance /chance/\n' | docker build -q -t localhost:5000/programs:1 -f - build >/dev/null; docker push -q localhost:5000/programs:1
 cd work
 net=$(vx network create --name programs --json | jq -r .id)
 credential=$(printf none | vx registry-credential create "$addr:5000" --username none --password-stdin --json | jq -r .id)
@@ -28,6 +30,15 @@ if [ -n "${LOOPS:-}" ]; then # loops.sh: many regions in quick turn, each of the
   sudo cat /var/lib/virtax/services/host/tributary/log > service.log; { grep -v '"right"' service.log || true; } | sort | uniq -c | sort -rn | cut -c1-300 | head -8; sudo journalctl -u virtax-worker --no-pager -o cat | { grep -E "layers|cannot be frozen|not gone through" || true; } | cut -c1-260 | tail -5; vx cluster pool
   # left to itself it tries a few iterations, sees that a fork would not pay, and is done in seconds; told to, it forks each time and is never held up
   if [ "$(grep rounds: <<<"$alone")" = "$(grep rounds: hundred.log)" ] && [ "$(grep -c merged hundred.txt || true)" = "$([ -n "${ALWAYS:-}" ] && echo "$LOOPS" || echo 0)" ] && [ $((SECONDS - start)) -lt "$([ -n "${ALWAYS:-}" ] && echo $((LOOPS * 2)) || echo 10)" ]; then echo "ok   $LOOPS regions in $((SECONDS - start)) s: $(grep rounds: hundred.log)"; exit 0; else echo "FAIL $LOOPS regions in $((SECONDS - start)) s: want [$alone] got [$(grep rounds: hundred.log)]"; tail -3 hundred.log; exit 1; fi
+fi
+# CHANCE=30: so many programs made by chance (test/chance.py), with every loop forced to be shared out, however short
+# shellcheck disable=SC2086
+if [ -n "${CHANCE:-}" ]; then
+  for p in ../build/chance/*; do
+    h="LD_LIBRARY_PATH=/l /l/loader /chance/${p##*/}"; alone=$(in_it $h); in_it $with TRIBUTARY_ALWAYS=1 $h > chance.one; cat chance.one >> chance.log
+    [ -n "$alone" ] && [ "$alone" = "$(grep -v '^tributary: ' chance.one)" ] || { echo "FAIL ${p##*/}: want [$alone] got [$(grep -v '^tributary: ' chance.one)]"; bad=1; }
+  done
+  [ $bad = 1 ] || echo "ok   $CHANCE programs made by chance: $(grep -c ': merged' chance.log) loops merged, $(grep -c 'ran here' chance.log) at home"; exit $bad
 fi
 x="LD_LIBRARY_PATH=/l /l/loader /XSBench -t 2 -m event -s small -G nuclide"
 sum() { sed -n 's/^Verification checksum: *\(.*\)/\1/p'; }
