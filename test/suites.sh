@@ -8,7 +8,8 @@ $cc -O2 -Wall -fPIC -shared -static-libgcc -o build/tributary.so guest/tributary
 cd build/s
 [ -d llvm ] || { git clone -q --depth 1 --branch llvmorg-21.1.8 --filter=blob:none --sparse https://github.com/llvm/llvm-project llvm 2> /dev/null; git -C llvm sparse-checkout set openmp/runtime/test; }
 [ -d vv ] || { git init -q vv; git -C vv fetch -q --depth 1 https://github.com/OpenMP-Validation-and-Verification/OpenMP_VV b56395caed85f48a03f12e92a422a1c9ac865eb8; git -C vv checkout -q FETCH_HEAD; }
-# Left out is redetect.c: it forks with a line still in its buffer, which then comes out twice. The library has it out before
+# Left out are redetect.c, which forks with a line still in its buffer, so that it comes out twice, while the library has it out before; and
+# teams-distr-on-host.c, where two threads print parts of a line at once
 one() { # one FILE
   local f=$1 n c=$cc k r merged B=$PWD/bin; n=$(echo "$f" | tr '/ ' '__'); [ "${f##*.}" = cpp ] && c=$cc++
   timeout 60 "$c" -O1 -w -fopenmp -I"$(dirname "$f")" -Illvm/openmp/runtime/test -Illvm/openmp/runtime/test/ompt -Ivv/ompvv "$f" -o "bin/$n" -lm -lpthread -latomic > "bin/$n.cc" 2>&1 || { echo "none $n"; return; } # for a device, say, or of a newer OpenMP
@@ -26,6 +27,6 @@ one() { # one FILE
     echo "$r $merged $n, $k copies: $(tail -1 "bin/$n.$k"), alone: $(tail -1 "bin/$n.a")"
   done
 }
-export -f one; find llvm/openmp/runtime/test vv/tests -name '*.c' -o -name '*.cpp' | grep -v affinity/redetect.c | sort | awk -v k="${1:-1}" -v n="${2:-1}" 'NR % n == k % n' | xargs -P "$(nproc)" -I{} bash -c 'one {}' > out."${1:-1}"
+export -f one; find llvm/openmp/runtime/test vv/tests -name '*.c' -o -name '*.cpp' | grep -vE 'affinity/redetect.c|teams/teams-distr-on-host.c' | sort | awk -v k="${1:-1}" -v n="${2:-1}" 'NR % n == k % n' | xargs -P "$(nproc)" -I{} bash -c 'one {}' > out."${1:-1}"
 grep DIFFERS out."${1:-1}" || true
 awk '/^none/ {none++; next} {runs++; merged += $2; if (!($3 in seen)) programs++; seen[$3]; if ($2) with[$3]; if ($1 != "ok") bad++} END {for (p in with) w++; printf "%d runs of %d programs, %d of them with loops merged, %d loops; %d differ; %d do not build here or take too long alone\n", runs, programs, w, merged, bad, none}' out."${1:-1}"
