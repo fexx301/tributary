@@ -102,12 +102,13 @@ void *calloc(size_t a, size_t b) {
 // What a copy frees of the original's: that frees it when it has merged
 enum { GONE = 1 << 20 }; // shortcut: a copy that frees more in one region leaves the rest allocated
 static void *gone[GONE]; static uint64_t gone_n, late; // late: how many before its reduction
+static size_t closed;        // in a copy: so much of what it allocated itself is not to change any more, nor is anything that is watched: see close_up()
 static __thread int reduced; // in a copy, on the thread that has what its loops add up to, once it has
 static void blank_out(void *p, size_t least) { // gives back the whole pages in a freed block, if there are so many bytes of them
 	size_t room; size_class(((size_t *)p)[-1], &room);
 	char *from = (char *)UP((uintptr_t)p), *to = (char *)(((uintptr_t)p + room) & ~(uintptr_t)(PAGE - 1));
 	if (to < from + least || to <= from) return;
-	if (syscall(SYS_madvise, from, to - from, MADV_DONTNEED)) memset(from, 0, to - from); // locked, perhaps
+	if (syscall(SYS_madvise, from, to - from, MADV_DONTNEED) && !closed) memset(from, 0, to - from); // locked, perhaps
 }
 static void give_back(void) { // all pages in freed blocks: a point would keep them, and copies carry them
 	int was = errno;

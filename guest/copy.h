@@ -5,7 +5,6 @@ static uint8_t *written[TRACKED]; // a byte for each page of each tracked range
 static Range tracked[TRACKED];
 static int tracking;
 static struct sigaction before;
-static size_t closed; // so much of what it allocated itself is not to change any more, nor is anything else that is watched: see close_up()
 
 // Opens the page that is written, and more behind it the longer the run of written pages before it is, up to 1 MiB: a fault
 // costs more than a page sent for nothing, which changes nothing in the merge. Linux gives a process 65530 separate pieces of
@@ -58,9 +57,9 @@ static void track(void) {
 // away their private variables, of which the reduction is one, and what a destructor may do to what it holds nobody knows
 static void close_up(void) {
 	const size_t all = UP(ARENA + part * PART + used[part] - own_from);
+	__atomic_store_n(&closed, all ? all : 1, __ATOMIC_RELEASE); // first: another thread may be freeing just now
 	for (int i = 0; i < tracking; i++) if (syscall(SYS_mprotect, tracked[i].from, tracked[i].to - tracked[i].from, PROT_READ)) tell("memory it cannot watch");
 	if (all && syscall(SYS_mprotect, own_from, all, PROT_READ)) tell("memory it cannot watch");
-	__atomic_store_n(&closed, all ? all : 1, __ATOMIC_RELEASE);
 }
 
 /* In a copy: what it says, and that it does nothing else. */
