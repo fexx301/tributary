@@ -13,14 +13,17 @@ cd build/s
 one() { # one FILE
   local f=$1 n c=$cc k r merged B=$PWD/bin; n=$(echo "$f" | tr '/ ' '__'); [ "${f##*.}" = cpp ] && c=$cc++
   timeout 60 "$c" -O1 -w -fopenmp -I"$(dirname "$f")" -Illvm/openmp/runtime/test -Illvm/openmp/runtime/test/ompt -Ivv/ompvv "$f" -o "bin/$n" -lm -lpthread -latomic > "bin/$n.cc" 2>&1 || { echo "none $n"; return; } # for a device, say, or of a newer OpenMP
-  run() { local rc=0; (cd "$(mktemp -d)" && timeout -k 2 "$1" env "${@:3}" "$B/$n" > "$B/$n.$2.out" 2> "$B/$n.$2.err") 2> /dev/null || rc=$?; { sort "$B/$n.$2.out"; printf '\nends with %s\n' $rc; } > "$B/$n.$2"; } # which of two threads says something first is chance
+  run() { local rc _; for _ in 1 2 3 4 5 6; do # libomp's own: two of these programs end so now and then, alone too, one of them one time in five
+      rc=0; (cd "$(mktemp -d)" && timeout -k 2 "$1" env "${@:3}" "$B/$n" > "$B/$n.$2.out" 2> "$B/$n.$2.err") 2> /dev/null || rc=$?
+      grep -q 'Assertion failure at kmp_tasking.cpp(4134)' "$B/$n.$2.err" || break; done
+    { sort "$B/$n.$2.out"; printf '\nends with %s\n' $rc; } > "$B/$n.$2"; } # which of two threads says something first is chance
   run 15 a A=1; run 15 b A=1; [ "$(tail -c4 "bin/$n.a")" = 124 ] && { echo "none $n"; return; }
   for k in 2 3; do
     run 40 $k LD_PRELOAD="$SO" LD_BIND_NOW=1 TRIBUTARY=$k TRIBUTARY_SERVICE=fork TRIBUTARY_STATS=1 TRIBUTARY_ALWAYS=1 TRIBUTARY_LIMIT=12
     # some have 10,000 loops of a microsecond: not forced, they stay at home
     [ "$(tail -c4 "bin/$n.$k")" = 124 ] && run 40 $k LD_PRELOAD="$SO" LD_BIND_NOW=1 TRIBUTARY=$k TRIBUTARY_SERVICE=fork TRIBUTARY_STATS=1 TRIBUTARY_LIMIT=12
     merged=$(grep -c 'tributary:.*: merged' "bin/$n.$k.err" || true); r=ok
-    for _ in {1..40}; do # does it always say the same, and end so? One aborts one time in five by itself, in libomp
+    for _ in {1..40}; do # does it always say the same, and end so?
       if cmp -s "bin/$n.a" "bin/$n.b"; then cmp -s "bin/$n.a" "bin/$n.$k" && r=ok && break; else grep -qx "$(tail -1 "bin/$n.$k")" "bin/$n.a" "bin/$n.b" && r=ok && break; fi
       r=DIFFERS; run 15 b A=1
     done

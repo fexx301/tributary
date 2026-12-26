@@ -1,0 +1,17 @@
+XSBench ba08e52, unchanged, built with Ubuntu clang version 21.1.8 (6ubuntu1)
+ok   none: 0 started again, checksum 993837, done 5636 ms
+ok   killed: 1 started again, checksum 993837, done 6009 ms
+ok   both: 2 started again, checksum 993837, done 6734 ms
+ok   revived: 1 started again, checksum 993837, done 5601 ms
+ok   frozen: 1 started again, checksum 993837, done 5972 ms
+ok   twice: 2 started again, checksum 993837, done 6053 ms
+ok   aside, an exit code: ends with 7, 0 left
+ok   aside, a crash: ends with 139, 0 left
+ok   aside, a signal to the first alone: ends with 3, it came, 0 left
+ok   aside, a signal to all: ends with 3, it came, 0 left
+ok   aside, the first one killed: ends with 137, 0 left
+ok   copied, a signal to all: lives, then gone, ends with 143
+test/lost.sh: line 48: 146482 Killed                     setsid sh -c "$command" > /dev/null 2>&1 < /dev/null
+ok   copied, ended by virtax: lives, then gone, ends with 137
+ok   copied, ended by virtax, begun by a shell: lives, then lives, ends with 143
+rc 0

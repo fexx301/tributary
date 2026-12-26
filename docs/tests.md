@@ -344,8 +344,8 @@ Later that day a second reading looked for what the first had left. It had 27 mo
 - **C++'s shared pointers still pass** on x86-64. The first stop at each place is looked at: if what it changes is how many own an object, the breakpoint goes.
 - **After a reduction nothing may change in a copy.** Each thread throws its part of the vector away at the end of the region, and the copy sent it only then. Now its memory is closed once it has its reduction, and the original frees what the fold did not take. A vector, a list, a map or a long text comes through that. One that is changed as it is thrown away stays at home.
 - **Programs that others wrote to test an OpenMP.** [test/suites.sh](../test/suites.sh) runs those of LLVM, and those of the OpenMP Validation and Verification suite, alone and on copies: 1,398 runs of 699 programs, with 1,776 loops merged in them, and none differs. The library of that morning gets them right too, so they would have found nothing of this. But they hold it to what ordinary programs do.
-- **It costs something.** A loop with an atomic stays at home even if no two copies would touch the same number, and so does a loop in chunks if the program knows how many threads there are. The twelve programs that others wrote lose nothing by it: 12,638 of their loops are merged, and it was 12,635 before.
-- **Not ours:** Clang 21 gets the reduction of an array wrong in a `dynamic` loop at `-O2`, on one thread and without this library. That is [known](https://github.com/llvm/llvm-project/issues/200032). One of LLVM's own programs aborts in one run of five, inside libomp.
+- **It costs something.** A loop with an atomic stays at home even if no two copies would touch the same number, and so does a loop in chunks if the program knows how many threads there are. The twelve programs that others wrote lose nothing by it: in four rounds, two before this and two after, between 12,512 and 12,638 of their loops were merged.
+- **Not ours:** Clang 21 gets the reduction of an array wrong in a `dynamic` loop at `-O2`, on one thread and without this library. That is [known](https://github.com/llvm/llvm-project/issues/200032). And two programs of the suites abort now and then at an assertion inside libomp, alone as well, one of them in one run of five. The script repeats such a run.
 
 There are now 158 merge runs, 154 of 77 programs, and 14 of what copies die of, or must not.
 
@@ -504,7 +504,22 @@ The rule, on virtax 0.1.21. On one server: `prove.sh machines ./programs.sh`, 80
 
 Written on 26 December 2026, in the afternoon, before its six servers were made, and while its single ones were starting. The rule is that of the eighteenth, both parts of it. And the photograph's loop is dealt out in at least 40 pieces again, and with a helper's server gone it takes no more than 50 s. What it gives is written here either way.
 
-NINETEENTH
+**The first part passed,** at commit `1916914`. [The records](../results/2026-12-26-as-handed-in):
+
+| On one server | The eighteenth test | Now |
+|---|---|---|
+| `prove.sh machines ./programs.sh` | 73 of 73 right | 73 of 73 right |
+| 80 forced loops | right, 66 s | ALWAYS |
+| 30 programs made by chance, on copies of a real machine | right, 108 loops merged | right, 102 merged |
+| With processes for machines: `merge.sh`, `holes.sh` and `lost.sh` | 150, 154 and 14 right | 158, 154 and 14 right |
+| The twelve programs that others wrote, with every loop forced | right, 12,638 loops merged | right, 12,553 merged |
+| 2,000 programs made by chance, on x86-64 | 6,000 of 6,000 runs right, 19,530 loops merged | 6,000 of 6,000 right, 18,963 merged |
+| The same, on ARM | 6,000 of 6,000 runs right, 18,382 loops merged | 6,000 of 6,000 right, 18,370 merged |
+| 699 programs that LLVM and the OpenMP validation suite test with | 1,398 runs as alone | 1,398 runs as alone |
+
+The programs made by chance learnt a few more kinds of loops in between, so those of x86-64 are not all the same in the two columns.
+
+SIXSERVERS
 
 ## What a point costs
 

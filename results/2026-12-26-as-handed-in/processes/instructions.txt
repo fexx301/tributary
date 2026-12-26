@@ -1,0 +1,9 @@
+865789 1 155 0 /usr/lib/x86_64-linux-gnu/libcrypto.so.3
+389778 3 1034 2 /usr/lib/x86_64-linux-gnu/libc.so.6
+339000 0 722 0 /usr/lib/x86_64-linux-gnu/libstdc++.so.6.0.35
+210718 0 871 5 /usr/lib/x86_64-linux-gnu/libomp.so.5
+115677 0 0 0 /usr/lib/x86_64-linux-gnu/libm.so.6
+18896 0 0 0 /usr/lib/x86_64-linux-gnu/libz.so.1.3.1
+15783 0 31 1 /usr/lib/llvm-21/bin/clang
+ok   7 files: 1955641 instructions, 4 begin where objdump has none begin; 2813 stops, 8 of them where it names no atomic
+rc 0

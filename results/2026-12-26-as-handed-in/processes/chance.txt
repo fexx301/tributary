@@ -1,0 +1,21 @@
+x86-64:
+ok   750 runs of 250 programs, 2376 loops merged, 945 at home, 0 wrong
+ok   750 runs of 250 programs, 2470 loops merged, 899 at home, 0 wrong
+ok   750 runs of 250 programs, 2307 loops merged, 915 at home, 0 wrong
+ok   750 runs of 250 programs, 2435 loops merged, 913 at home, 0 wrong
+ok   750 runs of 250 programs, 2496 loops merged, 891 at home, 0 wrong
+ok   750 runs of 250 programs, 2297 loops merged, 976 at home, 0 wrong
+ok   750 runs of 250 programs, 2368 loops merged, 965 at home, 0 wrong
+ok   750 runs of 250 programs, 2214 loops merged, 1026 at home, 0 wrong
+6000 runs: 18963 loops merged, 7530 at home, 0 wrong
+
+ARM:
+ok   750 runs of 250 programs, 2294 loops merged, 1027 at home, 0 wrong
+ok   750 runs of 250 programs, 2377 loops merged, 992 at home, 0 wrong
+ok   750 runs of 250 programs, 2240 loops merged, 982 at home, 0 wrong
+ok   750 runs of 250 programs, 2380 loops merged, 968 at home, 0 wrong
+ok   750 runs of 250 programs, 2435 loops merged, 952 at home, 0 wrong
+ok   750 runs of 250 programs, 2199 loops merged, 1074 at home, 0 wrong
+ok   750 runs of 250 programs, 2297 loops merged, 1036 at home, 0 wrong
+ok   750 runs of 250 programs, 2148 loops merged, 1092 at home, 0 wrong
+6000 runs: 18370 loops merged, 8123 at home, 0 wrong

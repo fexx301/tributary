@@ -1,0 +1,8 @@
+x86-64:
+DIFFERS 0 vv_tests_4.5_target_teams_distribute_test_target_teams_distribute_depend_disjoint_section.c, 2 copies: ends with 134, alone: ends with 0
+1398 runs of 699 programs, 59 of them with loops merged, 1776 loops; 1 differ; 206 do not build here or take too long alone
+The one that differs ended at an assertion inside libomp, kmp_tasking.cpp(4134). Alone it does so too, in 8 of 1500 runs. test/suites.sh has repeated such a run since.
+
+ARM, in two halves, with that:
+696 runs of 348 programs, 34 of them with loops merged, 1084 loops; 0 differ; 105 do not build here or take too long alone
+702 runs of 351 programs, 28 of them with loops merged, 684 loops; 0 differ; 101 do not build here or take too long alone
