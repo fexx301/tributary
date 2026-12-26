@@ -22,6 +22,15 @@ typedef struct Node { struct Node *next; long v; } Node;
 typedef struct { atomic_int held; atomic_flag flag; long seat[2]; } Pair;
 typedef struct { char a[3]; short b; unsigned c : 5, d : 11; } Small;
 #pragma omp declare reduction(widest : long : omp_out = omp_out > omp_in ? omp_out : omp_in) initializer(omp_priv = -1)
+typedef struct { long *at; int n; } Some; // what a loop collects, by means of C
+static void join(Some *to, Some *from) { if (from->n) { to->at = realloc(to->at, (to->n + from->n) * 8); memcpy(to->at + to->n, from->at, from->n * 8); to->n += from->n; } if (to != from) free(from->at), from->at = NULL, from->n = 0; }
+#pragma omp declare reduction(join : Some : join(&omp_out, &omp_in)) initializer(omp_priv = (Some){0})
+static long fib(int n) { long a, b; if (n < 2) return n;
+#pragma omp task shared(a) if(n > 9)
+	a = fib(n - 1);
+	b = fib(n - 2);
+#pragma omp taskwait
+	return a + b; }
 static void part(long *a, int n, int by) { // a loop for whoever calls it, from inside a region
 #pragma omp for nowait
 	for (int i = n - 1; i >= 0; i--) a[i] = a[i] %% 20011 + by;
@@ -106,6 +115,14 @@ def program(number):
             f'{{ time_t day = {c} * 86400L; struct tm *is = gmtime(&day);\n{p}\n{each} if (i == N / 2) is->tm_yday += A[i] % 100;\nsum = sum * 31 + is->tm_yday; }}',
             f'{{ omp_set_schedule(omp_sched_{r.choice(["static", "dynamic", "guided"])}, {c});\n#pragma omp parallel for schedule(runtime)\n{each} A[i] += i % {c}; }}',
             f'#pragma omp parallel\n{{ part(A, N, {c}); }}',
+            f'{{ Some all = {{0}};\n{p} reduction(join : all)\n{each} if (A[i] % {c} == 0) {{ all.at = realloc(all.at, (all.n + 1) * 8); all.at[all.n++] = i; }}\nqsort(all.at, all.n, 8, up); for (int i = 0; i < all.n; i++) sum = sum * 31 + all.at[i]; free(all.at); }}',
+            f'{{ long t = 0;\n#pragma omp parallel\n{{\n#pragma omp for reduction(+ : t) nowait {s}\n{each} t += A[i] % {c * 9};\n#pragma omp for nowait {r.choice(any_)}\n{each} C[i] = (C[i] + i) % 1000;\n}} sum = sum * 31 + t; }}',
+            f'{{ static long last; long t = 0;\n#pragma omp parallel for {f} lastprivate(last) reduction(max : t)\n{each} {{ last = A[i] - i; if (last > t) t = last; }} sum = (sum * 31 + last) * 31 + t; }}',
+            f'#pragma omp parallel\n{{\n#pragma omp single\nsum += fib({c + 8});\n#pragma omp sections nowait\n{{\n#pragma omp section\nA[1] += {c};\n#pragma omp section\nA[N / 2] -= {c};\n}} }}',
+            f'{{ long turn = 0;\n#pragma omp parallel for ordered {s.replace("nonmonotonic : ", "")}\nfor (int i = 0; i < N / 4; i++) {{ long x = A[i] * {c};\n#pragma omp ordered\nturn = turn % 1000003 * 7 + x;\n}} sum = sum * 31 + turn; }}',
+            f'#pragma omp parallel for collapse(2) {s}\nfor (int i = 0; i < 24; i++) for (int k = 0; k < i; k++) A[i * (i - 1) / 2 + k] += i * {c} - k;',
+            f'{{ int n = N + {c}; double big[n]; long low = {c} - 3L * N;\n{p}\nfor (long i = 3L * n - 1; i >= 0; i -= 3) big[i / 3] = (i + low) * 0.25;\n{p}\n{each} B[i] += big[n - 1 - i]; }}',
+            f'#pragma omp parallel\n{{ long mine[N];\n#pragma omp for {s}\n{each} A2[i] = A[i] + {c};\nfor (int i = 0; i < N; i++) mine[i] = A2[i] * 3;\n#pragma omp for\n{each} A[i] = mine[N - 1 - i] % 100003;\n}}',
             f'#pragma omp parallel\n{{ long *own = malloc(sizeof *own * 3000);\n#pragma omp for nowait {s}\n{each} {{ for (int k = 0; k < 40; k++) own[k * 70] = A[i] * k % {c * 101}; for (int k = 1; k < 40; k++) B[i] += own[k * 70]; }}\nfree(own); }}',
             f'{{ double complex z = 0; float least = 1e30f; int all = 1, any = 0;\n{p} reduction(+ : z) reduction(min : least) reduction(&& : all) reduction(|| : any)\n{each} {{ z += A[i] % 64 + (i % {c}) * I; if (A[i] % 1000 * 0.5f < least) least = A[i] % 1000 * 0.5f; all = all && A[i] >= 0; any = any || A[i] % 5003 == {c}; }}\nsum = sum * 31 + (long)creal(z) + (long)cimag(z) * 3 + (long)(least * 2) + all * 5 + any; }}',
             f'{{ void *m[N]; memset(m, 0, sizeof m);\n{p}\n{each} {{ size_t n = 1 + (unsigned long)A[i] % 5000; if (i % 3) {{ if (posix_memalign(&m[i], 64 << i % 7, n)) abort(); }} else m[i] = memalign(32, n); memset(m[i], i, n); }}\n{each} {{ size_t n = 1 + (unsigned long)A[i] % 5000; unsigned char *b = m[i]; sum = sum * 31 + b[0] + b[n / 2] + b[n - 1]; }}\n{p}\n{each} free(m[i]); }}',

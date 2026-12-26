@@ -32,7 +32,7 @@
 
 Preload [one library](guest/tributary.c) and run [one service on each host](host/service.mjs). Both the program and virtax stay unchanged.
 
-**We tried hard to make it wrong.** [77 programs written for that, 2,000 made by chance, and 699 that others wrote to test an OpenMP](#we-attacked-it): none of their 7,552 runs is wrong now. Before the last repairs, 214 of the first 600 random ones were.
+**We tried hard to make it wrong.** [77 programs written for that, 2,000 made by chance, and 699 that others wrote to test an OpenMP](#we-attacked-it): none of their 7,552 runs is wrong now. With the library of that morning, 160 of the first 600 random ones are.
 
 ## Six servers
 
@@ -142,7 +142,7 @@ One failure we found on 25 December was easy to miss. When the kernel tried to w
 
 On 26 December we went for the blind spots that this page had listed itself. Nine of ten correct programs got a wrong answer without a word, or crashed after a merge. In one, two neighbours each took a [lock made of OpenMP's own atomics](test/holes/62-lock-made-of-atomics.c), each saw the other's place free, and both moved in. With that repaired, a second reading still got 14 of its 27 programs wrong. A lock [on the stack](test/holes/68-locks-of-every-kind.c) went unseen, and so did a [fence](test/holes/69-fences.c). That is why every atomic has a breakpoint now.
 
-[Programs made by chance](test/chance.sh) then found what no reading had: a loop that [collects in a vector](test/holes/77-collected-in-a-vector.cpp) came back with its first elements overwritten. With the library of that morning, 214 of their first 600 runs were wrong. **Now 2,000 programs in C and C++ are right in all of their 6,000 runs**, on two, three and five copies. The [programs that LLVM and the OpenMP validation suite use](test/suites.sh) to test an OpenMP do on copies what they do alone, in all 1,398 runs of 699. The [test record](docs/tests.md#never-a-wrong-answer-without-a-word) describes what we fixed and what remains.
+[Programs made by chance](test/chance.sh) then found what no reading had: a loop that [collects in a vector](test/holes/77-collected-in-a-vector.cpp) came back with its first elements overwritten. With the library of that morning, 160 of their first 600 runs are wrong. **Now 2,000 programs in C and C++ are right in all of their 6,000 runs**, on two, three and five copies. The [programs that LLVM and the OpenMP validation suite use](test/suites.sh) to test an OpenMP do on copies what they do alone, in all 1,398 runs of 699. The [test record](docs/tests.md#never-a-wrong-answer-without-a-word) describes what we fixed and what remains.
 
 ## When a server dies
 

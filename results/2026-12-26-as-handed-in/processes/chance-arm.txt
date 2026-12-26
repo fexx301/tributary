@@ -1,0 +1,11 @@
+2,000 programs, 1 to 2000 of test/chance.py at the commit after 89baecd, on ARM, with the library of 89baecd. The first line is the library of that morning (f9cdfe9) with the first 200 of them.
+old: FAIL 600 runs of 200 programs, 2138 loops merged, 595 at home, 160 wrong
+1: ok   750 runs of 250 programs, 2290 loops merged, 1031 at home, 0 wrong
+251: ok   750 runs of 250 programs, 2383 loops merged, 986 at home, 0 wrong
+501: ok   750 runs of 250 programs, 2238 loops merged, 984 at home, 0 wrong
+751: ok   750 runs of 250 programs, 2383 loops merged, 965 at home, 0 wrong
+1001: ok   750 runs of 250 programs, 2438 loops merged, 949 at home, 0 wrong
+1251: ok   750 runs of 250 programs, 2199 loops merged, 1074 at home, 0 wrong
+1501: ok   750 runs of 250 programs, 2303 loops merged, 1030 at home, 0 wrong
+1751: ok   750 runs of 250 programs, 2148 loops merged, 1092 at home, 0 wrong
+6000 runs: 18382 loops merged, 8111 at home, 0 wrong

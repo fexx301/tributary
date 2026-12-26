@@ -327,7 +327,7 @@ A reading on 26 December 2026 went for what the head of the library had listed a
 - **OpenMP itself is not always right:** a dynamic loop with `lastprivate` gave a wrong last value in 111 of 20,000 loops, with libomp 21 on ARM and without this library. So no program of these has one.
 - **It costs something:** a loop that takes and drops C++'s shared pointers stays at home on ARM, where each of their atomics tells what was there before, and so may one that matches regular expressions, for which libc keeps notes in the program's memory.
 
-Later that day a second reading looked for what the first had left. It had 27 more programs, each of them right by the rules of C and OpenMP, and 14 got a wrong answer. The programs made by chance were taught C++, locks of their own and more, and found a mistake that no reading had: 214 of their first 600 runs were wrong with the library of that morning. Programs 68 to 77 keep it so that they are not:
+Later that day a second reading looked for what the first had left. It had 27 more programs, each of them right by the rules of C and OpenMP, and 14 got a wrong answer. The programs made by chance were taught C++, locks of their own and more, and found a mistake that no reading had: with the library of that morning 160 of their first 600 runs are wrong. Programs 68 to 77 keep it so that they are not:
 
 | The program | Right | It said, before |
 |---|---|---|
@@ -484,6 +484,7 @@ The rule, on virtax 0.1.21. On one server: `prove.sh machines ./programs.sh`, 80
 | With processes for machines: `merge.sh`, `holes.sh` and `lost.sh` | 150, 134 and 14 right | 150, 154 and 14 right |
 | The twelve programs that others wrote, with every loop forced | right, 12,635 loops merged | right, 12,638 merged |
 | 2,000 programs made by chance, on two, three and five copies | | 6,000 of 6,000 runs right, 19,530 loops merged |
+| 2,000 more, on ARM, after they had learnt a few more kinds of loops | | 6,000 of 6,000 runs right, 18,382 loops merged |
 
 SIXSERVERS
 
