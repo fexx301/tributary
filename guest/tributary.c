@@ -133,7 +133,8 @@ static struct sockaddr_in original;
 static int door = -1, regions, round_number;
 static Copy *heard;                     // in the original, while it folds a reduction
 static char boot[37];
-static int asked, sets;         // the program knows how many threads there are: from a call, or it set the number itself
+static int asked, sets;         // the program knows how many threads there are: ASKED by a call, or it set the number itself, or READ it
+enum { ASKED = 1, READ = 2 };   // in the environment. That it may only have looked whether it is there, as G'MIC does
 extern void omp_set_num_threads(int), omp_get_schedule(int *, int *), omp_set_schedule(int, int);
 static __thread int pushed, bound;               // a num_threads or proc_bind clause the program gave for its next region
 
@@ -404,7 +405,7 @@ static double trial(void *loc, Micro *f, void **a) { // ms, or -REFUSED, or -UNK
 		if (poll(&wait, 1, 1000) == 0) ms = 1e9; // it takes longer than that for a few iterations
 		else if (read(way[0], said, sizeof said) == sizeof said) {
 			ms = said[0] / (pushed ? pushed : REAL(omp_get_max_threads)());
-			asked |= said[1] != 0;
+			asked |= (int)said[1];
 		}
 		kill(child, SIGKILL);
 		waitpid(child, &end, __WALL);
@@ -463,7 +464,7 @@ static _Noreturn void be_a_copy(const Region *r) { // from the moment it wakes t
 	double most = 20 + expected / copies / 50; // no more than a fiftieth of the time, for that
 	int each = before_loop * PIECES < most ? PIECES : before_loop < most ? most / before_loop : 1;
 	// To the program each piece is one thread more. It cannot tell, unless it knows how many there should be
-	in_pieces = static_loops == 1 && !other_loops && !folds && !asked && !pushed;
+	in_pieces = static_loops == 1 && !other_loops && !folds && !(asked & ASKED) && !pushed;
 	gone_n = 0;
 	pieces_wanted = (uint64_t)each * copies * (pushed ? pushed : REAL(omp_get_max_threads)());
 	if (pushed) REAL(__kmpc_push_num_threads)(r->loc, REAL(__kmpc_global_thread_num)(r->loc), pushed);

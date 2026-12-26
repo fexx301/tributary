@@ -40,7 +40,7 @@ static int team(void) { return pushed ? pushed : REAL(omp_get_max_threads)(); }
 // chunks it can work out which of them come to one thread, and more threads would each get others
 static int in_chunks;
 static void asks(void) {
-	asked = 1;
+	asked |= ASKED;
 	if (number >= 0 && (in_pieces || in_chunks) && !rehearsing) tell("a loop that asks how many threads there are");
 }
 extern int omp_get_num_procs(void), omp_get_thread_limit(void);
@@ -48,7 +48,13 @@ int omp_get_max_threads(void) { if (PROGRAMS()) asks(); return REAL(omp_get_max_
 int omp_get_num_procs(void) { if (PROGRAMS()) asks(); return REAL(omp_get_num_procs)(); }
 int omp_get_thread_limit(void) { if (PROGRAMS()) asks(); return REAL(omp_get_thread_limit)(); }
 void omp_set_num_threads(int n) { if (PROGRAMS()) asks(), sets = 1; REAL(omp_set_num_threads)(n); }
-char *getenv(const char *name) { if (!strcmp(name, "OMP_NUM_THREADS") && (!started || PROGRAMS())) asks(); return REAL(getenv)(name); }
+char *getenv(const char *name) {
+	if (!strcmp(name, "OMP_NUM_THREADS") && (!started || PROGRAMS())) {
+		asked |= READ;
+		if (number >= 0 && in_chunks) tell("a loop that asks how many threads there are");
+	}
+	return REAL(getenv)(name);
+}
 int omp_get_num_threads(void) { if (PROGRAMS()) asks(); return (empty() || trying) && PROGRAMS() ? team() : REAL(omp_get_num_threads)(); }
 int omp_get_team_size(int level) {
 	if (PROGRAMS()) asks();
