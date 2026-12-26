@@ -23,6 +23,7 @@ static int look(struct dl_phdr_info *info, size_t size, void *unused) { // each 
 		if (is_runtime) {
 			if (!(p->p_flags & PF_X)) continue;
 			if (!strncmp(name, "libc.so", 7)) libc = (Range){(char *)from, (char *)to};
+			if ((char *)look >= (char *)from && (char *)look < (char *)to) self = (Range){(char *)from, (char *)to};
 			if (runtimes == RUNTIMES)
 				off = "it is run by more than the library knows";
 			else

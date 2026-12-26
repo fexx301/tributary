@@ -5,6 +5,7 @@ static uint8_t *written[TRACKED]; // a byte for each page of each tracked range
 static Range tracked[TRACKED];
 static int tracking;
 static struct sigaction before;
+static size_t closed; // so much of what it allocated itself is not to change any more, nor is anything else that is watched: see close_up()
 
 // Opens the page that is written, and more behind it the longer the run of written pages before it is, up to 1 MiB: a fault
 // costs more than a page sent for nothing, which changes nothing in the merge. Linux gives a process 65530 separate pieces of
@@ -17,6 +18,10 @@ static void fault(int sig, siginfo_t *info, void *context) {
 #else
 	char *by = (char *)((ucontext_t *)context)->uc_mcontext.pc;
 #endif
+	if (closed) { // this library may note in a freed block which one is next
+		if (!within(by, &self, 1)) tell("a region that writes after its reduction");
+		if (at >= own_from && at < own_from + closed) { sys(SYS_mprotect, (long)at & ~(PAGE - 1l), PAGE, PROT_READ | PROT_WRITE, 0, 0, 0); return; }
+	}
 	for (int i = 0; i < tracking; i++) if (at >= tracked[i].from && at < tracked[i].to) {
 		int is_atomic = 0; // in assembly that no table tells of, there is no breakpoint on it
 		if (!within(by, runtime, runtimes) && !within(by, &cxx, 1) && instruction((uint8_t *)by, &is_atomic, NULL) && is_atomic && noted((uint8_t *)by) < 0) tell(by_others);
@@ -47,6 +52,15 @@ static void track(void) {
 		if (!written[i] || syscall(SYS_mprotect, tracked[i].from, tracked[i].to - tracked[i].from, PROT_READ))
 			tell("memory it cannot watch");
 	}
+}
+
+// The original folds what the copy's loops add up to, and finds it as it is at the end of the region. But before that the copy's threads throw
+// away their private variables, of which the reduction is one, and what a destructor may do to what it holds nobody knows
+static void close_up(void) {
+	const size_t all = UP(ARENA + part * PART + used[part] - own_from);
+	for (int i = 0; i < tracking; i++) if (syscall(SYS_mprotect, tracked[i].from, tracked[i].to - tracked[i].from, PROT_READ)) tell("memory it cannot watch");
+	if (all && syscall(SYS_mprotect, own_from, all, PROT_READ)) tell("memory it cannot watch");
+	__atomic_store_n(&closed, all ? all : 1, __ATOMIC_RELEASE);
 }
 
 /* In a copy: what it says, and that it does nothing else. */
@@ -80,9 +94,7 @@ static int shut_in(void) {
 	static const int let_out[] = {SYS_write, SYS_writev, SYS_lseek, SYS_fstat, SYS_newfstatat, SYS_ioctl};
 	enum { N = sizeof let / sizeof *let, M = sizeof let_out / sizeof *let_out };
 	struct sock_filter f[2 * N + 2 * M + 20]; int n = 0;
-	Range own = {0};
-	for (int i = 0; i < runtimes; i++) if (within((char *)shut_in, &runtime[i], 1)) own = runtime[i];
-	uint64_t from = (uintptr_t)own.from, to = (uintptr_t)own.to;
+	uint64_t from = (uintptr_t)self.from, to = (uintptr_t)self.to;
 	if (!from || from >> 32 != to >> 32) return 0;
 #define DO(...) f[n++] = (struct sock_filter)__VA_ARGS__
 #define LOAD(field) DO(BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, field)))
@@ -197,6 +209,7 @@ static _Noreturn void tell(const char *refused) { // sends what this copy did, o
 	if (!refused) {
 		hello.used = (used[part] + 7) & ~7ul;
 		hello.gone = gone_n < GONE ? gone_n : GONE;
+		hello.late = reduction && late < hello.gone ? late : hello.gone;
 		hello.worked = now() - began - waited;
 		EACH((hello.chunks++, hello.bytes += q - p))
 		NEW((hello.chunks++, hello.bytes += q - p))

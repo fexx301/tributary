@@ -101,7 +101,8 @@ void *calloc(size_t a, size_t b) {
 }
 // What a copy frees of the original's: that frees it when it has merged
 enum { GONE = 1 << 20 }; // shortcut: a copy that frees more in one region leaves the rest allocated
-static void *gone[GONE]; static uint64_t gone_n;
+static void *gone[GONE]; static uint64_t gone_n, late; // late: how many before its reduction
+static __thread int reduced; // in a copy, on the thread that has what its loops add up to, once it has
 static void blank_out(void *p, size_t least) { // gives back the whole pages in a freed block, if there are so many bytes of them
 	size_t room; size_class(((size_t *)p)[-1], &room);
 	char *from = (char *)UP((uintptr_t)p), *to = (char *)(((uintptr_t)p + room) & ~(uintptr_t)(PAGE - 1));
@@ -118,8 +119,9 @@ static void give_back(void) { // all pages in freed blocks: a point would keep t
 }
 static void let_go(void *p) {
 	size_t size = ((size_t *)p)[-1], room; int was = errno, c = size_class(size, &room);
-	// A copy uses again only what it allocated itself: all else the original still has
-	if (number >= 0 && !((char *)p >= own_from && (char *)p < ARENA + (part + 1) * PART)) {
+	// A copy uses again only what it allocated itself: all else the original still has. And what is thrown away after a reduction may be a
+	// part of it, the elements of a vector say, which the original has yet to read
+	if (number >= 0 && (reduced || !((char *)p >= own_from && (char *)p < ARENA + (part + 1) * PART))) {
 		uint64_t n = __atomic_fetch_add(&gone_n, 1, __ATOMIC_RELAXED);
 		if (n < GONE) gone[n] = p;
 		return;

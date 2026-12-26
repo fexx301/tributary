@@ -137,6 +137,14 @@ static void met_chunks(int kind) { // chunk n is for thread n modulo the number 
 LOOPS(4, int32_t, int32_t) LOOPS(4u, uint32_t, int32_t) LOOPS(8, int64_t, int64_t) LOOPS(8u, uint64_t, int64_t)
 
 typedef void Fold(void *, void *);
+static uint64_t content(const Copy *c) { // of the blocks it freed after its reduction
+	uint64_t h = 0;
+	for (uint64_t i = c->hello.late; i < c->hello.gone; i++) {
+		const size_t *block = freed_by(c, i);
+		if (mine((void *)block)) for (size_t k = 0; k < (block[-1] + 7) / 8; k++) h = (h ^ block[k]) * 0x9e3779b97f4a7c15;
+	}
+	return h;
+}
 __attribute__((noinline)) static int32_t reduce(int32_t got, int32_t n, void *data, Fold *fold) {
 	void **ours = data;
 	if (phantom) {
@@ -145,7 +153,9 @@ __attribute__((noinline)) static int32_t reduce(int32_t got, int32_t n, void *da
 			for (uint64_t at = 0;; p += sizeof k + k.size) { memcpy(&k, p, sizeof k); if (++at == heard[i].hello.chunks) break; }
 			char *kept = __libc_malloc(k.size);
 			memcpy(kept, k.at, k.size); memcpy(k.at, p + sizeof k, k.size);
+			const uint64_t was = content(&heard[i]);
 			fold(ours, heard[i].values);
+			heard[i].taken = memcmp(k.at, p + sizeof k, k.size) || content(&heard[i]) != was;
 			memcpy(k.at, kept, k.size);
 			__libc_free(kept);
 		}
@@ -173,6 +183,8 @@ __attribute__((noinline)) static int32_t reduce(int32_t got, int32_t n, void *da
 	reduction = __libc_malloc(size);
 	memcpy(reduction, at, size);
 	memcpy(values, ours, n * sizeof *values);
+	close_up();
+	late = gone_n; reduced = 1;
 	return got;
 }
 extern void __kmpc_end_reduce_nowait(void *, int32_t, void *);

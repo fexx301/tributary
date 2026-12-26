@@ -13,6 +13,11 @@
 
 static size_t size_of(const Hello *h) { return h->bytes + h->chunks * sizeof(Chunk) + h->gone * sizeof(void *) + h->said; } // last: what it freed, and what it said
 
+static void *freed_by(const Copy *c, uint64_t i) {
+	void *block; memcpy(&block, c->data + size_of(&c->hello) - c->hello.said - (c->hello.gone - i) * sizeof block, sizeof block);
+	return block;
+}
+
 static void *hear(void *of) { // one copy's answer, each on a thread of its own
 	Copy *c = of;
 	int state = BROKE_OFF;
@@ -135,6 +140,9 @@ static const char *merge(Copy *from, size_t *pages, size_t *sent) { // says why 
 	size_t n = *pages = sort_out(from, piece);
 	const char *why = agree(piece, n);
 	if (!why) {
+		// Of what a copy allocated only a page here and there may be left. Linux would give each of them 2 MiB
+		for (int i = 0; i < copies; i++) if (from[i].hello.used > used[i + 1])
+			syscall(SYS_madvise, ARENA + (i + 1) * PART + UP(used[i + 1]), UP(from[i].hello.used) - UP(used[i + 1]), MADV_NOHUGEPAGE);
 		apply(piece, n);
 		for (int i = 0; i < copies; i++) if (from[i].hello.used > used[i + 1]) used[i + 1] = from[i].hello.used;
 	}

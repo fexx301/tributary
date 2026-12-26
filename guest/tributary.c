@@ -90,7 +90,7 @@ typedef void Micro(int32_t *, int32_t *, ...);
 enum { ANSWERS, LIVES, WANTS }; // what a copy calls the original for
 typedef struct {
 	uint32_t number, pid, refused, reductions, what, asked;
-	uint64_t secret, chunks, bytes, used, gone, said;
+	uint64_t secret, chunks, bytes, used, gone, late, said; // late: from which on it freed things after its reduction
 	double worked;
 	char who[104], why[64];
 } Hello;
@@ -102,6 +102,7 @@ typedef struct {
 	int state;             // the thread that hears its answer sets the last two
 	int pulse, tries;      // the connection it says it lives on, or -1; how often it was started
 	double started, last;  // when it was asked for, and the last sign of life
+	int taken;             // the fold changed what it holds, so some of that may be the program's now
 } Copy;
 typedef struct { char *from, *to; } Range;
 
@@ -110,8 +111,9 @@ static const char *off;                 // why the library leaves this program a
 static int number = -1, in_region, phantom, rehearsing, trying; // number: in a copy, its own
 static volatile int looped;
 static char *frame, *stack_top;         // the program's frames on the main thread's stack
-// Written data of the program and its libraries; the code of what runs it; of libc among that; of libstdc++; what the program mapped
-static Range image[IMAGES], runtime[RUNTIMES], libc, cxx, map[MAPS];
+// Written data of the program and its libraries; the code of what runs it; of libc and of this library among that; of libstdc++; what the
+// program mapped
+static Range image[IMAGES], runtime[RUNTIMES], libc, self, cxx, map[MAPS];
 static int images, runtimes, maps;
 static unsigned long long loaded;       // how many objects the loader had loaded by then
 static char *early[EARLY]; static int earlies, started; // who allocated before this library started
@@ -559,10 +561,11 @@ static void pass_on(const Copy *c) { // what a copy said on standard error
 	}
 }
 
-static void free_theirs(const Copy *c) { // what of the original's a copy freed
-	const char *p = c->data + size_of(&c->hello) - c->hello.said - c->hello.gone * sizeof(void *);
-	for (uint64_t i = 0; i < c->hello.gone; i++) {
-		void *block; memcpy(&block, p + i * sizeof block, sizeof block);
+// What a copy freed of the original's, and of its own after its reduction. Shortcut: if the fold took something out of that, such as the nodes
+// of a list, all of it stays allocated: which of it the program has now, nobody can say
+static void free_theirs(const Copy *c) {
+	for (uint64_t i = 0; i < (c->taken ? c->hello.late : c->hello.gone); i++) {
+		void *block = freed_by(c, i);
 		if (mine(block)) let_go(block);
 	}
 }
