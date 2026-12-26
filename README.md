@@ -32,6 +32,8 @@
 
 Preload [one library](guest/tributary.c) and run [one service on each host](host/service.mjs). Both the program and virtax stay unchanged.
 
+**We tried hard to make it wrong.** [67 programs written for that, and 1,600 made by chance](#we-attacked-it): none of their 4,934 runs is wrong now. Before the last repair, 303 of the first 600 random ones were.
+
 ## Six servers
 
 | G'MIC 4.1.2 in the film | What happened | Start to finish |
