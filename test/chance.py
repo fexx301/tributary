@@ -4,7 +4,10 @@
 import random, sys
 
 HEAD = '''#define _GNU_SOURCE
+#include <complex.h>
+#include <malloc.h>
 #include <omp.h>
+#include <setjmp.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -19,6 +22,11 @@ typedef struct Node { struct Node *next; long v; } Node;
 typedef struct { atomic_int held; atomic_flag flag; long seat[2]; } Pair;
 typedef struct { char a[3]; short b; unsigned c : 5, d : 11; } Small;
 #pragma omp declare reduction(widest : long : omp_out = omp_out > omp_in ? omp_out : omp_in) initializer(omp_priv = -1)
+static void part(long *a, int n, int by) { // a loop for whoever calls it, from inside a region
+#pragma omp for nowait
+	for (int i = n - 1; i >= 0; i--) a[i] = a[i] %% 20011 + by;
+}
+static long dig(jmp_buf up, long n) { long here[8]; for (int i = 0; i < 8; i++) here[i] = n + i; if (n > 40) longjmp(up, 1 + here[n %% 8] %% 7); return dig(up, n + 9) + here[3]; }
 static void deep(int depth, long *all) { // a region some frames down, that writes to one of them
 	long own[64] = {0};
 	if (depth) { deep(depth - 1, own); for (int i = 0; i < 64; i++) all[i] += own[i] * 3 + depth; return; }
@@ -97,6 +105,13 @@ def program(number):
             f'{{ long all[64] = {{0}}; deep({c % 5}, all); for (int i = 0; i < 64; i++) sum = sum * 31 + all[i]; }}',
             f'{{ time_t day = {c} * 86400L; struct tm *is = gmtime(&day);\n{p}\n{each} if (i == N / 2) is->tm_yday += A[i] % 100;\nsum = sum * 31 + is->tm_yday; }}',
             f'{{ omp_set_schedule(omp_sched_{r.choice(["static", "dynamic", "guided"])}, {c});\n#pragma omp parallel for schedule(runtime)\n{each} A[i] += i % {c}; }}',
+            f'#pragma omp parallel\n{{ part(A, N, {c}); }}',
+            f'#pragma omp parallel\n{{ long *own = malloc(sizeof *own * 3000);\n#pragma omp for nowait {s}\n{each} {{ for (int k = 0; k < 40; k++) own[k * 70] = A[i] * k % {c * 101}; for (int k = 1; k < 40; k++) B[i] += own[k * 70]; }}\nfree(own); }}',
+            f'{{ double complex z = 0; float least = 1e30f; int all = 1, any = 0;\n{p} reduction(+ : z) reduction(min : least) reduction(&& : all) reduction(|| : any)\n{each} {{ z += A[i] % 64 + (i % {c}) * I; if (A[i] % 1000 * 0.5f < least) least = A[i] % 1000 * 0.5f; all = all && A[i] >= 0; any = any || A[i] % 5003 == {c}; }}\nsum = sum * 31 + (long)creal(z) + (long)cimag(z) * 3 + (long)(least * 2) + all * 5 + any; }}',
+            f'{{ void *m[N]; memset(m, 0, sizeof m);\n{p}\n{each} {{ size_t n = 1 + (unsigned long)A[i] % 5000; if (i % 3) {{ if (posix_memalign(&m[i], 64 << i % 7, n)) abort(); }} else m[i] = memalign(32, n); memset(m[i], i, n); }}\n{each} {{ size_t n = 1 + (unsigned long)A[i] % 5000; unsigned char *b = m[i]; sum = sum * 31 + b[0] + b[n / 2] + b[n - 1]; }}\n{p}\n{each} free(m[i]); }}',
+            f'{p}\n{each} {{ jmp_buf up; int back = setjmp(up); if (back) A[i] += back; else A[i] += dig(up, A[i] % 30); }}',
+            f'{p}\n{each} {{ char t[80], *end; snprintf(t, 80, "%.17g;%ld", B[i] / {c}, A[i]); double d = strtod(t, &end); B[i] += d; A[i] ^= strtol(end + 1, NULL, 10) % 255; }}',
+            f'#pragma omp parallel for collapse(3) {s}\nfor (int i = 5; i >= 0; i--) for (unsigned char j = 0; j < 7; j++) for (long k = 40; k > 0; k -= 9) A[i * 40 + j * 5 + k / 9] += i * j + k * {c};',
             f'{{ long k = {c}; int was[8] = {{1, 2, 3, 4}};\n#pragma omp parallel for {f} firstprivate(was) lastprivate(k) if(N > {r.choice([1, 1000])})\nfor (unsigned long i = 0; i < N; i += 2) {{ was[i % 8]++; k = i + was[7] * 0; A[i] -= {c}; }} sum = sum * 31 + k; }}']))
     return HEAD % n + ''.join('\t' + line + '\n' for loop in loops for line in loop.split('\n')).replace('\t#', '#') + TAIL
 
@@ -106,7 +121,9 @@ CPP = '''#include <algorithm>
 #include <functional>
 #include <map>
 #include <memory>
+#include <memory_resource>
 #include <mutex>
+#include <regex>
 #include <set>
 #include <sstream>
 #include <stdexcept>
@@ -119,6 +136,23 @@ struct Box : Shape { long a; explicit Box(long a) : a(a) {} long size() const ov
 struct Ball : Shape { std::string of; explicit Ball(long a) : of(std::to_string(a)) {} long size() const override { return of.size() * 7 + id; } };
 #pragma omp declare reduction(join : std::vector<long> : omp_out.insert(omp_out.end(), omp_in.begin(), omp_in.end()))
 #pragma omp declare reduction(join : std::map<long, long> : [](auto &to, auto &from) { for (auto &[k, v] : from) to[k] += v; }(omp_out, omp_in))
+struct Grid { // regions in methods, which reach everything by this
+	std::vector<double> of; double *raw = nullptr; explicit Grid(int n) : of(n) {} ~Grid() { delete[] raw; }
+	template <class F> void each(F f) {
+#pragma omp parallel for
+		for (size_t i = 0; i < of.size(); i++) of[i] = f(i, of[i]);
+	}
+	double total() const { double t = 0;
+#pragma omp parallel for schedule(static) reduction(+ : t)
+		for (size_t i = 0; i < of.size(); i++) t += of[i]; // whole numbers, so that no order rounds differently
+		return t; }
+	void fresh() { delete[] raw; raw = new double[of.size()];
+#pragma omp parallel for
+		for (size_t i = 0; i < of.size(); i++) raw[i] = of[i] + 1;
+#pragma omp parallel for
+		for (size_t i = 0; i < of.size(); i++) of[i] += raw[(i * 7) %% of.size()]; }
+};
+struct Log { std::string of; Log() = default; Log(const Log &o) : of(o.of + "+") {} Log &operator=(const Log &o) { of = o.of + "="; return *this; } };
 static long h(const std::string &s) { long n = 0; for (unsigned char c : s) n = n * 31 + c; return n; }
 int main() {
 	std::vector<long> a(N); std::vector<std::string> s(N); std::vector<std::vector<int>> v(N); std::vector<std::shared_ptr<Shape>> p(N); std::vector<std::unique_ptr<Shape>> u(N);
@@ -150,6 +184,13 @@ def program_cpp(number):
             f'{{ std::atomic<long> all{{0}};\n{p}\n{each} all += a[i] % {c * 5};\nsum = sum * 31 + all; }}',
             f'{{ std::function<long(long)> f = [&](long x) {{ return x * {c} + a[0]; }};\n{p}\nfor (int i = 1; i < N; i++) a[i] = f(a[i]) % 100003; }}',
             f'{{ std::vector<std::unordered_map<std::string, long>> t(N / 50);\n{p}\nfor (int i = 0; i < N / 50; i++) for (int k = 0; k < 50; k++) t[i][std::to_string(a[i * 50 + k] % {c * 3})] += k;\nfor (auto &x : t) {{ long n = 0; for (auto &[k, y] : x) n += h(k) * y; sum = sum * 31 + n; }} }}',
+            f'{{ Grid g(N); g.each([&](size_t i, double) {{ return double(a[i] % {c * 100}); }}); g.fresh(); g.each([](size_t i, double x) {{ return x + i % {c}; }}); sum = sum * 31 + (long)g.total(); }}',
+            f'{{ Log first, last; first.of = "from"; std::vector<int> scratch({c});\n#pragma omp parallel for schedule(static) firstprivate(first, scratch) lastprivate(last)\n{each} {{ scratch[i % {c}] = i; last.of = first.of.substr(0, 4) + std::to_string(i + scratch[i % {c}]); s[i] = last.of; }}\nsum = sum * 31 + h(last.of); }}',
+            f'#pragma omp parallel\n{{ std::vector<long> own; std::string text;\n#pragma omp for nowait schedule(dynamic, 4)\n{each} {{ own.assign(i % 300, i); text.clear(); for (long x : own) text += char(65 + x % 26); a[i] += h(text) % 1009; }} }}',
+            f'{p}\n{each} try {{ try {{ if (i % {c}) throw i; a[i] ^= 1; }} catch (int x) {{ if (x % 2) throw; std::throw_with_nested(std::logic_error("odd " + std::to_string(x))); }} }} catch (int x) {{ a[i] += x; }} catch (const std::exception &e) {{ s[i] = e.what(); try {{ std::rethrow_if_nested(e); }} catch (int x) {{ a[i] -= x; }} }}',
+            f'{{ const std::regex two("([0-9])([0-9])");\n{p}\nfor (int i = 0; i < 200; i++) s[i] = std::regex_replace(std::to_string(a[i]), two, "$2-$1"); }}',
+            f'{p}\n{each} {{ std::byte room[512]; std::pmr::monotonic_buffer_resource pool(room, sizeof room); std::pmr::vector<long> own(&pool); for (int k = 0; k < i % 100; k++) own.push_back(a[i] + k); for (long x : own) a[i] = (a[i] + x) % 100003; }}',
+            f'{{ struct alignas(128) Wide {{ long x[16]; }}; std::vector<Wide> w(N / 16 + 1); std::vector<bool> odd(N);\n{p}\nfor (int i = 0; i < N / 16; i++) for (int k = 0; k < 16; k++) w[i].x[k] = a[i * 16 + k] * {c};\n#pragma omp parallel for schedule(static, 64)\n{each} odd[i] = a[i] % 2;\nfor (auto &x : w) for (long y : x.x) sum = sum * 31 + y; for (bool x : odd) sum = sum * 31 + x; }}',
             f'{{ static long table[256]; static std::atomic<int> once{{0}};\n{p}\n{each} {{ static const std::string name = "made once"; a[i] += name.size() + table[i % 256]; }} }}']))
     return CPP % n + ''.join('\t' + line + '\n' for loop in loops for line in loop.split('\n')).replace('\t#', '#') + CPP_TAIL
 
