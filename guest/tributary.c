@@ -20,20 +20,24 @@
 // The rule for everything else: what the library cannot vouch for runs at home. A copy first rehearses its region on one
 // thread with no iterations, and answers only if that wrote nothing: so all a region does is in its loops. It works under a
 // filter that lets through the system calls of a computation and no other, so no file, socket or process is touched. Locks,
-// barriers, single and master parts, tasks, regions in regions and the like are refused as they are met, and a program with
-// threads of its own, thread-local variables or shared mappings is left alone from the start.
+// barriers, single and master parts, tasks, regions in regions and the like are refused as they are met, and so is each atomic
+// of the program's own code, since a lock can be made of one. A program with threads of its own, thread-local variables or shared
+// mappings is left alone from the start.
 //
 // Not seen:
-//   - a lock that the program makes itself, of C++'s atomics say, under which an iteration goes by what others did, if it lies on
-//     the stack of main, or in a page that the loop has written to before. Elsewhere it is met at its first use, and OpenMP's own
-//     atomics by their flushes. Those without a flush promise no order, and what the merge gives is one that they allow
-//   - a number of more than 8 bytes that is changed by atomics
-//   - what a region writes into libc's own variables, as through the pointer that gmtime returns
+//   - how many threads had something to do, if a program counts them: two copies of four threads are eight, and each piece of a
+//     loop that is dealt out is one more. Where a thread's share follows from their number, as in loops in chunks, a program that
+//     knows the number stays at home
 //   - a program that is right only with OMP_NUM_THREADS=1, where an iteration can go on from the one before. OpenMP programs
 //     are to be right with any number of threads
-//   - a program that learns how many threads there are from the environment itself, not from OpenMP: each piece of a loop
-//     that is dealt out is to it one thread more
+//   - a number of 16 bytes changed by an atomic that is a plain instruction, as a compiler may make for a processor with AVX.
+//     Those of libatomic are refused
+//   - an atomic in assembly that says nothing of itself in the table of functions, if it changes the stack of main, or a page
+//     that the loop has written to before
+//   - what libc keeps for itself from one call to the next, unless refused.h has the call
 //   - what else runs on the machine, for the moment between a copy's waking and its stopping all that
+// An iteration that waits for one of another copy, by plain loads and without a pause or yield, does so until TRIBUTARY_LIMIT.
+// Then the region runs here.
 // A sum of floating-point numbers is folded in the order of the copies, which may round differently from libomp's order, as
 // that may from run to run.
 //
@@ -44,6 +48,7 @@
 // To read it: __kmpc_fork_call, near the end of this file, is what happens at a region from start to end. merge.h comes next:
 // it is what all the rest is there for. Then
 //   copy.h     how a copy finds which pages it wrote, and is kept from doing anything else
+//   atomics.h  where the program's atomics are, and how a copy stops at one
 //   deal.h     how the iterations are dealt out, so that a lost copy's are done again and none twice
 //   loops.h    what a loop is told in a copy, and how a reduction is folded
 //   memory.h   the program's malloc and mmap, so that what copies allocate never overlaps

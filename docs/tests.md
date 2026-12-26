@@ -327,11 +327,29 @@ A reading on 26 December 2026 went for what the head of the library had listed a
 - **OpenMP itself is not always right:** a dynamic loop with `lastprivate` gave a wrong last value in 111 of 20,000 loops, with libomp 21 on ARM and without this library. So no program of these has one.
 - **It costs something:** a loop that takes and drops C++'s shared pointers stays at home on ARM, where each of their atomics tells what was there before, and so may one that matches regular expressions, for which libc keeps notes in the program's memory.
 
-What is left is said at the head of the [library](../guest/tributary.c). The most likely to be met is a program whose answer depends on the number of threads: two copies of four threads are eight, and a loop in pieces is more.
+Later that day a second reading looked for what the first had left. It had 27 more programs, each of them right by the rules of C and OpenMP, and 14 got a wrong answer. The programs made by chance were taught C++, locks of their own and more, and found a mistake that no reading had: 214 of their first 600 runs were wrong with the library of that morning. Programs 68 to 77 keep it so that they are not:
 
-There are now 150 merge runs, 134 of 67 programs, and 14 of what copies die of, or must not.
+| The program | Right | It said, before |
+|---|---|---|
+| [Locks of six kinds](../test/holes/68-locks-of-every-kind.c), on the stack of `main`, and in a page that the loop has written to | 32 seats taken, each time | 32 to 60 |
+| [Each says that it is there, and then looks for its neighbour](../test/holes/69-fences.c), with a fence in between | 0 pairs in which neither saw the other | 11 to 24 |
+| [Works out which iterations of a loop in chunks are its thread's](../test/holes/71-chunks-it-counts-on.c), from the number of threads | 0 wrong | 60 of 64 |
+| [Sets the number of threads to one by a call](../test/holes/72-one-thread-by-a-call.c), and goes on from the iteration before | 64 | 5 to 32 |
+| [Goes on with a page that the kernel refused to protect](../test/holes/73-memory-calls-that-fail.c) | 64 | 0 |
+| [Changes what `gmtime` returned](../test/holes/74-calendar.c) | the year 99 | 70 |
+| [Collects in a vector](../test/holes/77-collected-in-a-vector.cpp), by a reduction | 6667 numbers, and their sum | A crash |
 
-What it still does not see is in the head of [guest/tributary.c](../guest/tributary.c): mainly a lock of the program's own that lies on the stack of `main`, or in a page that the loop had written to before. A sum of floating-point numbers may round differently, as it may from one plain OpenMP run to the next.
+- **A breakpoint on every atomic.** A lock of the program's own was met only if its first use was also the first write to a page. Now a copy has a breakpoint in the place of each atomic, each fence and each pause in the program's code, wherever that may write. A loop that comes to one stays at home. So in a copy no such lock can even be taken.
+- **For that the library reads machine code,** as a breakpoint in the middle of an instruction would make another one of it. [test/instructions.sh](../test/instructions.sh) holds its reading against that of `objdump`. READER A function with something in it that no program has an instruction for may not be called in a copy at all.
+- **C++'s shared pointers still pass** on x86-64. The first stop at each place is looked at: if what it changes is how many own an object, the breakpoint goes.
+- **After a reduction nothing may change in a copy.** Each thread throws its part of the vector away at the end of the region, and the copy sent it only then. Now its memory is closed once it has its reduction, and the original frees what the fold did not take. A vector, a list, a map or a long text comes through that. One that is changed as it is thrown away stays at home.
+- **Programs that others wrote to test an OpenMP.** [test/suites.sh](../test/suites.sh) runs those of LLVM, and those of the OpenMP Validation and Verification suite, alone and on copies. SUITES The library of that morning gets them right too, so they would have found nothing of this. But they hold it to what ordinary programs do.
+- **It costs something.** A loop with an atomic stays at home even if no two copies would touch the same number, and so does a loop in chunks if the program knows how many threads there are. The twelve programs that others wrote lose nothing by it: 12,638 of their loops are merged, and it was 12,635 before.
+- **Not ours:** Clang 21 gets the reduction of an array wrong in a `dynamic` loop at `-O2`, on one thread and without this library. That is [known](https://github.com/llvm/llvm-project/issues/200032). One of LLVM's own programs aborts in one run of five, inside libomp.
+
+There are now 150 merge runs, 154 of 77 programs, and 14 of what copies die of, or must not.
+
+What it still does not see is in the head of [guest/tributary.c](../guest/tributary.c). The most likely to be met is a program whose answer depends on how many threads had something to do: two copies of four threads are eight, and a loop in pieces is more. A sum of floating-point numbers may round differently, as it may from one plain OpenMP run to the next.
 
 ## When a server dies
 
@@ -435,6 +453,26 @@ All this ran at commit `6a1ad9b`. After it only the linking of the library chang
 Written on 26 December 2026, in the morning, before its servers were made. The film, and the times on six servers, are from the day before the blind spots were closed. The library does more at each loop since then, and only three servers have seen that so far.
 
 The rule, on six servers as in the [fourteenth test](#fourteenth-test-six-servers): every answer is the one that the program gives alone, and each time is held against the fastest that any of the six did it alone. RSBench, miniBUDE, XSBench and the photograph keep at least nine tenths of what they gained there, which was 5.0, 3.8, 3.6 and 3.5 times. Then the eight takes of the film once more: alone, on six, a helper's server made to reboot at three moments, and the program's own at three. The file is the same each time. With a helper gone it takes at most half as long as the fastest server alone, and with the program's own server gone it is still sooner than that server. At the end two servers go in a row. What it gives is written here either way.
+
+**Passed, all of it,** the same morning, with the library as it was at commit `f9cdfe9`. [The records](../results/2026-12-26-six-servers-again):
+
+| | The fastest of the six alone | Six | | In the fourteenth test |
+|---|---|---|---|---|
+| RSBench | 87.0 s | 17.1, 17.5 s | **5.1 times** | 5.0 times |
+| miniBUDE | 144.6 s | 37.1, 38.4 s | **3.9 times** | 3.8 times |
+| XSBench | 58.6 s | 14.3, 14.4 s | **4.1 times** | 3.6 times |
+| The photograph | 118.0 s | 33.3 s | **3.5 times** | 3.5 times |
+| It, with a helper's server made to reboot at three moments | | 37.4, 42.9, 47.7 s | The same file | |
+| It, with the program's own server made to | | 75.7, 78.3, 79.5 s | The same file | |
+| Two servers in a row, each time the program's own | | | The right checksum, on a third | |
+
+Hours later that library was found wrong in [a few more ways](#never-a-wrong-answer-without-a-word), none of which these programs meet. So all of it is done once more.
+
+## Eighteenth test: the library as it is handed in
+
+Written on 26 December 2026, at noon, before its servers were made. In a copy there is now a breakpoint on each atomic of the program, a copy's memory is closed after a reduction, and more. On x86-64 all that has run with processes in the place of machines only.
+
+The rule, on virtax 0.1.21. On one server: `prove.sh machines ./programs.sh`, 80 forced loops in quick turn, and, for the first time on real machines, 30 programs made by chance with every loop forced. Each prints what it prints alone. On six servers: all of the seventeenth test, with the same to keep. What it gives is written here either way.
 
 ## What a point costs
 

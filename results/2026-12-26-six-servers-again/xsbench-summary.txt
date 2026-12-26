@@ -1,0 +1,3 @@
+alone, fastest 61.413 s of 63.491 61.413
+6 servers (median 14.306 s of 14.306 14.420) are 4.29 times as fast
+checksums: all the same, run at home: 0

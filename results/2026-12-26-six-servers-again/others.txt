@@ -1,0 +1,8 @@
+rsbench alone 89.70 3ac3ad098b35484e 1 0 0
+rsbench 6 17.45 3ac3ad098b35484e 1 1 0
+rsbench alone 90.48 3ac3ad098b35484e 1 0 0
+rsbench 6 17.14 3ac3ad098b35484e 1 1 0
+minibude alone 146.75 4747cefa8ce999da 0 0 0
+minibude 6 38.40 4747cefa8ce999da 0 6 0
+minibude alone 147.25 4747cefa8ce999da 0 0 0
+minibude 6 37.14 4747cefa8ce999da 0 6 0

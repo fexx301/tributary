@@ -1,0 +1,5 @@
+The seventeenth test, 26 December 2026, 10:49 to 11:40 (UTC+1)
+
+Tributary at commit f9cdfe9, virtax 0.1.21. Google Cloud: six n2-standard-4 with 4 processors each, and one more for the pool, on two NVMe disks. A copy on each of the six.
+film-summary.txt: gmic earthrise.ppm denoise 10,45,7,15,1,0 round o clean.png, with noise made for this run. alone, six: without a reboot. cut-1 to cut-3: a helper's server is made to reboot. own-1 to own-3: the program's own.
+twice.txt: two servers go in a row, each time the one that the program is on.
