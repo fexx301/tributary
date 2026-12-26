@@ -15,7 +15,7 @@ ask() { ssh -n "ubuntu@$first" "$@"; }
 if [ -z "${KEEP:-}" ]; then
   echo "== images"
   images "$registry"
-  clang -O2 -Wall -fPIC -shared -o build/tributary.so guest/tributary.c -ldl -lpthread
+  clang -O2 -Wall -fPIC -shared -static-libgcc -o build/tributary.so guest/tributary.c -ldl -lpthread
   MARCH=${MARCH:-native} ./test/xsbench.sh; MARCH=${MARCH:-native} ./test/smallpt.sh; clang -O2 -march="${MARCH:-native}" -fopenmp test/gigabyte.c -o build/gigabyte.bin; MARCH=${MARCH:-native} ./test/gmic.sh; ./test/earthrise.sh
   mkdir -p build/lib; for l in $(ldd build/XSBench build/smallpt.bin build/gigabyte.bin build/gmic.bin | awk '$3 ~ /^\// {print $3}'); do cp -L "$l" build/lib/; done; cp -L "$(ldd build/XSBench | awk '$1 ~ /^\// {print $1}')" build/lib/loader
   printf 'FROM busybox:1.37-glibc\nCOPY lib /l\nCOPY XSBench smallpt.bin gigabyte.bin gmic.bin earthrise.ppm tributary.so /\n' | sudo docker build -q -t "$registry/xsbench:1" -f - build >/dev/null; sudo docker push -q "$registry/xsbench:1"

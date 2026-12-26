@@ -3,7 +3,7 @@
 # same checksum, and smallpt to write the same picture, byte for byte. Both have to have been merged, not run at home.
 cd "$(dirname "$0")" && . ./one-server.sh
 cd ..
-clang -O2 -Wall -fPIC -shared -o build/tributary.so guest/tributary.c -ldl -lpthread
+clang -O2 -Wall -fPIC -shared -static-libgcc -o build/tributary.so guest/tributary.c -ldl -lpthread
 MARCH=x86-64-v2 ./test/xsbench.sh; MARCH=x86-64-v2 ./test/smallpt.sh; clang -O2 -march=x86-64-v2 -fopenmp test/hundred.c -o build/hundred
 [ -n "${LOOPS:-}" ] || MARCH=x86-64-v2 ./test/gmic.sh
 mkdir -p build/lib; [ -x build/gmic.bin ] || cp build/hundred build/gmic.bin # loops.sh has no use for it

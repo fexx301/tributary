@@ -220,7 +220,7 @@ The other nine stayed on one server. For eight of them [the loops are too short]
 
 ## Use it on a cluster of yours
 
-1. Build the library where your program is built, and put it in the machine's image: `clang -O2 -fPIC -shared -o tributary.so guest/tributary.c -ldl -lpthread`
+1. Build the library where your program is built, and put it in the machine's image: `clang -O2 -fPIC -shared -static-libgcc -o tributary.so guest/tributary.c -ldl -lpthread`
 2. Add the host service to `cluster.toml` and run `virtax-install up`. Its image is `host/service.mjs`, `node_modules` and a `node` program; [lib.sh](lib.sh) builds it.
 
    ```toml

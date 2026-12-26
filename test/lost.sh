@@ -3,7 +3,7 @@
 # merge.sh. XSBench must print the checksum it prints alone (and end as it does: with 1, for a size that is not its own), and the region must have been merged, not run at home.
 set -euo pipefail
 cd "$(dirname "$0")/.."; mkdir -p build/t; cc=${CC:-clang}
-$cc -O2 -Wall -fPIC -shared -o build/tributary.so guest/tributary.c -ldl -lpthread
+$cc -O2 -Wall -fPIC -shared -static-libgcc -o build/tributary.so guest/tributary.c -ldl -lpthread
 [ -x build/XSBench ] || ./test/xsbench.sh
 work="build/XSBench -t 2 -m event -s small -G nuclide -l ${LOOKUPS:-3000000}"
 sum() { sed -n 's/^Verification checksum: *\([0-9]*\).*/\1/p' "$1"; }

@@ -3,7 +3,7 @@
 # tributary.so, merged or run at home. Built and run as merge.sh does.
 set -euo pipefail
 cd "$(dirname "$0")/.."; mkdir -p build/h; cc=${CC:-clang}; here=$PWD
-$cc -O2 -Wall -fPIC -shared -o build/tributary.so guest/tributary.c -ldl -lpthread
+$cc -O2 -Wall -fPIC -shared -static-libgcc -o build/tributary.so guest/tributary.c -ldl -lpthread
 $cc++ -O2 -w -fPIC -shared -o build/h/libdlib.so test/holes/14-lib.cpp
 $cc -O2 -w -fPIC -shared -DLIB -o build/h/plug.so test/holes/15-dlopened-globals.c
 $cc -O2 -w -fPIC -shared -DLIB -o build/h/libcount.so test/holes/61-thread-of-a-library.c -lpthread

@@ -4,7 +4,8 @@
 # max races between threads, so it runs with one a copy. race, equal and max change one number from several copies: they have to be right, at home or if one copy got to do it all. clash is so slow that all take part, and has to be refused.
 set -euo pipefail
 cd "$(dirname "$0")/.."; mkdir -p build/t; cc=${CC:-clang}
-$cc -O2 -Wall -fPIC -shared -o build/tributary.so guest/tributary.c -ldl -lpthread
+$cc -O2 -Wall -fPIC -shared -static-libgcc -o build/tributary.so guest/tributary.c -ldl -lpthread
+! ldd build/tributary.so | grep -q libgcc_s || { echo "FAIL the library needs libgcc_s, which the image of a C program may not have"; exit 1; }
 $cc -O2 -w -fPIC -shared -o build/odd.so test/odd/odd.c -ldl # gives some copies other numbers of threads, for apart
 for p in test/*.c; do [ $p = test/clock.c ] || $cc -O2 -w -fopenmp "$p" -o "build/t/$(basename "$p" .c)" -lm; done
 for p in test/*.cpp; do $cc++ -O2 -w -fopenmp "$p" -o "build/t/$(basename "$p" .cpp)"; done
