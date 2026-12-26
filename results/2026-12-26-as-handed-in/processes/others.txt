@@ -1,0 +1,25 @@
+ok   comd, 2 copies: as alone with 6 threads; 9 lines; 1031 ms alone, 3964 with it; 133 : merged 
+ok   comd, 3 copies: as alone with 9 threads; 9 lines; 1031 ms alone, 3287 with it; 133 : merged 
+ok   ep, 2 copies: the same; 4 lines; 619 ms alone, 621 with it; 1 ran here: a reduction that others wait for 
+ok   ep, 3 copies: the same; 4 lines; 619 ms alone, 701 with it; 1 ran here: a reduction that others wait for 
+ok   fasttree, 2 copies: the same; 2 lines; 9967 ms alone, 40334 with it; 3696 ran here: a barrier inside a region 535 : merged 54 ran here: copies 46 ran here: a region inside a region 1 ran here: a critical section 
+ok   fasttree, 3 copies: the same; 2 lines; 9967 ms alone, 36642 with it; 3696 ran here: a barrier inside a region 529 : merged 60 ran here: copies 46 ran here: a region inside a region 1 ran here: a critical section 
+ok   hpcg, 2 copies: the same; 15 lines; 2096 ms alone, 42797 with it; 2748 : merged 8 ran here: a critical section 2 ran here: a barrier inside a region 1 ran here: a region with no loop to share out 
+ok   hpcg, 3 copies: the same; 15 lines; 2096 ms alone, 31645 with it; 2748 : merged 8 ran here: a critical section 2 ran here: a barrier inside a region 1 ran here: a region with no loop to share out 
+ok   lavamd, 2 copies: the same; 2 lines; 805 ms alone, 756 with it; 1 : merged 
+ok   lavamd, 3 copies: the same; 2 lines; 805 ms alone, 572 with it; 1 : merged 
+ok   llama2c, 2 copies: the same; 2 lines; 40 ms alone, 2865 with it; 144 : merged 101 ran here: copies 
+ok   llama2c, 3 copies: the same; 2 lines; 40 ms alone, 2405 with it; 204 : merged 41 ran here: copies 
+ok   lulesh, 2 copies: the same; 6 lines; 34 ms alone, 46692 with it; 2520 : merged 216 ran here: a barrier inside a region 132 ran here: a region that asks which thread it is on 78 ran here: a region with no loop to share out 
+ok   lulesh, 3 copies: the same; 6 lines; 34 ms alone, 30111 with it; 2520 : merged 216 ran here: a barrier inside a region 132 ran here: a region that asks which thread it is on 78 ran here: a region with no loop to share out 
+ok   minibude, 2 copies: the same; 11 lines; 620 ms alone, 649 with it; 7 : merged 
+ok   minibude, 3 copies: the same; 11 lines; 620 ms alone, 784 with it; 7 : merged 
+ok   rsbench, 2 copies: the same; 2 lines; 2319 ms alone, 1219 with it; 1 : merged 
+ok   rsbench, 3 copies: the same; 2 lines; 2319 ms alone, 886 with it; 1 : merged 
+ok   srad, 2 copies: the same; 2 lines; 260 ms alone, 4375 with it; 120 : merged 
+ok   srad, 3 copies: the same; 2 lines; 260 ms alone, 3459 with it; 120 : merged 
+ok   stream, 2 copies: the same; 2 lines; 1156 ms alone, 18065 with it; 82 : merged 1 ran here: an atomic or a wait, by which an iteration can go by others 1 ran here: a part for one thread 
+ok   stream, 3 copies: the same; 2 lines; 1156 ms alone, 15798 with it; 82 : merged 1 ran here: an atomic or a wait, by which an iteration can go by others 1 ran here: a part for one thread 
+ok   tinyraytracer, 2 copies: the same; 2 lines; 184 ms alone, 123 with it; 1 : merged 
+ok   tinyraytracer, 3 copies: the same; 2 lines; 184 ms alone, 133 with it; 1 : merged 
+rc 0

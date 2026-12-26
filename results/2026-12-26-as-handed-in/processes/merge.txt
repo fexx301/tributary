@@ -1,0 +1,183 @@
+ok   apart, 1 copies of 1 threads: 5 merged, 0 at home
+ok   apart, 1 copies of 4 threads: 5 merged, 0 at home
+ok   apart, 2 copies of 1 threads: 5 merged, 0 at home
+ok   apart, 2 copies of 4 threads: 5 merged, 0 at home
+ok   apart, 3 copies of 1 threads: 5 merged, 0 at home
+ok   apart, 3 copies of 4 threads: 5 merged, 0 at home
+ok   apart, 7 copies of 1 threads: 5 merged, 0 at home
+ok   apart, 7 copies of 4 threads: 5 merged, 0 at home
+ok   clash, 1 copies of 1 threads: 1 merged, 0 at home
+ok   clash, 1 copies of 4 threads: 1 merged, 0 at home
+ok   clash, 2 copies of 1 threads: 0 merged, 1 at home
+ok   clash, 2 copies of 4 threads: 0 merged, 1 at home
+ok   clash, 3 copies of 1 threads: 0 merged, 1 at home
+ok   clash, 3 copies of 4 threads: 0 merged, 1 at home
+ok   clash, 7 copies of 1 threads: 0 merged, 1 at home
+ok   clash, 7 copies of 4 threads: 0 merged, 1 at home
+ok   dealt, 1 copies of 1 threads: 4 merged, 0 at home
+ok   dealt, 1 copies of 4 threads: 4 merged, 0 at home
+ok   dealt, 2 copies of 1 threads: 4 merged, 0 at home
+ok   dealt, 2 copies of 4 threads: 4 merged, 0 at home
+ok   dealt, 3 copies of 1 threads: 4 merged, 0 at home
+ok   dealt, 3 copies of 4 threads: 4 merged, 0 at home
+ok   dealt, 7 copies of 1 threads: 4 merged, 0 at home
+ok   dealt, 7 copies of 4 threads: 4 merged, 0 at home
+ok   equal, 1 copies of 1 threads: 0 merged, 1 at home
+ok   equal, 1 copies of 4 threads: 0 merged, 1 at home
+ok   equal, 2 copies of 1 threads: 0 merged, 1 at home
+ok   equal, 2 copies of 4 threads: 0 merged, 1 at home
+ok   equal, 3 copies of 1 threads: 0 merged, 1 at home
+ok   equal, 3 copies of 4 threads: 0 merged, 1 at home
+ok   equal, 7 copies of 1 threads: 0 merged, 1 at home
+ok   equal, 7 copies of 4 threads: 0 merged, 1 at home
+ok   heap, 1 copies of 1 threads: 1 merged, 0 at home
+ok   heap, 1 copies of 4 threads: 1 merged, 0 at home
+ok   heap, 2 copies of 1 threads: 1 merged, 0 at home
+ok   heap, 2 copies of 4 threads: 1 merged, 0 at home
+ok   heap, 3 copies of 1 threads: 1 merged, 0 at home
+ok   heap, 3 copies of 4 threads: 1 merged, 0 at home
+ok   heap, 7 copies of 1 threads: 1 merged, 0 at home
+ok   heap, 7 copies of 4 threads: 1 merged, 0 at home
+ok   ints, 1 copies of 1 threads: 1 merged, 0 at home
+ok   ints, 1 copies of 4 threads: 1 merged, 0 at home
+ok   ints, 2 copies of 1 threads: 1 merged, 0 at home
+ok   ints, 2 copies of 4 threads: 1 merged, 0 at home
+ok   ints, 3 copies of 1 threads: 1 merged, 0 at home
+ok   ints, 3 copies of 4 threads: 1 merged, 0 at home
+ok   ints, 7 copies of 1 threads: 1 merged, 0 at home
+ok   ints, 7 copies of 4 threads: 1 merged, 0 at home
+ok   lean, 1 copies of 1 threads: 2 merged, 0 at home
+ok   lean, 1 copies of 4 threads: 2 merged, 0 at home
+ok   lean, 2 copies of 1 threads: 2 merged, 0 at home
+ok   lean, 2 copies of 4 threads: 2 merged, 0 at home
+ok   lean, 3 copies of 1 threads: 2 merged, 0 at home
+ok   lean, 3 copies of 4 threads: 2 merged, 0 at home
+ok   lean, 7 copies of 1 threads: 2 merged, 0 at home
+ok   lean, 7 copies of 4 threads: 2 merged, 0 at home
+ok   mandel, 1 copies of 1 threads: 1 merged, 0 at home
+ok   mandel, 1 copies of 4 threads: 1 merged, 0 at home
+ok   mandel, 2 copies of 1 threads: 1 merged, 0 at home
+ok   mandel, 2 copies of 4 threads: 1 merged, 0 at home
+ok   mandel, 3 copies of 1 threads: 1 merged, 0 at home
+ok   mandel, 3 copies of 4 threads: 1 merged, 0 at home
+ok   mandel, 7 copies of 1 threads: 1 merged, 0 at home
+ok   mandel, 7 copies of 4 threads: 1 merged, 0 at home
+ok   max, 1 copies of 1 threads: 1 merged, 0 at home
+ok   max, 2 copies of 1 threads: 0 merged, 1 at home
+ok   max, 3 copies of 1 threads: 0 merged, 1 at home
+ok   max, 7 copies of 1 threads: 0 merged, 1 at home
+ok   memory, 1 copies of 1 threads: 3 merged, 0 at home
+ok   memory, 1 copies of 4 threads: 3 merged, 0 at home
+ok   memory, 2 copies of 1 threads: 3 merged, 0 at home
+ok   memory, 2 copies of 4 threads: 3 merged, 0 at home
+ok   memory, 3 copies of 1 threads: 3 merged, 0 at home
+ok   memory, 3 copies of 4 threads: 3 merged, 0 at home
+ok   memory, 7 copies of 1 threads: 3 merged, 0 at home
+ok   memory, 7 copies of 4 threads: 3 merged, 0 at home
+ok   more, 1 copies of 1 threads: 3 merged, 2 at home
+ok   more, 1 copies of 4 threads: 3 merged, 2 at home
+ok   more, 2 copies of 1 threads: 3 merged, 2 at home
+ok   more, 2 copies of 4 threads: 3 merged, 2 at home
+ok   more, 3 copies of 1 threads: 3 merged, 2 at home
+ok   more, 3 copies of 4 threads: 3 merged, 2 at home
+ok   more, 7 copies of 1 threads: 3 merged, 2 at home
+ok   more, 7 copies of 4 threads: 3 merged, 2 at home
+ok   nbody, 1 copies of 1 threads: 20 merged, 0 at home
+ok   nbody, 1 copies of 4 threads: 20 merged, 0 at home
+ok   nbody, 2 copies of 1 threads: 20 merged, 0 at home
+ok   nbody, 2 copies of 4 threads: 20 merged, 0 at home
+ok   nbody, 3 copies of 1 threads: 20 merged, 0 at home
+ok   nbody, 3 copies of 4 threads: 20 merged, 0 at home
+ok   nbody, 7 copies of 1 threads: 20 merged, 0 at home
+ok   nbody, 7 copies of 4 threads: 20 merged, 0 at home
+ok   race, 1 copies of 1 threads: 0 merged, 1 at home
+ok   race, 1 copies of 4 threads: 0 merged, 1 at home
+ok   race, 2 copies of 1 threads: 0 merged, 1 at home
+ok   race, 2 copies of 4 threads: 0 merged, 1 at home
+ok   race, 3 copies of 1 threads: 0 merged, 1 at home
+ok   race, 3 copies of 4 threads: 0 merged, 1 at home
+ok   race, 7 copies of 1 threads: 0 merged, 1 at home
+ok   race, 7 copies of 4 threads: 0 merged, 1 at home
+said 0
+said 16
+said 32
+said 48
+ok   says, 1 copies of 1 threads: 1 merged, 2 at home
+said 32
+said 16
+said 0
+said 48
+ok   says, 1 copies of 4 threads: 1 merged, 2 at home
+said 0
+said 16
+said 32
+said 48
+ok   says, 2 copies of 1 threads: 1 merged, 2 at home
+said 48
+said 16
+said 32
+said 0
+ok   says, 2 copies of 4 threads: 1 merged, 2 at home
+said 0
+said 16
+said 32
+said 48
+ok   says, 3 copies of 1 threads: 1 merged, 2 at home
+said 0
+said 48
+said 16
+said 32
+ok   says, 3 copies of 4 threads: 1 merged, 2 at home
+said 0
+said 16
+said 32
+said 48
+ok   says, 7 copies of 1 threads: 1 merged, 2 at home
+said 0
+said 16
+said 48
+said 32
+ok   says, 7 copies of 4 threads: 1 merged, 2 at home
+ok   scratch, 1 copies of 1 threads: 3 merged, 0 at home
+ok   scratch, 1 copies of 4 threads: 3 merged, 0 at home
+ok   scratch, 2 copies of 1 threads: 3 merged, 0 at home
+ok   scratch, 2 copies of 4 threads: 3 merged, 0 at home
+ok   scratch, 3 copies of 1 threads: 3 merged, 0 at home
+ok   scratch, 3 copies of 4 threads: 3 merged, 0 at home
+ok   scratch, 7 copies of 1 threads: 3 merged, 0 at home
+ok   scratch, 7 copies of 4 threads: 3 merged, 0 at home
+ok   shorts, 1 copies of 1 threads: 1 merged, 0 at home
+ok   shorts, 1 copies of 4 threads: 1 merged, 0 at home
+ok   shorts, 2 copies of 1 threads: 1 merged, 0 at home
+ok   shorts, 2 copies of 4 threads: 1 merged, 0 at home
+ok   shorts, 3 copies of 1 threads: 1 merged, 0 at home
+ok   shorts, 3 copies of 4 threads: 1 merged, 0 at home
+ok   shorts, 7 copies of 1 threads: 1 merged, 0 at home
+ok   shorts, 7 copies of 4 threads: 1 merged, 0 at home
+ok   strided, 1 copies of 1 threads: 1 merged, 0 at home
+ok   strided, 1 copies of 4 threads: 1 merged, 0 at home
+ok   strided, 2 copies of 1 threads: 1 merged, 0 at home
+ok   strided, 2 copies of 4 threads: 1 merged, 0 at home
+ok   strided, 3 copies of 1 threads: 1 merged, 0 at home
+ok   strided, 3 copies of 4 threads: 1 merged, 0 at home
+ok   strided, 7 copies of 1 threads: 1 merged, 0 at home
+ok   strided, 7 copies of 4 threads: 1 merged, 0 at home
+ok   sums, 1 copies of 1 threads: 5 merged, 0 at home
+ok   sums, 1 copies of 4 threads: 5 merged, 0 at home
+ok   sums, 2 copies of 1 threads: 5 merged, 0 at home
+ok   sums, 2 copies of 4 threads: 5 merged, 0 at home
+ok   sums, 3 copies of 1 threads: 5 merged, 0 at home
+ok   sums, 3 copies of 4 threads: 5 merged, 0 at home
+ok   sums, 7 copies of 1 threads: 5 merged, 0 at home
+ok   sums, 7 copies of 4 threads: 5 merged, 0 at home
+ok   uneven, 1 copies of 1 threads: 3 merged, 0 at home
+ok   uneven, 1 copies of 4 threads: 3 merged, 0 at home
+ok   uneven, 2 copies of 1 threads: 3 merged, 0 at home
+ok   uneven, 2 copies of 4 threads: 3 merged, 0 at home
+ok   uneven, 3 copies of 1 threads: 3 merged, 0 at home
+ok   uneven, 3 copies of 4 threads: 3 merged, 0 at home
+ok   uneven, 7 copies of 1 threads: 3 merged, 0 at home
+ok   uneven, 7 copies of 4 threads: 3 merged, 0 at home
+ok   worth, 2 copies: 206 rounds, 5 forks
+ok   worth, 3 copies: 206 rounds, 5 forks
+rc 0

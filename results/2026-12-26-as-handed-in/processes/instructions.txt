@@ -1,0 +1,33 @@
+16523616 0 9136 0 /usr/lib/x86_64-linux-gnu/libLLVM.so.22.1
+16023401 0 9156 0 /usr/lib/x86_64-linux-gnu/libLLVM.so.21.1
+9630661 0 19525 0 /usr/lib/x86_64-linux-gnu/libclang-cpp.so.21.1
+5284207 0 649 0 /usr/lib/x86_64-linux-gnu/openblas-pthread/libopenblasp-r0.3.32.so
+4812828 0 104 0 /usr/lib/x86_64-linux-gnu/libavcodec.so.62.11.100
+1364917 0 0 0 /usr/lib/x86_64-linux-gnu/libSvtAv1Enc.so.2.3.0
+918488 0 561 1 /usr/bin/python3.14
+865789 1 155 0 /usr/lib/x86_64-linux-gnu/libcrypto.so.3
+819966 0 0 0 /usr/lib/x86_64-linux-gnu/libaom.so.3.13.1
+730984 0 420 0 /usr/lib/x86_64-linux-gnu/libjxl.so.0.11.1
+670793 0 96 0 /usr/lib/x86_64-linux-gnu/libx265.so.215
+623151 0 3 0 /usr/lib/x86_64-linux-gnu/libvpx.so.12.0.0
+455157 0 1 1 /usr/bin/perl
+424419 0 1351 0 /usr/lib/x86_64-linux-gnu/librav1e.so.0.8.1
+389778 3 1034 2 /usr/lib/x86_64-linux-gnu/libc.so.6
+339000 0 722 0 /usr/lib/x86_64-linux-gnu/libstdc++.so.6.0.35
+296503 0 3 0 /usr/lib/x86_64-linux-gnu/libgnutls.so.30.41.1
+278515 0 1 0 /usr/lib/x86_64-linux-gnu/libsqlite3.so.0.8.6
+272376 0 4 0 /usr/lib/x86_64-linux-gnu/libx264.so.165
+247885 0 1 1 /usr/bin/bash
+210718 0 871 5 /usr/lib/x86_64-linux-gnu/libomp.so.5
+155940 0 0 0 /usr/lib/x86_64-linux-gnu/libzstd.so.1.5.7
+119480 0 1 1 /usr/bin/openssl
+115754 0 0 0 /usr/lib/x86_64-linux-gnu/libgmp.so.10.5.0
+115677 0 0 0 /usr/lib/x86_64-linux-gnu/libm.so.6
+72222 0 140 0 /usr/lib/x86_64-linux-gnu/libdav1d.so.7.0.0
+62460 0 479 0 /usr/lib/x86_64-linux-gnu/libgomp.so.1.0.0
+62411 0 25 1 /usr/bin/ffmpeg
+62328 0 0 0 /usr/lib/x86_64-linux-gnu/libcodec2.so.1.2
+18896 0 0 0 /usr/lib/x86_64-linux-gnu/libz.so.1.3.1
+3937 0 189 0 /usr/lib/x86_64-linux-gnu/libatomic.so.1.2.0
+ok   31 files: 61972257 instructions, 4 begin where objdump has none begin; 44627 stops, 12 of them where it names no atomic
+rc 0

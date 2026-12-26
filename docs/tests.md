@@ -474,6 +474,19 @@ Written on 26 December 2026, at noon, before its servers were made. In a copy th
 
 The rule, on virtax 0.1.21. On one server: `prove.sh machines ./programs.sh`, 80 forced loops in quick turn, and, for the first time on real machines, 30 programs made by chance with every loop forced. Each prints what it prints alone. On six servers: all of the seventeenth test, with the same to keep. What it gives is written here either way.
 
+**The first part passed,** at commit `89baecd`. [The records](../results/2026-12-26-as-handed-in):
+
+| On one server | The sixteenth test | Now |
+|---|---|---|
+| `prove.sh machines ./programs.sh` | 73 of 73 right | 73 of 73 right |
+| 80 forced loops | right, 72 s | right, 66 s |
+| 30 programs made by chance, on copies of a real machine | | right, 108 loops merged |
+| With processes for machines: `merge.sh`, `holes.sh` and `lost.sh` | 150, 134 and 14 right | 150, 154 and 14 right |
+| The twelve programs that others wrote, with every loop forced | right, 12,635 loops merged | right, 12,638 merged |
+| 2,000 programs made by chance, on two, three and five copies | | 6,000 of 6,000 runs right, 19,530 loops merged |
+
+SIXSERVERS
+
 ## What a point costs
 
 `./capture-cost.sh`, on GitHub's runners, 23 December 2026: random reads of 256 MiB. The first pass after a point takes 0.6 s longer in the original, and 1.7 to 1.9 s longer in a copy, as each page is touched again. After that the original reads 4 to 5 % slower than before, at the median.

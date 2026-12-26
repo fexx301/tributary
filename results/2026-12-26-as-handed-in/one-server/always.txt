@@ -1,0 +1,99 @@
+== 7.0.0-1022-gcp, 4 processors, Intel(R) Xeon(R) CPU @ 2.80GHz
+== images
+ok 1 - the worker of an original dies: one new original goes on from the point, with copies that know where it is
+ok 2 - the worker of an original loses its power and is back: one new original goes on from the point, with copies that know where it is
+ok 3 - the worker of an original is back, but the machine there answers nobody: one new original goes on from the point, with copies that know where it is
+ok 4 - an original that ended, and its machine with it is not made again
+ok 5 - an original that is paused by somebody is not made again
+ok 6 - an original that is being moved is not made again
+ok 7 - services that all act at the same moment leave one new original
+ok 8 - a new original whose worker dies too is followed by another, and the point stays until the last is done
+ok 9 - a new original whose service has forgotten it goes on alone, once the old one is stopped
+ok 10 - services that decide at the same moment, on a slow cluster, do not get in each other's way for ever
+ok 11 - one failed machine.list after the heir is made: the program still goes on
+ok 12 - one failed machine.net after the heir is made: the program still goes on
+ok 13 - one failed machine.stop after the heir is made: the program still goes on
+ok 14 - node.list fails after the round is written: the old machine is still stopped
+ok 15 - two heirs made, the second's service restarts before it clears it: one goes on
+ok 16 - its user stops it while the heir is being made: it stays stopped
+ok 17 - a program that ended, seen as ended, and then its worker dies: stays ended
+ok 18 - paused by its user, seen so, then its worker dies: not brought back
+ok 19 - hibernated by its user, seen so, then its worker dies: not brought back
+ok 20 - out of reach for a moment twice, long apart: living copies stay
+ok 21 - a stranger's machine, by its name alone, stops nobody
+ok 22 - the heir's worker dies before its copies are there: another follows
+ok 23 - a copy that could not be stopped at its first /alone is cleared at a later one
+ok 24 - the heir rests stopped (its start called off) on a living worker: another follows
+ok 25 - a create whose answer is lost, and a second heir: one goes on
+ok 26 - the heir has the egress and names of the original's net
+ok 27 - a heir that goes on alone and is stopped by its user leaves no point
+ok 28 - the stop of an old one that fails at once is not asked without pause
+ok 29 - between two regions one copy on another worker stays, and with it the program outlives its server
+ok 30 - the watch stays for some regions, then a later one takes over, and nothing piles up
+ok 31 - in long regions the watch changes with the time
+ok 32 - the server dies long after the watch's region: the program goes on from there
+ok 33 - without the wish for an heir nothing stays
+ok 34 - the server dies in a region, with the watch of the one before still there: only the later region goes on
+ok 35 - a region that was refused leaves the watch of the one before
+ok 36 - the program ends: its watch goes too
+ok 37 - only once in many changes does the watch go before the next is there, for virtax to merge what lies under it
+ok 38 - the original's service restarts, next region's watch takes over: the old watch goes
+ok 39 - one failed machine.get in finish: its copies go
+ok 40 - watch and a later region's copies act at the same moment: the later goes on
+ok 41 - both creates end together: watch and a later region's copies act at the same moment: one goes on
+ok 42 - a copy that is not the watch could not be cleared at once: the watch stays
+ok 43 - after an heir's own first region there is a watch too
+ok 44 - stopped by its user between regions, seen so, then started by its user: nobody takes its place
+ok 45 - one failed point.remove as the watch changes: no point stays
+ok 46 - the program ends, one failed point.remove: no point stays
+ok 47 - the watch lost its connection for a moment (pause, stall), the program lives and forks on, then its server dies
+ok 48 - the watch's own worker dies, a region later the original's: goes on
+ok 49 - in 500 regions never more than one copy and one point stay
+ok 50 - a third server dies in the region: the watch of it stays, and the program outlives its own server after
+ok 51 - once an heir goes on, all that is left of the old original goes, of whatever region
+ok 52 - a fork is made once, numbered, checked and cleared
+ok 53 - a lost copy is started again, once, and its answer counts
+ok 54 - a copy whose original is gone, and a round from before the service started, are swept away
+ok 55 - rounds in quick turn leave virtax moments at which nothing is left of any, to merge the layers of memory
+ok 56 - a machine that virtax takes no more points of is told so soon, and is let be for a while
+ok 57 - a copy that cannot be stopped at first is swept away later, and a machine is forked only so often
+ok 58 - a machine that asks for ever more regions at once gets four, and one more when their copies are gone
+ok 59 - an early point that is refused at first is asked for again
+ok 60 - the original goes on only once its memory is surely saved: a copy is awake, or the point is ready
+ok 61 - a copy that is started again as the region ends is cleared too
+ok 62 - a fork that fails at capture is told to the original, and nothing is left of it
+ok 63 - a fork that fails at create is told to the original, and nothing is left of it
+ok 64 - not right: a copy lost its memory
+ok 65 - not right: a copy woke on another server than the cluster says
+ok 66 - not right: a copy sent a wrong word
+ok 67 - the worker is asked over its socket, with what the image holds
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+localhost:5000/service:d3147a7ace82
+localhost:5000/guest:1
+== virtax 0.1.21
+== the host service
+XSBench ba08e52, unchanged, built with Ubuntu clang version 21.1.8 (6ubuntu1)
+build/smallpt/smallpt.cpp: FAILED open or read
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+localhost:5000/programs:1
+The disk dsk_8f0608bab1e2ad3c11d8 is ready.
+regions 0 to 9: 853 ms each
+regions 10 to 19: 788 ms each
+regions 20 to 29: 856 ms each
+regions 30 to 39: 771 ms each
+regions 40 to 49: 868 ms each
+regions 50 to 59: 787 ms each
+regions 60 to 69: 788 ms each
+regions 70 to 79: 871 ms each
+80 regions, 0 at home, slowest 1624 ms, region 70:
+2026-12-26T11:14:26.967560Z  INFO virtax_worker::link: answered a volume question=2918 volume=dsk_2c7a0b4d98ca1e67de7c layers=12 segments=22
+2026-12-26T11:14:27.621961Z  INFO virtax_worker::link: answered a volume question=2932 volume=dsk_bb5f52f8613f4007036a layers=11 segments=21
+2026-12-26T11:14:27.625013Z  INFO virtax_worker::link: answered a volume question=2933 volume=dsk_bb5f52f8613f4007036a layers=12 segments=21
+2026-12-26T11:14:27.634467Z  INFO virtax_worker::link: answered a volume question=2935 volume=dsk_0ce806851928825956ae layers=11 segments=21
+2026-12-26T11:14:27.638889Z  INFO virtax_worker::link: answered a volume question=2936 volume=dsk_0ce806851928825956ae layers=12 segments=21
+VOLUME  SIZE    USED     HANDED  FREE      WORKERS
+local   18 GiB  1.9 GiB  18 GiB  16.1 GiB  worker-0 1.9 GiB of 18 GiB
+Kept for new disks, points and memory: 9 GiB.
+ok   80 regions in 66 s: 80 rounds: 18444317659644297216
+always exit 0 after 275 s, node v22.22.1

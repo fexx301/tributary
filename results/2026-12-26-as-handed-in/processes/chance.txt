@@ -1,0 +1,9 @@
+750 runs of 250 programs, 2447 loops merged, 820 at home, 0 wrong
+750 runs of 250 programs, 2410 loops merged, 902 at home, 0 wrong
+750 runs of 250 programs, 2413 loops merged, 788 at home, 0 wrong
+750 runs of 250 programs, 2457 loops merged, 855 at home, 0 wrong
+750 runs of 250 programs, 2558 loops merged, 799 at home, 0 wrong
+750 runs of 250 programs, 2490 loops merged, 825 at home, 0 wrong
+750 runs of 250 programs, 2423 loops merged, 886 at home, 0 wrong
+750 runs of 250 programs, 2332 loops merged, 920 at home, 0 wrong
+6000 runs of 2000 programs: 19530 loops merged, 6795 at home, 0 wrong

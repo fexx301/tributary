@@ -1,0 +1,4 @@
+DIFFERS 0 llvm_openmp_runtime_test_teams_teams-distr-on-host.c, 2 copies: ends with 0, alone: ends with 0
+1400 runs of 700 programs, 61 of them with loops merged, 1776 loops; 1 differ; 206 do not build here or take too long alone
+rc 0
+The one that differs is teams-distr-on-host.c. Two of its threads print at the same moment, so parts of lines change places: the same letters. In 400 runs alone it did that 4 times. test/suites.sh has left it out since.
