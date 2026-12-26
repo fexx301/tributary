@@ -411,6 +411,25 @@ Written on 26 December 2026, in the night, before its servers were made. The lib
 
 The rule, on virtax 0.1.21. On one server: `merge.sh`, `holes.sh` and `lost.sh` pass on x86-64, and so do the twelve programs that others wrote, with as many merges as before; `prove.sh machines ./programs.sh`; and 80 forced loops in quick turn. On three servers of 4 processors each: 20 calls are right; XSBench takes no more than a tenth longer than in the fifteenth test, on two and on three; a copy's server dies; the program's own dies in the middle of 40 short regions, twice in a row, and while it cleans the photograph; and `stopped`, `killed`, `paused`, `network` and `long` are as they should be. What it gives is written here either way.
 
+**Passed, all of it,** the same night. [The records](../results/2026-12-26-blind-spots):
+
+| | The fifteenth test | Now |
+|---|---|---|
+| XSBench, one server alone | 60.3 s | 61.6 s |
+| XSBench on two | 33.2 s | 34.1 s |
+| XSBench on three | 23.2 s | 23.8 s |
+| 20 calls with four copies, one at the median | right, 1.03 s | right, 1.00 s |
+| A copy's server dies | right | right |
+| The program's own dies: at two moments of 40 short regions, and twice in a row | right | right |
+| The program's own dies as it cleans the photograph | the same file | the same file |
+| `stopped`, `killed`, `paused`, `network`, `long` | right | right |
+| One server: `prove.sh machines ./programs.sh` | 73 of 73 right | 73 of 73 right |
+| One server: 80 forced loops | right, 74 s | right, 72 s |
+| `merge.sh`, `holes.sh` and `lost.sh` on x86-64 | | 150, 134 and 14 right |
+| The twelve programs that others wrote, with every loop forced | right, 12,512 loops merged | right, 12,635 merged |
+
+All this ran at commit `6a1ad9b`. After it only the linking of the library changed: it had come to need `libgcc_s`, which the image of a C program may not have. With that mended (`994a8b3`) the local suites and `prove.sh` ran once more, and these are the figures of that run.
+
 ## What a point costs
 
 `./capture-cost.sh`, on GitHub's runners, 23 December 2026: random reads of 256 MiB. The first pass after a point takes 0.6 s longer in the original, and 1.7 to 1.9 s longer in a copy, as each page is touched again. After that the original reads 4 to 5 % slower than before, at the median.

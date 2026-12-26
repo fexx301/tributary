@@ -1,0 +1,64 @@
+One n2-standard-4 server for each, virtax 0.1.21, 26 December 2026
+
+== prove.sh machines ./programs.sh, commit 994a8b3, the library as it is now
+XSBench ba08e52, unchanged, built with Ubuntu clang version 21.1.8 (6ubuntu1)
+build/smallpt/smallpt.cpp: FAILED open or read
+G'MIC 4.1.2, unchanged, built with Ubuntu clang version 21.1.8 (6ubuntu1)
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+localhost:5000/programs:1
+ok   XSBench: 945990 (Valid), region 0: merged; split 592 ms, heard all 25755 ms, merged in 2 ms, done 25760 ms; 37792 bytes sent, 4 pages
+ok   smallpt: 5fbe400dad9223fb616102105524ea0c2de23e5663f8da2262baed90f217e6d1, region 0: merged; split 439 ms, heard all 5520 ms, merged in 134 ms, done 5654 ms; 19089312 bytes sent, 4662 pages
+region 0: merged; split 644 ms, heard all 7546 ms, merged in 105 ms, done 7651 ms; 10297664 bytes sent, 2516 pages
+ok   G'MIC: 8c01cd22ed74b7555046fdb3aa05ddb680485fd0c7bdf725fc554e31d1f616f4, region 0: merged; split 644 ms, heard all 7546 ms, merged in 105 ms, done 7651 ms; 10297664 bytes sent, 2516 pages
+ok   beside a writer, by exec env: 5 rounds: 9397235049945661440, 5 merged, region 4: merged; split 366 ms, heard all 988 ms, merged in 11 ms, done 999 ms; 546208 bytes sent, 135 pages
+ok   beside a writer, by env: 5 rounds: 9397235049945661440, 5 merged, region 4: merged; split 251 ms, heard all 950 ms, merged in 10 ms, done 960 ms; 547136 bytes sent, 135 pages
+ok   ended in the middle: 2 copies and their point gone 31 s later
+### PROVEN: 73 of 73 right
+A whole machine was copied by virtax in the middle of a parallel loop. The copies shared the work, and their memory was merged into the one program that went on. Each of these gave what it gives alone, byte for byte; the last one was killed in the middle, and its copies cleared themselves away.
+```
+... and 43 more
+```
+
+== the same, commit 6a1ad9b, before libgcc was linked in
+XSBench ba08e52, unchanged, built with Ubuntu clang version 21.1.8 (6ubuntu1)
+build/smallpt/smallpt.cpp: FAILED open or read
+G'MIC 4.1.2, unchanged, built with Ubuntu clang version 21.1.8 (6ubuntu1)
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+localhost:5000/programs:1
+ok   XSBench: 945990 (Valid), region 0: merged; split 613 ms, heard all 26969 ms, merged in 2 ms, done 26974 ms; 37024 bytes sent, 4 pages
+ok   smallpt: 5fbe400dad9223fb616102105524ea0c2de23e5663f8da2262baed90f217e6d1, region 0: merged; split 398 ms, heard all 5552 ms, merged in 145 ms, done 5697 ms; 19140416 bytes sent, 4673 pages
+region 0: merged; split 682 ms, heard all 7593 ms, merged in 121 ms, done 7715 ms; 12347040 bytes sent, 3016 pages
+ok   G'MIC: 71e1193829fa1158aad9ebf103761cddd7e69946f636f6c09ac9900e376271b3, region 0: merged; split 682 ms, heard all 7593 ms, merged in 121 ms, done 7715 ms; 12347040 bytes sent, 3016 pages
+ok   beside a writer, by exec env: 5 rounds: 9397235049945661440, 5 merged, region 4: merged; split 382 ms, heard all 1014 ms, merged in 10 ms, done 1024 ms; 580384 bytes sent, 143 pages
+ok   beside a writer, by env: 5 rounds: 9397235049945661440, 5 merged, region 4: merged; split 263 ms, heard all 971 ms, merged in 10 ms, done 981 ms; 536672 bytes sent, 133 pages
+ok   ended in the middle: 2 copies and their point gone 31 s later
+### PROVEN: 73 of 73 right
+A whole machine was copied by virtax in the middle of a parallel loop. The copies shared the work, and their memory was merged into the one program that went on. Each of these gave what it gives alone, byte for byte; the last one was killed in the middle, and its copies cleared themselves away.
+```
+... and 43 more
+```
+
+== 80 forced loops, commit 6a1ad9b
+regions 0 to 9: 932 ms each
+regions 10 to 19: 828 ms each
+regions 20 to 29: 918 ms each
+regions 30 to 39: 831 ms each
+regions 40 to 49: 930 ms each
+regions 50 to 59: 845 ms each
+regions 60 to 69: 851 ms each
+regions 70 to 79: 935 ms each
+80 regions, 0 at home, slowest 1652 ms, region 42:
+      1 {"early":"mch_23794058bc8cf490fb1e","ms":829}
+2026-12-26T01:23:17.095911Z  INFO virtax_worker::link: answered a volume question=3020 volume=dsk_f8b29b63f15ea83adf94 layers=13 segments=23
+2026-12-26T01:23:17.097749Z  INFO virtax_worker::link: answered a volume question=3022 volume=dsk_1e5839091dfb5b873604 layers=13 segments=24
+2026-12-26T01:23:17.098438Z  INFO virtax_worker::link: answered a volume question=3023 volume=dsk_1e5839091dfb5b873604 layers=13 segments=24
+2026-12-26T01:23:17.113688Z  INFO virtax_worker::link: answered a volume question=3025 volume=dsk_f8b29b63f15ea83adf94 layers=13 segments=24
+2026-12-26T01:23:17.116865Z  INFO virtax_worker::link: answered a volume question=3026 volume=dsk_f8b29b63f15ea83adf94 layers=13 segments=24
+VOLUME  SIZE    USED     HANDED  FREE      WORKERS
+local   18 GiB  2.1 GiB  18 GiB  15.9 GiB  worker-0 2.1 GiB of 18 GiB
+Kept for new disks, points and memory: 9 GiB.
+ok   80 regions in 72 s: 80 rounds: 18444317659644297216
