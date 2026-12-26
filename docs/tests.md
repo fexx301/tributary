@@ -309,11 +309,27 @@ A reading on 25 December 2026 was of all of it, from end to end. It found progra
 - **Three checks went by the clock or by luck,** and could say wrong where nothing was: how many forks a loop gets on a busy server, the last digits of EP's sums, and how long one service takes to make a new original while others wait for their turn. With the processors kept busy, that last one failed 14 times of 21, and now none of 21.
 - **Nothing kept a machine from asking for more and more copies.** 40 requests at once gave it 640, on virtax's simulated cluster. Now it has those of four regions at most.
 
+A reading on 26 December 2026 went for what the head of the library had listed as not seen until then. Ten correct programs were written to run into it, and seven got a wrong answer without a word. So it was no fine print. Programs 62 to 67 keep it so that they do not:
+
+| The program | Right | It said, before |
+|---|---|---|
+| [A lock made of OpenMP's atomics](../test/holes/62-lock-made-of-atomics.c), under which a vertex joins a set if its neighbour has not | 0 pairs of neighbours | 328 to 568 |
+| [The same with a lock of C++'s atomics in each vertex](../test/holes/67-locks-of-cpp.cpp) | 0 pairs | 560 to 792 |
+| [Writes to memory that libc allocated for it](../test/holes/63-memory-from-libc.c): by `hsearch`, `tsearch`, `wcsdup`, `realpath`, `open_memstream` | 5999000, and more | 0, and more |
+| [Has libc allocate in the loop](../test/holes/64-memory-from-libc-in-the-loop.c), by `wcsdup` and `sscanf` | 211161 | A crash |
+| [Asks the kernel in the loop](../test/holes/65-kernel-tells.c), by `clock_getres` and `pthread_sigmask` | 12000 of 12000 | 4089 to 4105 |
+
+- **Two copies can disagree and change no word in common.** Each sees its neighbour's place free and takes its own. Databases know this as write skew. No comparison of what was written finds it, so the loop has to be refused by how it looks at others. OpenMP's locks were refused already. Now its flushes are, and with them each of its atomics that has an order. An atomic without one promises none, so what the merge gives is an outcome that OpenMP allows. A lock of C++'s atomics is met as it is first taken: a copy stops at the first write to each page anyway, and there it can see that this is an atomic which tells what was there before.
+- **What libc allocates is merged now,** if it does so for the program and not for libomp or for this library. Which of them called libc is read from the stack.
+- **What the kernel tells** goes by way of the stack, or the loop stays at home. This one was in no list: it was found while looking for the others.
+- Program 66 has never been wrong. It has a file open during its loop, and guards the second of these.
+- **It costs something:** a loop that takes and drops C++'s shared pointers stays at home on ARM, where each of their atomics tells what was there before, and so may one that matches regular expressions, for which libc keeps notes in the program's memory.
+
 What is left is said at the head of the [library](../guest/tributary.c). The most likely to be met is a program whose answer depends on the number of threads: two copies of four threads are eight, and a loop in pieces is more.
 
-There are now 150 merge runs, 122 of 61 programs, and 14 of what copies die of, or must not.
+There are now 150 merge runs, 134 of 67 programs, and 14 of what copies die of, or must not.
 
-What it still does not see is in the head of [guest/tributary.c](../guest/tributary.c): mainly atomics that read in one iteration what another writes. A sum of floating-point numbers may round differently, as it may from one plain OpenMP run to the next.
+What it still does not see is in the head of [guest/tributary.c](../guest/tributary.c): mainly a lock of the program's own that lies on the stack of `main`, or in a page that the loop had written to before. A sum of floating-point numbers may round differently, as it may from one plain OpenMP run to the next.
 
 ## When a server dies
 
@@ -386,6 +402,12 @@ The rule, on three servers of 4 processors each and on both versions: 20 calls a
 - **The first mend.** A program that was started so goes on in a child from its first moment. The process that virtax knows only waits, hands on the signals that it alone gets, and ends as the child does. So a copy can leave the group that virtax ends. It has to be at the start, as Clang's OpenMP cannot begin anew in a child on a virtax machine: that was our first attempt.
 - **What that missed.** A copy left the group once it knew that it was one, a tenth of a second or so after it woke. If virtax's half minute was over in just that moment, all copies of that loop were ended, and those made in their place too, as they are made from the same point. That was one loop of the 80, and later one of 400. It can be had at will: beside something that [writes all the while](../results/2026-12-25-virtax-0.1.21/writes-all-the-while.txt) virtax learns at once that nobody listens in the copy, and then two loops of two lost all their copies. virtax says that this was so before 0.1.21 as well.
 - **The second mend.** The program is out of the group as its machine is copied, and back in it, in the original, once the copies are made. Beside the same writer 40 of 40 loops kept all their copies, and without it 400 of 400. The same goes for a program that a shell began, and `programs.sh` now does five loops of each beside a writer. A loop of 40 s, typed into a shell with a terminal, [kept its copies as well](../results/2026-12-25-virtax-0.1.21/begun-in-four-ways.txt); with the first mend it lost six and took 215 s. `test/lost.sh` has eight checks of both mends: how the program ends, by itself and by a crash; a signal to the first process alone and one to all; the first one killed; and what happens if virtax ends all of it in the original just as its machine is being copied.
+
+## Sixteenth test: the blind spots closed
+
+Written on 26 December 2026, in the night, before its servers were made. The library now merges what libc allocates for the program, and refuses more than before ([why](#never-a-wrong-answer-without-a-word)). Part of that goes by single instructions of x86-64, and so far it has run on ARM only.
+
+The rule, on virtax 0.1.21. On one server: `merge.sh`, `holes.sh` and `lost.sh` pass on x86-64, and so do the twelve programs that others wrote, with as many merges as before; `prove.sh machines ./programs.sh`; and 80 forced loops in quick turn. On three servers of 4 processors each: 20 calls are right; XSBench takes no more than a tenth longer than in the fifteenth test, on two and on three; a copy's server dies; the program's own dies in the middle of 40 short regions, twice in a row, and while it cleans the photograph; and `stopped`, `killed`, `paused`, `network` and `long` are as they should be. What it gives is written here either way.
 
 ## What a point costs
 
