@@ -61,7 +61,7 @@ $ sha256sum clean.png
 b0ea878856ee05d3f3e825e2aaf69b71d5ec8c7ce1159e8faa0a7460e188cfad  clean.png
 ```
 
-<sub>25 December 2026 · [Tributary at the time of filming](https://github.com/fexx301/tributary/commit/0d236bf9f0d3b0fa02fbe791e0a5bdd6942af0d7) · virtax 0.1.21 · six Google Cloud `n2-standard-4` workers and a separate server for the pool. Server 2 set the solo time. The reference file in the film came from server 1.</sub>
+<sub>25 December 2026 · [Tributary at the time of filming](https://github.com/fexx301/tributary/commit/0d236bf9f0d3b0fa02fbe791e0a5bdd6942af0d7) · virtax 0.1.21 · six Google Cloud `n2-standard-4` workers and a separate server for the pool. Server 2 set the solo time. The reference file in the film came from server 1. The library has changed since: [the same takes with it as it is now](docs/tests.md#nineteenth-test-the-library-as-it-is-handed-in).</sub>
 
 We wrote all of Tributary during the [virtax holiday hackathon](https://virtax.dev/hackathon/), starting on 23 December 2026. [Find the code and tests for each judging criterion](#for-judges).
 
@@ -182,12 +182,14 @@ The answers matched the solo runs. Times cover the whole program, including the 
 
 | Unchanged program | Fastest server alone | Six servers | Speedup |
 |---|---:|---:|---:|
-| RSBench | 83.9 s | 16.8 s | **5.0×** |
-| miniBUDE | 142.1 s | 37.7 s | **3.8×** |
-| XSBench | 53.6 s | 14.8 s | **3.6×** |
-| G'MIC | 115.1 s | 33.3 s | **3.5×** |
+| RSBench | 86.0 s | 17.1 s | **5.0×** |
+| XSBench | 58.0 s | 14.5 s | **4.0×** |
+| miniBUDE | 144.2 s | 37.2 s | **3.9×** |
+| G'MIC, cleaning the photograph | 117.4 s | 33.4 s | **3.5×** |
+| G'MIC with a helper rebooted, at three moments | 117.4 s | 37.5 to 49.2 s | 2.4 to 3.1× |
+| G'MIC with its own server rebooted, at three moments | 117.4 s | 77.5 to 83.1 s | 1.4 to 1.5× |
 
-These [runs on virtax 0.1.20](results/2026-12-25-six-servers) used smaller problems than the three-server tests, except for the photograph. XSBench missed [the 4× target we set before the runs](docs/tests.md#fourteenth-test-six-servers).
+These [runs](results/2026-12-26-as-handed-in/six-servers), on virtax 0.1.21 and with [the library as it is now](docs/tests.md#nineteenth-test-the-library-as-it-is-handed-in), used smaller problems than the three-server tests, except for the photograph. In [the first test of this kind](docs/tests.md#fourteenth-test-six-servers) XSBench reached 3.6×, and missed the 4× we had set before the runs.
 
 ## Programs that others wrote
 

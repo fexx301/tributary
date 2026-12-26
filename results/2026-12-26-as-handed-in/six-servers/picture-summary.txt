@@ -1,0 +1,4 @@
+alone 120.36 0e46badf45a6a576 
+alone 118.78 0e46badf45a6a576 
+pictures: all the same; one server, fastest 118.78 s
+6 servers: median 33.43 s, 3.55 times as fast

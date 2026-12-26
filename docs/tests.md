@@ -509,7 +509,7 @@ Written on 26 December 2026, in the afternoon, before its six servers were made,
 | On one server | The eighteenth test | Now |
 |---|---|---|
 | `prove.sh machines ./programs.sh` | 73 of 73 right | 73 of 73 right |
-| 80 forced loops | right, 66 s | ALWAYS |
+| 80 forced loops | right, 66 s | right, 76 s |
 | 30 programs made by chance, on copies of a real machine | right, 108 loops merged | right, 102 merged |
 | With processes for machines: `merge.sh`, `holes.sh` and `lost.sh` | 150, 154 and 14 right | 158, 154 and 14 right |
 | The twelve programs that others wrote, with every loop forced | right, 12,638 loops merged | right, 12,553 merged |
@@ -519,7 +519,19 @@ Written on 26 December 2026, in the afternoon, before its six servers were made,
 
 The programs made by chance learnt a few more kinds of loops in between, so those of x86-64 are not all the same in the two columns.
 
-SIXSERVERS
+**And so did the second:**
+
+| | The fastest of the six alone | Six | | In the fourteenth test |
+|---|---|---|---|---|
+| RSBench | 86.0 s | 17.1, 17.5 s | **5.0 times** | 5.0 times |
+| miniBUDE | 144.2 s | 37.2, 38.1 s | **3.9 times** | 3.8 times |
+| XSBench | 58.0 s | 14.5, 14.5 s | **4.0 times** | 3.6 times |
+| The photograph | 117.4 s | 33.4 s | **3.5 times** | 3.5 times |
+| It, with a helper's server made to reboot at three moments | | 37.5, 44.9, 49.2 s | The same file | |
+| It, with the program's own server made to | | 77.5, 83.1, 81.1 s | The same file | |
+| Two servers in a row, each time the program's own | | | The right checksum, on a third | |
+
+The photograph's loop is dealt out in 44 pieces again, and in 45 to 47 when a server goes. In [the first of these takes](../results/2026-12-26-as-handed-in/six-servers/film-cut-1-pieces.txt) copy 1 had been given 20 iterations from 133 on as its server went. The one made in its place was given the same 20.
 
 ## What a point costs
 
