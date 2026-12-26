@@ -8,6 +8,7 @@
 <p align="center"><strong>Fork a running program across every server. Get one program back.</strong></p>
 
 <p align="center">
+  <a href="https://youtu.be/B7jnTHTHd_Q"><b>Watch the film (3 min)</b></a> ·
   <a href="#six-servers">Six servers</a> ·
   <a href="#the-merge">The merge</a> ·
   <a href="#how-it-works">How it works</a> ·
@@ -36,7 +37,7 @@ Preload [one library](guest/tributary.c) and run [one service on each host](host
 
 ## Six servers
 
-| G'MIC 4.1.2 in the film | What happened | Start to finish |
+| G'MIC 4.1.2 in [the film](https://youtu.be/B7jnTHTHd_Q) | What happened | Start to finish |
 |---|---|---:|
 | Fastest server alone | Best of 12 runs, two per server | 116.4 s |
 | Six servers | No reboot | **33.8 s** |
