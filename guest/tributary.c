@@ -123,8 +123,8 @@ static struct sockaddr_in original;
 static int door = -1, regions, round_number;
 static Copy *heard;                     // in the original, while it folds a reduction
 static char boot[37];
-static int asked;               // the program knows how many threads there are: from a call, or it set the number itself
-extern void omp_set_num_threads(int);
+static int asked, sets;         // the program knows how many threads there are: from a call, or it set the number itself
+extern void omp_set_num_threads(int), omp_get_schedule(int *, int *), omp_set_schedule(int, int);
 static __thread int pushed, bound;               // a num_threads or proc_bind clause the program gave for its next region
 
 #define REAL(name) ({ static __typeof__(&name) real; if (!real) real = (__typeof__(&name))dlsym(RTLD_NEXT, #name); real; })
@@ -135,6 +135,8 @@ static _Noreturn void tell(const char *refused);
 // Who calls is told by the return address, so none of these may be inlined into this file's own functions.
 #pragma clang attribute push(__attribute__((noinline)), apply_to = function)
 #include "memory.h"
+
+#include "atomics.h"
 
 #include "program.h"
 
@@ -173,7 +175,7 @@ static uint64_t pieces_agreed(void);
 static uint64_t rehearsed_path; static __thread uint64_t path; // which loops a thread came to, in turn
 static void met(void *caller) { path = (path ^ (uintptr_t)caller) * 0x9e3779b97f4a7c15 + 1; }
 static struct { Micro *f; void **a; } whole;
-static int threads; // that a region gets in the original, without a clause of its own
+static int threads, schedule[2]; // that a region gets in the original, without a clause of its own, and for its loops with schedule(runtime)
 // The region on one thread of a copy: it must come to the loops the rehearsal came to, or some copy left out a share that no
 // other does
 static void followed(int32_t *g, int32_t *b, ...) {
@@ -290,12 +292,16 @@ static int split(double limit) {
 	return -1;
 }
 
-static const char *not_now(int n) { // why this region is not one to share out
+extern const void *_Unwind_Find_FDE(const void *, void *bases[3]); // of libgcc
+static const char *not_now(int n, Micro *f) { // why this region is not one to share out
 	static int said;
 	unsigned long long now_loaded = 0;
 	if (off) { if (!said++) note("off: %s\n", off); return off; }
+	void *unused[3];
 	if (n > VARIABLES) return "more shared variables than it passes on";
-	if (pushed == 1) return "a region for one thread"; // which may count on what the iteration before left it
+	if (!_Unwind_Find_FDE((void *)f, unused)) return "code that was built without tables of its functions";
+	// Which may count on what the iteration before left it. One that the user set to run on one thread is to be right on more
+	if (pushed ? pushed == 1 : (sets && REAL(omp_get_max_threads)() == 1) || !REAL(omp_get_max_active_levels)()) return "a region for one thread";
 	if (syscall(SYS_gettid) != getpid()) return "a region of another thread";
 	struct rlimit most;
 	if ((char *)&most > stack_top || (!getrlimit(RLIMIT_STACK, &most) && (size_t)(stack_top - (char *)&most) > most.rlim_cur))
@@ -366,6 +372,7 @@ static double trial(void *loc, Micro *f, void **a) { // ms, or -REFUSED, or -UNK
 		double from = now(), sum = 0; int n = 0;
 		number = 0; trying = 1; frame = NULL;
 		listen_in();
+		stop_at_atomics();
 		if (!shut_in()) sys(SYS_exit_group, UNKNOWN, 0, 0, 0, 0, 0);
 		for (int k = 0; k < 64 && now() - from < 60; k++) {
 			trial_at = (k * 37 + 11) % 64;
@@ -432,10 +439,11 @@ static _Noreturn void be_a_copy(const Region *r) { // from the moment it wakes t
 	part = number + 1;
 	looped = 0;
 	listen_in();
-	if (local) REAL(omp_set_num_threads)(threads); // libomp begins anew in a copy of a process
+	if (local) REAL(omp_set_num_threads)(threads), REAL(omp_set_schedule)(schedule[0], schedule[1]); // libomp begins anew in a copy of a process
 	// Libomp starts its threads, and itself in a copy of a process, before it is shut in too
 	call(r->real, r->loc, 0, nothing, r->a);
 	track();
+	stop_at_atomics();
 	static char open[64];
 	errno = 0;
 	if (!shut_in()) { snprintf(open, sizeof open, "no way to shut it in (error %d)", errno); tell(open); }
@@ -596,7 +604,8 @@ __attribute__((noinline)) void __kmpc_fork_call(void *loc, int32_t n, Micro *f, 
 
 	// Does it stay here?
 	if (number >= 0) tell("a region inside a region");
-	if (!copies || in_region || not_now(n)) { run_here(r); pushed = bound = 0; return; }
+	if (!copies || in_region || not_now(n, f)) { run_here(r); pushed = bound = 0; return; }
+	REAL(omp_get_schedule)(&schedule[0], &schedule[1]);
 	threads = REAL(omp_get_max_threads)(); // and libomp reads what it needs of the system now, not in a copy or a trial
 	static int always = -1;
 	if (always < 0) always = getenv("TRIBUTARY_ALWAYS") != NULL;

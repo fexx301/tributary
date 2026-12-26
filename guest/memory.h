@@ -266,12 +266,16 @@ void *mmap(void *at, size_t size, int prot, int flags, int f, off_t offset) {
 	return got;
 }
 void *mmap64(void *, size_t, int, int, int, off_t) __attribute__((alias("mmap")));
+static int failed(int how) { // then the kernel has done nothing, or a part: what was noted of that memory may be wrong
+	if (how && copies) off = "a call of its about memory failed";
+	return how;
+}
 int munmap(void *at, size_t size) {
 	if (PROGRAMS()) {
 		if (number >= 0) tell("memory unmapped inside a region");
 		pthread_mutex_lock(&arena_lock); forget(at, (char *)at + UP(size)); pthread_mutex_unlock(&arena_lock);
 	}
-	return syscall(SYS_munmap, at, size);
+	return failed(syscall(SYS_munmap, at, size));
 }
 int madvise(void *at, size_t size, int how) { // these empty pages without a write to see
 	if (number >= 0 && PROGRAMS() && (how == MADV_DONTNEED || how == MADV_FREE || how == MADV_REMOVE))
@@ -294,5 +298,5 @@ int mprotect(void *at, size_t size, int prot) {
 			pthread_mutex_unlock(&arena_lock);
 		}
 	}
-	return syscall(SYS_mprotect, at, size, prot);
+	return failed(syscall(SYS_mprotect, at, size, prot));
 }

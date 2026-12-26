@@ -36,16 +36,19 @@ SHARE(int32_t, int32_t) SHARE(uint32_t, int32_t) SHARE(int64_t, int64_t) SHARE(u
 // A region is rehearsed, and its reduction folded, on one thread: it must not see that, or it may take another way through.
 extern int omp_in_parallel(void), omp_get_active_level(void), omp_get_team_size(int);
 static int team(void) { return pushed ? pushed : REAL(omp_get_max_threads)(); }
-// Who knows how many threads there are can count on it that no more come by: then no loop is dealt out in pieces
+// Who knows how many threads there are can count on it that no more come by: then no loop is dealt out in pieces. Of a loop in
+// chunks it can work out which of them come to one thread, and more threads would each get others
+static int in_chunks;
 static void asks(void) {
 	asked = 1;
-	if (number >= 0 && in_pieces && !empty() && !trying) tell("a loop that asks how many threads there are");
+	if (number >= 0 && (in_pieces || in_chunks) && !rehearsing) tell("a loop that asks how many threads there are");
 }
 extern int omp_get_num_procs(void), omp_get_thread_limit(void);
 int omp_get_max_threads(void) { if (PROGRAMS()) asks(); return REAL(omp_get_max_threads)(); }
 int omp_get_num_procs(void) { if (PROGRAMS()) asks(); return REAL(omp_get_num_procs)(); }
 int omp_get_thread_limit(void) { if (PROGRAMS()) asks(); return REAL(omp_get_thread_limit)(); }
-void omp_set_num_threads(int n) { if (PROGRAMS()) asks(); REAL(omp_set_num_threads)(n); }
+void omp_set_num_threads(int n) { if (PROGRAMS()) asks(), sets = 1; REAL(omp_set_num_threads)(n); }
+char *getenv(const char *name) { if (!strcmp(name, "OMP_NUM_THREADS") && (!started || PROGRAMS())) asks(); return REAL(getenv)(name); }
 int omp_get_num_threads(void) { if (PROGRAMS()) asks(); return (empty() || trying) && PROGRAMS() ? team() : REAL(omp_get_num_threads)(); }
 int omp_get_team_size(int level) {
 	if (PROGRAMS()) asks();
@@ -59,12 +62,20 @@ int omp_get_thread_num(void) {
 }
 
 // Libomp's kinds of schedule; the marks are for monotonic or not
-enum { MARKS = 3 << 29, CHUNKED = 33, STATIC = 34, DYNAMIC = 35, GUIDED = 36, ORDERED = 64 };
+enum { MARKS = 3 << 29, CHUNKED = 33, STATIC = 34, DYNAMIC = 35, GUIDED = 36, RUNTIME = 37, ORDERED = 64 };
 static __thread int not_last;
+static void met_chunks(int kind) { // chunk n is for thread n modulo the number of threads: that is a rule of OpenMP
+	int set, chunk;
+	if (kind == RUNTIME) { REAL(omp_get_schedule)(&set, &chunk); if ((set & INT_MAX) == 1 && chunk > 0) kind = CHUNKED; }
+	if (number < 0 || kind != CHUNKED) return;
+	in_chunks = 1;
+	if (asked || pushed) tell("a loop in chunks, and it knows how many threads there are");
+}
 #define LOOPS(N, T, S) \
 	void __kmpc_dispatch_init_##N(void *l, int32_t g, int32_t kind, T from, T to, S step, S chunk) { \
 		if (number >= 0 && (kind & ~MARKS) >= ORDERED) tell("an ordered loop"); \
 		int plain = kind & ~MARKS; \
+		met_chunks(plain); \
 		if (trying) { \
 			if (plain >= ORDERED) tell("an ordered loop"); \
 			uint64_t trip = TRIP(from, to, step), n, at = try_loop(trip, &n); \
@@ -93,6 +104,7 @@ static __thread int not_last;
 		return more; } \
 	void __kmpc_for_static_init_##N(void *l, int32_t g, int32_t kind, int32_t *last, T *from, T *to, S *stride, S step, S chunk) { \
 		int plain = kind & ~MARKS; \
+		met_chunks(plain); \
 		if (trying) { \
 			uint64_t trip = TRIP(*from, *to, step), n, at = try_loop(trip, &n); const T start = *from; \
 			if (last) *last = 0; \

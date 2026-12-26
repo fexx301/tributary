@@ -2,7 +2,7 @@
    began sooner does more of it. What a number was given is kept: a copy that takes a lost one's place asks the same questions
    and gets the same answers, so its iterations are the lost one's, and nobody else's. */
 
-extern int omp_get_num_threads(void), omp_get_max_threads(void), omp_get_num_teams(void);
+extern int omp_get_num_threads(void), omp_get_max_threads(void), omp_get_num_teams(void), omp_get_max_active_levels(void);
 extern void __kmpc_for_static_fini(void *, int32_t);
 enum { DEALT = 64 }; // loops of this kind in one region
 typedef struct { uint32_t loop, nth; uint64_t trip, least, chunk; } Want; // a copy's nth question about a loop

@@ -10,6 +10,7 @@ static int look(struct dl_phdr_info *info, size_t size, void *unused) { // each 
 	if (*info->dlpi_name)
 		for (size_t i = 0; i < sizeof those / sizeof *those; i++) is_runtime |= !strncmp(name, those[i], strlen(those[i]));
 	is_runtime |= !strcmp(name, "loader"); // ld-linux by the name our images give it
+	if (!is_runtime && !is_cxx) find_atomics(info, !strncmp(name, "libatomic.so", 12)); // libstdc++ has them to count references
 	uintptr_t fixed = 0;
 	for (int i = 0; i < info->dlpi_phnum; i++)
 		if (info->dlpi_phdr[i].p_type == PT_GNU_RELRO)

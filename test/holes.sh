@@ -10,13 +10,14 @@ $cc -O2 -w -fPIC -shared -DLIB -o build/h/libcount.so test/holes/61-thread-of-a-
 for p in test/holes/*.c test/holes/*.cpp; do
   n=$(basename "${p%.*}"); [ "$n" = 14-lib ] && continue
   c=$cc; [ "${p##*.}" = cpp ] && c=$cc++
-  $c -O2 -w -fopenmp "$p" -o "build/h/$n" -Lbuild/h $([[ $n = 14-* ]] && echo -ldlib) $([[ $n = 61-* ]] && echo -lcount) -Wl,-rpath,"$here/build/h" -lm -ldl -lpthread
+  $c -O2 -w -fopenmp "$p" -o "build/h/$n" -Lbuild/h $([[ $n = 14-* ]] && echo -ldlib) $([[ $n = 61-* ]] && echo -lcount) $([[ $n = 70-* ]] && echo -latomic) -Wl,-rpath,"$here/build/h" -lm -ldl -lpthread
 done
 one() { # one PROGRAM COPIES
   local d want got rc=0 err=$here/build/h/$1.$2.err; d=$(mktemp -d); cd "$d"; cp "$here/build/h/plug.so" .
   want=$(timeout 40 "$here/build/h/$1" 2>/dev/null) || want="$want (rc $?)"
   got=$(timeout 40 env LD_PRELOAD="$here/build/tributary.so" LD_BIND_NOW=1 TRIBUTARY=$2 TRIBUTARY_SERVICE=fork TRIBUTARY_STATS=1 TRIBUTARY_ALWAYS=1 TRIBUTARY_LIMIT=15 "$here/build/h/$1" 2>"$err") || got="$got (rc $?)"
   local how; how="$(grep -c ': merged' "$err" || true) merged, $(grep 'ran here' "$err" | sed 's/.*ran here: //; s/;.*//' | sort -u | paste -s -d, -)$(grep -o 'off: .*' "$err" | head -1)" || true
+  [[ $1 = 76-* && $how = 0* && $(uname -m) = x86_64 ]] && got="$got, but not merged"
   [ "$want" = "$got" ] && echo "ok   $1, $2 copies: [$got] $how" || echo "WRONG $1, $2 copies: want [$want] got [$got] $how"
 }
 export OMP_NUM_THREADS=4

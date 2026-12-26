@@ -1,15 +1,16 @@
-// Every iteration adds to one number, slowly enough that all copies take part. No merge of that can be right, so it runs at home.
+// Every iteration writes one byte, slowly enough that all copies take part. Eight of them lie in a word, so two copies change one: that
+// is not merged, and runs at home.
 #include <stdio.h>
-#include <stdlib.h>
 #include <time.h>
-int main(int c, char **v) {
-	int all = c > 1 ? atoi(v[1]) : 100;
-	long n = 0;
+int main(void) {
+	enum { ALL = 100 };
+	char did[ALL] = {0};
+	int n = 0;
 #pragma omp parallel for
-	for (int i = 0; i < all; i++) {
+	for (int i = 0; i < ALL; i++) {
 		nanosleep(&(struct timespec){0, 20000000}, 0);
-#pragma omp atomic
-		n++;
+		did[i] = 1;
 	}
-	printf("%ld (want %d)\n", n, all);
+	for (int i = 0; i < ALL; i++) n += did[i];
+	printf("%d (want %d)\n", n, ALL);
 }

@@ -6,20 +6,6 @@ static Range tracked[TRACKED];
 static int tracking;
 static struct sigaction before;
 
-// Whether this instruction is an atomic that also tells what was there before. With one the program can make a lock of its own, of
-// C++'s atomics say, and under it an iteration goes by what others did. That is seen here if it is the first to write to its page
-static int tells_before(const uint8_t *at) {
-#if defined __x86_64__
-	int locked = 0;
-	for (; *at == 0xf0 || *at == 0x66 || *at == 0xf2 || *at == 0xf3 || (*at & 0xf0) == 0x40; at++) locked |= *at == 0xf0; // prefixes
-	// xchg; cmpxchg, xadd, and cmpxchg of 8 or 16 bytes
-	return (*at & 0xfe) == 0x86 || (locked && *at == 0x0f && ((at[1] & 0xfe) == 0xb0 || (at[1] & 0xfe) == 0xc0 || at[1] == 0xc7));
-#else
-	uint32_t i; memcpy(&i, at, sizeof i);
-	return (i & 0x3f000000) == 0x08000000 || (i & 0x3b200c00) == 0x38200000; // stxr, stlr and cas; ldadd and its like, and swp
-#endif
-}
-
 // Opens the page that is written, and more behind it the longer the run of written pages before it is, up to 1 MiB: a fault
 // costs more than a page sent for nothing, which changes nothing in the merge. Linux gives a process 65530 separate pieces of
 // memory, so one that writes here and there gets 256 KiB at a time before it runs out.
@@ -32,7 +18,8 @@ static void fault(int sig, siginfo_t *info, void *context) {
 	char *by = (char *)((ucontext_t *)context)->uc_mcontext.pc;
 #endif
 	for (int i = 0; i < tracking; i++) if (at >= tracked[i].from && at < tracked[i].to) {
-		if (!within(by, runtime, runtimes) && tells_before((uint8_t *)by)) tell("an atomic by which an iteration can go by what others did");
+		int is_atomic = 0; // in assembly that no table tells of, there is no breakpoint on it
+		if (!within(by, runtime, runtimes) && !within(by, &cxx, 1) && instruction((uint8_t *)by, &is_atomic, NULL) && is_atomic && noted((uint8_t *)by) < 0) tell(by_others);
 		size_t page = (at - tracked[i].from) / PAGE, all = (tracked[i].to - tracked[i].from) / PAGE, n = 1;
 		while (n < 256 && n <= page && written[i][page - n]) n *= 2;
 		if (__atomic_add_fetch(&faults, 1, __ATOMIC_RELAXED) > 20000 && n < 64) page &= ~63ul, n = 64;

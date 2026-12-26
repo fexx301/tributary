@@ -53,6 +53,7 @@ IN_NO_COPY(int, omp_get_ancestor_thread_num, (int l), (l), "a region that asks w
 IN_NO_COPY(pid_t, gettid, (void), (), "a region that asks which thread it is on")
 IN_NO_COPY(pthread_t, pthread_self, (void), (), "a region that asks which thread it is on")
 IN_NO_COPY(int, sched_getcpu, (void), (), "a region that asks which processor it is on")
+IN_NO_COPY(int, sched_yield, (void), (), "a wait for other iterations")
 IN_NO_COPY(int, __cxa_atexit, (void (*f)(void *), void *x, void *d), (f, x, d), "something left to do at the end")
 IN_NO_COPY(int, on_exit, (void (*f)(int, void *), void *x), (f, x), "something left to do at the end")
 IN_NO_COPY(int, rand, (void), (), "libc's random numbers")
@@ -120,6 +121,15 @@ int ioctl(int f, unsigned long r, ...) {
 	return REAL(ioctl)(f, r, with);
 }
 #define BY_THE_STACK(name, params, T, to, args) int name params { T own; int failed = REAL(name) args; if (!failed && to) *to = own; return failed; }
+// These return a place in libc's own memory, which is not watched. So the program gets what is there in memory of its own
+#define ITS_OWN(R, name, params, args, size) R *name params { \
+	static R *own; R *got = REAL(name) args; \
+	if (!copies || !got || !PROGRAMS() || (!own && !(own = take(128, 16)))) return got; \
+	return memcpy(own, got, size); }
+ITS_OWN(struct tm, gmtime, (const time_t *t), (t), sizeof *got)
+ITS_OWN(struct tm, localtime, (const time_t *t), (t), sizeof *got)
+ITS_OWN(char, asctime, (const struct tm *t), (t), strlen(got) + 1)
+ITS_OWN(char, ctime, (const time_t *t), (t), strlen(got) + 1)
 BY_THE_STACK(clock_gettime, (clockid_t c, struct timespec *t), struct timespec, t, (c, &own))
 BY_THE_STACK(clock_getres, (clockid_t c, struct timespec *t), struct timespec, t, (c, &own))
 BY_THE_STACK(gettimeofday, (struct timeval *restrict t, void *restrict z), struct timeval, t, (&own, z))
