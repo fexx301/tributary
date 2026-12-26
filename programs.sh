@@ -5,7 +5,7 @@ cd "$(dirname "$0")" && . ./one-server.sh
 cd ..
 clang -O2 -Wall -fPIC -shared -static-libgcc -o build/tributary.so guest/tributary.c -ldl -lpthread
 MARCH=x86-64-v2 ./test/xsbench.sh; MARCH=x86-64-v2 ./test/smallpt.sh; clang -O2 -march=x86-64-v2 -fopenmp test/hundred.c -o build/hundred
-[ -n "${LOOPS:-}" ] || MARCH=x86-64-v2 ./test/gmic.sh
+[ -n "${LOOPS:-}${CHANCE:-}" ] || MARCH=x86-64-v2 ./test/gmic.sh
 rm -rf build/chance; mkdir -p build/chance; [ -z "${CHANCE:-}" ] || { python3 test/chance.py build/chance 50001 "$CHANCE"; for p in build/chance/*.c build/chance/*.cpp; do
   c=clang; [ "${p##*.}" = cpp ] && c=clang++; $c -O1 -w -march=x86-64-v2 -fopenmp "$p" -o "${p%.*}" -lm -latomic; rm "$p"; done; }
 mkdir -p build/lib; [ -x build/gmic.bin ] || cp build/hundred build/gmic.bin # loops.sh has no use for it

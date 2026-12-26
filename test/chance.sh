@@ -13,4 +13,4 @@ one() { # one PROGRAM
   done
 }
 export -f one; printf '%s\n' build/r/*.c* | sed 's#.*/##' | xargs -P "$(nproc)" -I{} bash -c 'one {}' | tee build/r.out
-echo "$(ls build/r/*.err | wc -l) runs of ${1:-200} programs, $(cat build/r/*.err | grep -c ': merged') loops merged, $(cat build/r/*.err | grep -c 'ran here') at home, $(wc -l < build/r.out) wrong"; [ ! -s build/r.out ]
+echo "$([ -s build/r.out ] && echo FAIL || echo "ok  ") $(ls build/r/*.err | wc -l) runs of ${1:-200} programs, $(cat build/r/*.err | grep -c ': merged') loops merged, $(cat build/r/*.err | grep -c 'ran here') at home, $(wc -l < build/r.out) wrong"; [ ! -s build/r.out ]

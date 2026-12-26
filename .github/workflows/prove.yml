@@ -19,7 +19,7 @@ jobs:
         run: ./prove.sh machines ./programs.sh
         env: { LONGEST: 32, POOL_GIB: 16 }
   answers:
-    name: Programs written to get a wrong answer, and twelve that others wrote
+    name: Programs written to get a wrong answer, or made by chance, and twelve that others wrote
     runs-on: ubuntu-26.04
     timeout-minutes: 25
     steps:
@@ -30,6 +30,8 @@ jobs:
         run: ./prove.sh holes ./test/holes.sh
       - if: always()
         run: ./prove.sh lost ./test/lost.sh
+      - if: always()
+        run: ./prove.sh chance ./test/chance.sh 100 $RANDOM # others each time
       - if: always()
         run: ./test/others.sh && ALWAYS=1 LIMIT=120 ATONCE=2 ./prove.sh others ./test/others-check.sh
         env: { MARCH: x86-64-v2 }

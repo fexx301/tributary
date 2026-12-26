@@ -17,3 +17,5 @@ jobs:
         run: ./test/lost.sh
       - if: always()
         run: ./test/holes.sh
+      - if: always()
+        run: ./test/instructions.sh

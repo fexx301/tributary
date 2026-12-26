@@ -32,7 +32,7 @@
 
 Preload [one library](guest/tributary.c) and run [one service on each host](host/service.mjs). Both the program and virtax stay unchanged.
 
-**We tried hard to make it wrong.** [67 programs written for that, and 1,600 made by chance](#we-attacked-it): none of their 4,934 runs is wrong now. Before the last repair, 303 of the first 600 random ones were.
+**We tried hard to make it wrong.** [77 programs written for that, 2,000 made by chance, and SUITEPROGRAMS that others wrote to test an OpenMP](#we-attacked-it): none of their ALLRUNS runs is wrong now. Before the last repairs, 214 of the first 600 random ones were.
 
 ## Six servers
 
@@ -76,20 +76,20 @@ copy 1 sent        1 1 1 7     it wrote the last
 merged             5 1 1 7
 ```
 
-**If Tributary detects that two copies changed the same word, it discards the entire merge and runs the loop locally.** By default it checks eight bytes at a time before applying any changes. Here [every iteration adds to the same counter](test/clash.c).
+**If Tributary detects that two copies changed the same word, it discards the entire merge and runs the loop locally.** By default it checks eight bytes at a time before applying any changes. Here [every iteration writes one byte](test/clash.c), so eight of them share a word. It needs no virtax: `TRIBUTARY_SERVICE=fork` makes copies of the process instead.
 
 ```console
-$ TRIBUTARY=2 TRIBUTARY_STATS=1 LD_PRELOAD=/tributary.so LD_BIND_NOW=1 ./clash 1000
-tributary: region 0: ran here: copies 1 and 0 both changed the word at 0x7ffdeeafa8c0; ...
-1000 (want 1000)
+$ TRIBUTARY=2 TRIBUTARY_SERVICE=fork TRIBUTARY_STATS=1 LD_PRELOAD=./tributary.so LD_BIND_NOW=1 ./clash
+tributary: region 0: ran here: copies 1 and 0 both changed the word at 0xfffffd136828; ...
+100 (want 100)
 ```
 
-A conflict check can miss a dependency. Two iterations can each look at what the other is about to change, and then write to different words. Databases call that write skew, and no comparison finds it. So a loop that goes by what others do is refused before anything is compared. We wrote [67 programs to look for mistakes](#we-attacked-it) and list the [cases we still miss](#where-it-helps-and-where-it-does-not). Four checks catch what the comparison cannot.
+A conflict check can miss a dependency. Two iterations can each look at what the other is about to change, and then write to different words. Databases call that write skew, and no comparison finds it. So a loop that goes by what others do is refused before anything is compared. We wrote [77 programs to look for mistakes](#we-attacked-it) and list the [cases we still miss](#where-it-helps-and-where-it-does-not). Four checks catch what the comparison cannot.
 
 - **A rehearsal.** Each copy first runs the region on one thread, with no iterations. If that writes anything, the region does more than its loop, and stays at home.
 - **A filter.** Each copy works under seccomp. If it reads a file or sends a packet, its answer is thrown away.
 - **Refusals by name.** Barriers, locks, flushes, tasks, nested regions, `rand` and more end the attempt as they are met.
-- **A look at the instruction.** A copy stops at its first write to each page anyway. If that is the kind of atomic that a home-made lock needs, the loop stays at home.
+- **A breakpoint on every atomic.** A program can make a lock of its own out of one. So in a copy, [a breakpoint takes the place of each atomic and each fence](guest/atomics.h) in the program's code, and a loop that comes to one stays at home.
 
 In [guest/merge.h](guest/merge.h), `agree` checks the returned pages before `apply` writes any of them.
 
@@ -136,11 +136,13 @@ The first version passed every test we had. Then we wrote 24 small programs to g
 | [Has each thread count itself in a reduction](test/holes/08-work-of-each-thread-in-a-reduction.c) | 1004 | 1009 |
 | [Reads a shared file inside the loop](test/holes/04-reads-a-shared-file.c) | 499500 | 124750 or 125250 |
 
-The suite now has [67 programs](test/holes). [Each runs twice](test/holes.sh), with two and three copies of the process. **All 134 runs match the program's own answer**, including the loops Tributary refuses to merge.
+The suite now has [77 programs](test/holes). [Each runs twice](test/holes.sh), with two and three copies of the process. **All 154 runs match the program's own answer**, including the loops Tributary refuses to merge.
 
 One failure we found on 25 December was easy to miss. When the kernel tried to write to a page we were watching, the system call failed without triggering our page fault handler. [Program 59](test/holes/59-kernel-may-not-write.c) caught it.
 
-On 26 December we went for the blind spots that this page had listed itself. We wrote ten correct programs, and nine got a wrong answer without a word, or crashed after a merge. In one, two neighbours each took a [lock made of OpenMP's own atomics](test/holes/62-lock-made-of-atomics.c), each saw the other's place free, and both moved in. In another, the loop wrote to [memory that libc had allocated](test/holes/63-memory-from-libc.c), and all of it was lost. They are right now, and most of those loops are even merged. Since then [1,600 programs made by chance](test/chance.sh) have run on two, three and five copies. None of the 4,800 runs was wrong. With the library of the day before, 303 of the first 600 were. The [test record](docs/tests.md#never-a-wrong-answer-without-a-word) describes what we fixed and what remains.
+On 26 December we went for the blind spots that this page had listed itself. Nine of ten correct programs got a wrong answer without a word, or crashed after a merge. In one, two neighbours each took a [lock made of OpenMP's own atomics](test/holes/62-lock-made-of-atomics.c), each saw the other's place free, and both moved in. With that repaired, a second reading still got 14 of its 27 programs wrong. A lock [on the stack](test/holes/68-locks-of-every-kind.c) went unseen, and so did a [fence](test/holes/69-fences.c). That is why every atomic has a breakpoint now.
+
+[Programs made by chance](test/chance.sh) then found what no reading had: a loop that [collects in a vector](test/holes/77-collected-in-a-vector.cpp) came back with its first elements overwritten. With the library of that morning, 214 of their first 600 runs were wrong. **Now 2,000 programs in C and C++ are right in all of their 6,000 runs**, on two, three and five copies. The [programs that LLVM and the OpenMP validation suite use](test/suites.sh) to test an OpenMP do on copies what they do alone, in all SUITERUNS runs of SUITEPROGRAMS. The [test record](docs/tests.md#never-a-wrong-answer-without-a-word) describes what we fixed and what remains.
 
 ## When a server dies
 
@@ -202,7 +204,7 @@ The other nine stayed on one server. For eight of them [the loops are too short]
 |---|---|
 | **What it does with virtax** | [What each part of virtax does here](#what-each-part-of-virtax-does-here), then the [host service](host/service.mjs): `fork` makes the copies, and `inherit` takes over when the program's own server dies |
 | **How hard the problem is** | [guest/merge.h](guest/merge.h), then `__kmpc_fork_call` in [guest/tributary.c](guest/tributary.c), which is a loop from start to end. The head of that file says how to read the rest |
-| **How well it is built** | [298 checks without virtax](#check-it-yourself), 67 host tests covering [the service](host/service.test.mjs) and [takeover](host/heir.test.mjs), and [the test log](docs/tests.md) with the rules and the runs that failed |
+| **How well it is built** | [318 checks without virtax](#check-it-yourself), 67 host tests covering [the service](host/service.test.mjs) and [takeover](host/heir.test.mjs), and [the test log](docs/tests.md) with the rules and the runs that failed |
 | **virtax itself** | [What we ran into](docs/virtax-notes.md). The virtax team confirmed our first two reports. Version 0.1.21 fixed [#2008](https://github.com/boxd-sh/virtax/issues/2008). We [tested a workaround](docs/tests.md#fifteenth-test-virtax-0121-and-the-host-service-in-steps) for [#2141](https://github.com/boxd-sh/virtax/issues/2141). Two more are open: [#2357](https://github.com/boxd-sh/virtax/issues/2357), with a repair that we built and tried, and [#2358](https://github.com/boxd-sh/virtax/issues/2358) |
 
 ## Where it helps, and where it does not
@@ -214,11 +216,11 @@ The other nine stayed on one server. For eight of them [the loops are too short]
 - **A fast pool,** since each copy elsewhere brings the machine's memory over from it. On one cloud disk of 165 MB/s, a loop of 5.3 s took 12.2 s on three servers.
 - **A program that is right with any number of threads,** as OpenMP programs should be. One that counts on having four gets the answer of eight, or of more.
 
-**It leaves alone** short loops, regions whose threads wait for each other or look at what others do, and any program with timers or threads of its own. Before a loop's first fork, a child of the process tries a few iterations: if it is too short, or would be refused, it stays at home until it has grown long enough.
+**It leaves alone** short loops, regions whose threads wait for each other or look at what others do, loops with atomics, and any program with timers or threads of its own. Before a loop's first fork, a child of the process tries a few iterations: if it is too short, or would be refused, it stays at home until it has grown long enough.
 
 **Its limits:** one such program to a machine, since whatever else runs there is copied and then stopped; 500 forks of a machine in all, as virtax can keep 64 MiB of its pool for each; and the copies of four regions at one time.
 
-**It does not see** a lock that the program makes itself, of C++'s atomics say, if it lies on the stack of `main` or in a page that the loop has written to before. Nor does it see writes to libc's own variables, as through the pointer that `gmtime` returns. The [head of the library](guest/tributary.c) lists the rest.
+**It does not see** that a program counts how many of its threads had something to do: two copies of four threads are eight. Nor does it see an atomic on 16 bytes that the compiler made a plain instruction. The [head of the library](guest/tributary.c) lists the rest.
 
 ## Use it on a cluster of yours
 
@@ -250,13 +252,15 @@ The other nine stayed on one server. For eight of them [the loops are too short]
 
 | | Needs | What it shows |
 |---|---|---|
-| `test/merge.sh`, `test/holes.sh`, `test/lost.sh` | Linux, `clang`, `libomp-dev`, and two minutes | The merge, the 67 programs, and copies that die, with processes in place of machines. No virtax |
-| `test/chance.sh` | The same, and `python3` | Another 200 programs, made by chance. `test/chance.sh 200 201` makes the next 200 |
+| `test/merge.sh`, `test/holes.sh`, `test/lost.sh` | Linux, `clang`, `libomp-dev`, and two minutes | The merge, the 77 programs, and copies that die, with processes in place of machines. No virtax |
+| `test/chance.sh` | The same, and `python3` | Another 200 programs, made by chance in C and C++. `test/chance.sh 200 201` makes the next 200 |
+| `test/suites.sh` | The same, and `git` | The programs that LLVM and the OpenMP validation suite use to test an OpenMP, alone and on copies |
+| `test/instructions.sh` | The same, on x86-64 | Where the library reads an instruction, `objdump` reads one too: a breakpoint must not land in the middle |
 | `./programs.sh` | An empty Ubuntu server with KVM and kernel 6.17 or later, `sudo apt install docker.io jq gcc clang libomp-dev libpng-dev nodejs npm`, and its user in the group `docker`. It installs virtax, which has no uninstall | XSBench, [smallpt](https://www.kevinbeason.com/smallpt/) and G'MIC, unchanged, on copies of a real machine: the same checksum, and the same pictures byte for byte |
 | `./test.sh` | The same | 20 forks from inside a function call |
 | `./speed.sh`, `./others-speed.sh`, `./crash.sh` | Two workers. [cloud/gcp.sh](cloud/gcp.sh) and [mac/](mac) make them | Scaling and recovery after a forced reboot |
 
-Without a server: fork this repository, allow workflows under *Actions*, and run **prove**. [One job](.github/workflows/prove.yml) runs three programs on a single virtax host. The other uses process copies for the merge checks, the 67 adversarial programs and the twelve third-party programs. This checks answers. The speed measurements need separate servers.
+Without a server: fork this repository, allow workflows under *Actions*, and run **prove**. [One job](.github/workflows/prove.yml) runs three programs on a single virtax host. The other uses process copies for the merge checks, the 77 adversarial programs, 100 new ones made by chance for that run and the twelve third-party programs. This checks answers. The speed measurements need separate servers.
 
 [docs/tests.md](docs/tests.md) has every test's rule, result and failure, and [results/](results) has the records.
 
