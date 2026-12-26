@@ -1,4 +1,5 @@
-The first part of the eighteenth test, 26 December 2026, 12:06 to 12:20 (UTC+1), at commit 89baecd
+The eighteenth test, 26 December 2026, 12:06 to 13:25 (UTC+1), at commit 89baecd
 
 one-server: three Google Cloud n2-standard-4, one for each of the files, empty Ubuntu 26.04 servers with virtax 0.1.21. prove: prove.sh machines ./programs.sh. always: 80 forced loops in quick turn. chance: 30 programs made by chance, on copies of a real machine.
 processes: one n2-highcpu-16. Copies of the process stand in for those of the machine. merge, holes, lost, others (every loop forced), suites, instructions, and chance: programs 1 to 2000.
+six-servers: six n2-standard-4 and one more for the pool. film-summary: G'MIC, alone and on six; cut: a helper's server is made to reboot; own: the program's own. twice: two servers go in a row, each time the one that the program is on.

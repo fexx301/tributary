@@ -347,7 +347,7 @@ Later that day a second reading looked for what the first had left. It had 27 mo
 - **It costs something.** A loop with an atomic stays at home even if no two copies would touch the same number, and so does a loop in chunks if the program knows how many threads there are. The twelve programs that others wrote lose nothing by it: 12,638 of their loops are merged, and it was 12,635 before.
 - **Not ours:** Clang 21 gets the reduction of an array wrong in a `dynamic` loop at `-O2`, on one thread and without this library. That is [known](https://github.com/llvm/llvm-project/issues/200032). One of LLVM's own programs aborts in one run of five, inside libomp.
 
-There are now 150 merge runs, 154 of 77 programs, and 14 of what copies die of, or must not.
+There are now 158 merge runs, 154 of 77 programs, and 14 of what copies die of, or must not.
 
 What it still does not see is in the head of [guest/tributary.c](../guest/tributary.c). The most likely to be met is a program whose answer depends on how many threads had something to do: two copies of four threads are eight, and a loop in pieces is more. A sum of floating-point numbers may round differently, as it may from one plain OpenMP run to the next.
 
@@ -468,13 +468,13 @@ The rule, on six servers as in the [fourteenth test](#fourteenth-test-six-server
 
 Hours later that library was found wrong in [a few more ways](#never-a-wrong-answer-without-a-word), none of which these programs meet. So all of it is done once more.
 
-## Eighteenth test: the library as it is handed in
+## Eighteenth test: a breakpoint on each atomic
 
 Written on 26 December 2026, at noon, before its servers were made. In a copy there is now a breakpoint on each atomic of the program, a copy's memory is closed after a reduction, and more. On x86-64 all that has run with processes in the place of machines only.
 
 The rule, on virtax 0.1.21. On one server: `prove.sh machines ./programs.sh`, 80 forced loops in quick turn, and, for the first time on real machines, 30 programs made by chance with every loop forced. Each prints what it prints alone. On six servers: all of the seventeenth test, with the same to keep. What it gives is written here either way.
 
-**The first part passed,** at commit `89baecd`. [The records](../results/2026-12-26-as-handed-in):
+**The first part passed,** at commit `89baecd`. [The records](../results/2026-12-26-eighteenth-test):
 
 | On one server | The sixteenth test | Now |
 |---|---|---|
@@ -486,7 +486,25 @@ The rule, on virtax 0.1.21. On one server: `prove.sh machines ./programs.sh`, 80
 | 2,000 programs made by chance, on two, three and five copies | | 6,000 of 6,000 runs right, 19,530 loops merged |
 | 2,000 more, on ARM, after they had learnt a few more kinds of loops | | 6,000 of 6,000 runs right, 18,382 loops merged |
 
-SIXSERVERS
+**So did the second,** by its rule, the same afternoon:
+
+| | The fastest of the six alone | Six | | In the fourteenth test |
+|---|---|---|---|---|
+| RSBench | 85.0 s | 16.9, 17.3 s | 5.0 times | 5.0 times |
+| miniBUDE | 142.9 s | 37.3, 38.1 s | 3.8 times | 3.8 times |
+| XSBench | 56.2 s | 14.4, 14.5 s | 3.9 times | 3.6 times |
+| The photograph | 117.3 s | 33.6 s | 3.5 times | 3.5 times |
+| It, with a helper's server made to reboot at three moments | | 52.3, 53.9, 54.9 s | The same file | |
+| It, with the program's own server made to | | 76.2, 86.1, 91.5 s | The same file | |
+| Two servers in a row, each time the program's own | | | The right checksum, on a third | |
+
+**But something had been lost on the way, and no test had an eye on it.** With a helper's server gone the photograph took 52 to 55 s, where it had been 37 to 48 s in the morning. Its loop was no longer dealt out in pieces: each copy had a sixth of it from the start, and the one that took a lost one's place had to do all of that again. G'MIC looks whether `OMP_NUM_THREADS` is set, and since that day the library took whoever reads it for a program that knows how many threads there are. Now that counts only for loops in chunks, where the number gives something away. In [test/pieces.c](../test/pieces.c) a loop counts its own pieces. With the library of this test it fails.
+
+## Nineteenth test: the library as it is handed in
+
+Written on 26 December 2026, in the afternoon, before its six servers were made, and while its single ones were starting. The rule is that of the eighteenth, both parts of it. And the photograph's loop is dealt out in at least 40 pieces again, and with a helper's server gone it takes no more than 50 s. What it gives is written here either way.
+
+NINETEENTH
 
 ## What a point costs
 
