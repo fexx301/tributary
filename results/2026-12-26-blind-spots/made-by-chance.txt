@@ -1,0 +1,14 @@
+test/chance.sh on a Mac (ARM), 26 December 2026: programs 1 to 1600, 200 at a time, with the library of commit 994a8b3
+
+600 runs of 200 programs, 1905 loops merged, 387 at home, 0 wrong
+600 runs of 200 programs, 1987 loops merged, 488 at home, 0 wrong
+600 runs of 200 programs, 2012 loops merged, 451 at home, 0 wrong
+600 runs of 200 programs, 2032 loops merged, 386 at home, 0 wrong
+600 runs of 200 programs, 2047 loops merged, 422 at home, 0 wrong
+600 runs of 200 programs, 2094 loops merged, 363 at home, 0 wrong
+600 runs of 200 programs, 1978 loops merged, 446 at home, 0 wrong
+600 runs of 200 programs, 2008 loops merged, 404 at home, 0 wrong
+
+Programs 1 to 200 with the library of the day before, commit c761668
+
+600 runs of 200 programs, 1959 loops merged, 480 at home, 303 wrong

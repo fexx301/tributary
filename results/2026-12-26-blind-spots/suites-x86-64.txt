@@ -1,0 +1,171 @@
+The suites that need no virtax, on x86-64 (n2-standard-4, Ubuntu 26.04), 26 December 2026, commit 6a1ad9b
+
+merge.sh: PROVEN: 150 of 150 right
+holes.sh: PROVEN: 134 of 134 right
+lost.sh: PROVEN: 14 of 14 right
+the twelve: PROVEN: 24 of 24 right
+
+== the 67 programs
+ok   01-second-region-writes-memory-a-region-allocated, 2 copies: [1998000] 2 merged,
+ok   01-second-region-writes-memory-a-region-allocated, 3 copies: [1998000] 2 merged,
+ok   02-nested-region-shared-out-twice, 2 copies: [10000] 0 merged, a region inside a region
+ok   02-nested-region-shared-out-twice, 3 copies: [10000] 0 merged, a region inside a region
+ok   03-thread-local, 2 copies: [4096] 0 merged, off: it has thread-local variables
+ok   03-thread-local, 3 copies: [4096] 0 merged, off: it has thread-local variables
+ok   04-reads-a-shared-file, 2 copies: [499500] 0 merged, system call 0 inside a region
+ok   04-reads-a-shared-file, 3 copies: [499500] 0 merged, system call 0 inside a region
+ok   05-read-into-shared-memory, 2 copies: [1048576] 0 merged, system call 17 inside a region
+ok   05-read-into-shared-memory, 3 copies: [1048576] 0 merged, system call 17 inside a region
+ok   06-critical-greedy-colouring, 2 copies: [0] 0 merged, a critical section
+ok   06-critical-greedy-colouring, 3 copies: [0] 0 merged, a critical section
+ok   07-num-threads-left-behind, 2 copies: [ok] 1 merged, a part for one thread
+ok   07-num-threads-left-behind, 3 copies: [ok] 1 merged, a part for one thread
+ok   08-work-of-each-thread-in-a-reduction, 2 copies: [1004] 0 merged, a reduction that counts more than its loops
+ok   08-work-of-each-thread-in-a-reduction, 3 copies: [1004] 0 merged, a reduction that counts more than its loops
+ok   09-seed-from-thread-number, 2 copies: [8000] 0 merged, a region that asks which thread it is on
+ok   09-seed-from-thread-number, 3 copies: [8000] 0 merged, a region that asks which thread it is on
+ok   10-libc-heap-valloc-reallocarray-getline, 2 copies: [4096 4096 4096] 1 merged,
+ok   10-libc-heap-valloc-reallocarray-getline, 3 copies: [4096 4096 4096] 1 merged,
+ok   11-asprintf-inside, 2 copies: [1000] 1 merged,
+ok   11-asprintf-inside, 3 copies: [1000] 1 merged,
+ok   12-trimmed-mapping, 2 copies: [1048576] 1 merged,
+ok   12-trimmed-mapping, 3 copies: [1048576] 1 merged,
+ok   13-reserved-then-mprotected, 2 copies: [1048576] 0 merged, off: it calls the kernel itself for memory or threads
+ok   13-reserved-then-mprotected, 3 copies: [1048576] 0 merged, off: it calls the kernel itself for memory or threads
+ok   14-library-constructor-memory, 2 copies: [4096] 0 merged, off: a library of its allocated before this one started
+ok   14-library-constructor-memory, 3 copies: [4096] 0 merged, off: a library of its allocated before this one started
+ok   15-dlopened-globals, 2 copies: [4096] 0 merged,
+ok   15-dlopened-globals, 3 copies: [4096] 0 merged,
+ok   16-large-static-chunk-overflows, 2 copies: [1000000000 999999999] 0 merged, a loop whose chunks do not fit its numbers
+ok   16-large-static-chunk-overflows, 3 copies: [1000000000 999999999] 0 merged, a loop whose chunks do not fit its numbers
+ok   17-other-thread-writes-meanwhile, 2 copies: [1] 0 merged, off: it has threads of its own
+ok   17-other-thread-writes-meanwhile, 3 copies: [1] 0 merged, off: it has threads of its own
+ok   18-map-reduction, 2 copies: [1000 499500] 1 merged,
+ok   18-map-reduction, 3 copies: [1000 499500] 1 merged,
+ok   19-string-reduction, 2 copies: [999 item999] 1 merged,
+ok   19-string-reduction, 3 copies: [999 item999] 1 merged,
+ok   20-rand-inside, 2 copies: [1] 0 merged, libc's random numbers
+ok   20-rand-inside, 3 copies: [1] 0 merged, libc's random numbers
+ok   21-omp-alloc, 2 copies: [4096] 0 merged, off: it allocates from libomp
+ok   21-omp-alloc, 3 copies: [4096] 0 merged, off: it allocates from libomp
+ok   22-teams-of-different-size, 2 copies: [100000] 1 merged,
+ok   22-teams-of-different-size, 3 copies: [100000] 1 merged,
+ok   23-files-made-and-removed, 2 copies: [0] 0 merged, system call 87 inside a region
+ok   23-files-made-and-removed, 3 copies: [0] 0 merged, system call 87 inside a region
+ok   24-long-double-critical, 2 copies: [2.5] 0 merged, a critical section
+ok   24-long-double-critical, 3 copies: [2.5] 0 merged, a critical section
+ok   25-madvise-inside, 2 copies: [0] 0 merged, memory emptied inside a region
+ok   25-madvise-inside, 3 copies: [0] 0 merged, memory emptied inside a region
+ok   26-usable-size, 2 copies: [0 499500] 1 merged,
+ok   26-usable-size, 3 copies: [0 499500] 1 merged,
+ok   27-reduction-chosen-by-a-loop, 2 copies: [1048576] 0 merged, a reduction that its loops choose
+ok   27-reduction-chosen-by-a-loop, 3 copies: [1048576] 0 merged, a reduction that its loops choose
+ok   28-one-thread-carries-on, 2 copies: [1813115597 3366742873] 0 merged,
+ok   28-one-thread-carries-on, 3 copies: [1813115597 3366742873] 0 merged,
+ok   29-frees-and-allocates-between-regions, 2 copies: [240525115392] 6 merged,
+ok   29-frees-and-allocates-between-regions, 3 copies: [240525115392] 6 merged,
+ok   30-loops-chosen-by-a-loop, 2 copies: [499500] 0 merged, a region whose loops depend on what its loops find
+ok   30-loops-chosen-by-a-loop, 3 copies: [499500] 0 merged, a region whose loops depend on what its loops find
+ok   31-timer, 2 copies: [counted] 0 merged, off: it sets timers, which would go off in every copy
+ok   31-timer, 3 copies: [counted] 0 merged, off: it sets timers, which would go off in every copy
+ok   32-children-with-regions, 2 copies: [48028000 144084000] 21 merged,
+ok   32-children-with-regions, 3 copies: [48028000 144084000] 21 merged,
+ok   33-c11-thread, 2 copies: [7998000 counted] 0 merged, off: it has threads of its own
+ok   33-c11-thread, 3 copies: [7998000 counted] 0 merged, off: it has threads of its own
+ok   34-chunks-in-order, 2 copies: [390000] 2 merged,
+ok   34-chunks-in-order, 3 copies: [390000] 2 merged,
+ok   35-guard-page, 2 copies: [100269823] 0 merged, off: it calls the kernel itself for memory or threads
+ok   35-guard-page, 3 copies: [100269823] 0 merged, off: it calls the kernel itself for memory or threads
+ok   36-signal-meanwhile, 2 copies: [told 1, 7.998e+06] 1 merged,
+ok   36-signal-meanwhile, 3 copies: [told 1, 7.998e+06] 1 merged,
+ok   37-sixty-variables, 2 copies: [3.06153e+06] 1 merged,
+ok   37-sixty-variables, 3 copies: [3.06153e+06] 1 merged,
+ok   38-asks-how-many-threads, 2 copies: [400 4 20 2997] 0 merged, a reduction that counts more than its loops
+ok   38-asks-how-many-threads, 3 copies: [400 4 20 2997] 0 merged, a reduction that counts more than its loops
+ok   39-each-thread-says-so, 2 copies: [4 999] 0 merged,
+ok   39-each-thread-says-so, 3 copies: [4 999] 0 merged,
+ok   40-writes-to-its-arguments, 2 copies: [/40-WRITES-TO-ITS-ARGUMENTS] 0 merged, copies 1 and 0 both changed the word at 0x7fff19dd1d0c
+ok   40-writes-to-its-arguments, 3 copies: [/40-WRITES-TO-ITS-ARGUMENTS] 0 merged, copies 2 and 0 both changed the word at 0x7ffc7190acec
+ok   41-last-call-of-a-constructor, 2 copies: [5000998576] 2 merged,
+ok   41-last-call-of-a-constructor, 3 copies: [5000998576] 2 merged,
+ok   42-shared-then-writable, 2 copies: [1000 1000] 0 merged, off: it calls the kernel itself for memory or threads
+ok   42-shared-then-writable, 3 copies: [1000 1000] 0 merged, off: it calls the kernel itself for memory or threads
+ok   43-kernel-writes-to-memory, 2 copies: [14] 0 merged, system call 302 inside a region
+ok   43-kernel-writes-to-memory, 3 copies: [14] 0 merged,
+ok   44-allocates-without-end, 2 copies: [0 wrong bytes, 2147450880, small] 1 merged,
+ok   44-allocates-without-end, 3 copies: [0 wrong bytes, 2147450880, small] 1 merged,
+ok   45-other-locks, 2 copies: [0 0 0 0 0 0 ] 0 merged, a lock
+ok   45-other-locks, 3 copies: [0 0 0 0 0 0 ] 0 merged, a lock
+ok   46-exit-handler-inside, 2 copies: [999
+ok   46-exit-handler-inside, 3 copies: [999
+ok   47-keys-for-each-thread, 2 copies: [250] 0 merged, off: it keeps things for each thread
+ok   47-keys-for-each-thread, 3 copies: [250] 0 merged, off: it keeps things for each thread
+ok   48-which-thread-by-other-names, 2 copies: [4 4 4] 0 merged, a region that asks which thread it is on
+ok   48-which-thread-by-other-names, 3 copies: [4 4 4] 0 merged, a region that asks which thread it is on
+ok   49-another-file-on-standard-output, 2 copies: [at five
+ok   49-another-file-on-standard-output, 3 copies: [at five
+ok   50-writes-code, 2 copies: [14000] 0 merged, off: it calls the kernel itself for memory or threads
+ok   50-writes-code, 3 copies: [14000] 0 merged, off: it calls the kernel itself for memory or threads
+ok   51-closes-everything, 2 copies: [999000] 2 merged,
+ok   51-closes-everything, 3 copies: [999000] 2 merged,
+ok   52-scratch-that-gets-out, 2 copies: [4 20 999] 0 merged, an atomic by which an iteration can go by what others did
+ok   52-scratch-that-gets-out, 3 copies: [4 20 999] 0 merged, an atomic by which an iteration can go by what others did
+ok   53-a-place-for-each-thread, 2 copies: [400 hits 56] 1 merged,
+ok   53-a-place-for-each-thread, 3 copies: [400 hits 56] 0 merged, copies 1 and 0 both changed the word at 0x7ffe62856894
+ok   54-clause-of-a-region-on-one-thread, 2 copies: [4.0 threads, 9.211583] 0 merged, a loop that asks how many threads there are
+ok   54-clause-of-a-region-on-one-thread, 3 copies: [4.0 threads, 9.211583] 0 merged, a loop that asks how many threads there are
+ok   55-locked-then-calloc, 2 copies: [0 99] 1 merged,
+ok   55-locked-then-calloc, 3 copies: [0 99] 1 merged,
+ok   56-sets-the-number-of-threads, 2 copies: [3.0 threads, 9.211583] 1 merged,
+ok   56-sets-the-number-of-threads, 3 copies: [3.0 threads, 9.211583] 1 merged,
+ok   57-children-it-waits-for, 2 copies: [41932805.849949 12] 5 merged,
+ok   57-children-it-waits-for, 3 copies: [41932805.849949 12] 5 merged,
+ok   58-maps-by-a-call-of-its-own, 2 copies: [4999950000] 0 merged, off: it calls the kernel itself for memory or threads
+ok   58-maps-by-a-call-of-its-own, 3 copies: [4999950000] 0 merged, off: it calls the kernel itself for memory or threads
+ok   59-kernel-may-not-write, 2 copies: [64 64 64, 0 failed] 1 merged, a region that asks which processors it has,a system call of the program's own
+ok   59-kernel-may-not-write, 3 copies: [64 64 64, 0 failed] 1 merged, a region that asks which processors it has,a system call of the program's own
+ok   60-libcs-memory-made-larger, 2 copies: [3064111104] 1 merged,
+ok   60-libcs-memory-made-larger, 3 copies: [3064111104] 1 merged,
+ok   61-thread-of-a-library, 2 copies: [the count went back 0 times] 0 merged, off: it has threads of its own
+ok   61-thread-of-a-library, 3 copies: [the count went back 0 times] 0 merged, off: it has threads of its own
+ok   62-lock-made-of-atomics, 2 copies: [1000 in the set, 0 pairs of neighbours] 0 merged, an atomic by which an iteration can go by what others did
+ok   62-lock-made-of-atomics, 3 copies: [1000 in the set, 0 pairs of neighbours] 0 merged, an atomic by which an iteration can go by what others did
+ok   63-memory-from-libc, 2 copies: [5999000 2000 417251 627294 xxxx [begun, found 1000, done] 47] 3 merged,
+ok   63-memory-from-libc, 3 copies: [5999000 2000 417251 627294 xxxx [begun, found 1000, done] 47] 3 merged,
+ok   64-memory-from-libc-in-the-loop, 2 copies: [211161] 1 merged,
+ok   64-memory-from-libc-in-the-loop, 3 copies: [211161] 1 merged,
+ok   65-kernel-tells, 2 copies: [12000 of 12000] 1 merged, signals held back inside a region
+ok   65-kernel-tells, 3 copies: [12000 of 12000] 1 merged, signals held back inside a region
+ok   66-file-open-meanwhile, 2 copies: [begun, sum 3749925000] 1 merged,
+ok   66-file-open-meanwhile, 3 copies: [begun, sum 3749925000] 1 merged,
+ok   67-locks-of-cpp, 2 copies: [1000 in the set, 0 pairs of neighbours] 0 merged, an atomic by which an iteration can go by what others did
+ok   67-locks-of-cpp, 3 copies: [1000 in the set, 0 pairs of neighbours] 0 merged, an atomic by which an iteration can go by what others did
+
+== the twelve that others wrote, with every loop forced
+ok   comd, 2 copies: as alone with 6 threads; 9 lines; 1286 ms alone, 4057 with it; 133 : merged
+ok   comd, 3 copies: as alone with 9 threads; 9 lines; 1286 ms alone, 3824 with it; 133 : merged
+ok   ep, 2 copies: the same; 4 lines; 1369 ms alone, 1307 with it; 1 ran here: a reduction that others wait for
+ok   ep, 3 copies: the same; 4 lines; 1369 ms alone, 1350 with it; 1 ran here: a reduction that others wait for
+ok   fasttree, 2 copies: the same; 2 lines; 27324 ms alone, 49211 with it; 3696 ran here: a barrier inside a region 531 : merged 56 ran here: copies 46 ran here: a region inside a region
+ok   fasttree, 3 copies: the same; 2 lines; 27324 ms alone, 45314 with it; 3696 ran here: a barrier inside a region 503 : merged 84 ran here: copies 45 ran here: a region inside a region 1 ran here: a critical section
+ok   hpcg, 2 copies: the same; 15 lines; 2524 ms alone, 28105 with it; 2748 : merged 8 ran here: a critical section 2 ran here: a barrier inside a region 1 ran here: a region with no loop to share out
+ok   hpcg, 3 copies: the same; 15 lines; 2524 ms alone, 40592 with it; 2748 : merged 8 ran here: a critical section 2 ran here: a barrier inside a region 1 ran here: a region with no loop to share out
+ok   lavamd, 2 copies: the same; 2 lines; 2181 ms alone, 1712 with it; 1 : merged
+ok   lavamd, 3 copies: the same; 2 lines; 2181 ms alone, 2036 with it; 1 : merged
+ok   llama2c, 2 copies: the same; 2 lines; 50 ms alone, 3272 with it; 165 : merged 80 ran here: copies
+ok   llama2c, 3 copies: the same; 2 lines; 50 ms alone, 3028 with it; 210 : merged 35 ran here: copies
+ok   lulesh, 2 copies: the same; 6 lines; 89 ms alone, 30104 with it; 2520 : merged 216 ran here: a barrier inside a region 132 ran here: a region that asks which thread it is on 78 ran here: a region with no loop to share out
+ok   lulesh, 3 copies: the same; 6 lines; 89 ms alone, 31865 with it; 2520 : merged 216 ran here: a barrier inside a region 132 ran here: a region that asks which thread it is on 78 ran here: a region with no loop to share out
+ok   minibude, 2 copies: the same; 11 lines; 2481 ms alone, 1862 with it; 7 : merged
+ok   minibude, 3 copies: the same; 11 lines; 2481 ms alone, 1637 with it; 7 : merged
+ok   rsbench, 2 copies: the same; 2 lines; 6255 ms alone, 3889 with it; 1 : merged
+ok   rsbench, 3 copies: the same; 2 lines; 6255 ms alone, 3520 with it; 1 : merged
+ok   srad, 2 copies: the same; 2 lines; 1102 ms alone, 3949 with it; 120 : merged
+ok   srad, 3 copies: the same; 2 lines; 1102 ms alone, 3290 with it; 120 : merged
+ok   stream, 2 copies: the same; 2 lines; 2125 ms alone, 30286 with it; 82 : merged 1 ran here: a region with no loop to share out 1 ran here: a part for one thread
+ok   stream, 3 copies: the same; 2 lines; 2125 ms alone, 29681 with it; 82 : merged 1 ran here: a region with no loop to share out 1 ran here: a part for one thread
+ok   tinyraytracer, 2 copies: the same; 2 lines; 294 ms alone, 227 with it; 1 : merged
+ok   tinyraytracer, 3 copies: the same; 2 lines; 294 ms alone, 248 with it; 1 : merged
+ok   fasttree, 3 copies: the same; 2 lines; 27324 ms alone, 45314 with it; 3696 ran here: a barrier inside a region 503 : merged 84 ran here: copies 45 ran here: a region inside a region 1 ran here: a
+ok   lulesh, 2 copies: the same; 6 lines; 89 ms alone, 30104 with it; 2520 : merged 216 ran here: a barrier inside a region 132 ran here: a region that asks which thread it is on 78 ran here: a region
+ok   lulesh, 3 copies: the same; 6 lines; 89 ms alone, 31865 with it; 2520 : merged 216 ran here: a barrier inside a region 132 ran here: a region that asks which thread it is on 78 ran here: a region

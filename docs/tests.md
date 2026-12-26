@@ -323,6 +323,8 @@ A reading on 26 December 2026 went for what the head of the library had listed a
 - **What libc allocates is merged now,** if it does so for the program and not for libomp or for this library. Which of them called libc is read from the stack.
 - **What the kernel tells** goes by way of the stack, or the loop stays at home. This one was in no list: it was found while looking for the others.
 - Program 66 has never been wrong. It has a file open during its loop, and guards the second of these.
+- **Programs made by chance** show how much that was. [test/chance.sh](../test/chance.sh) makes them out of loops that allocate, sort, sum and print into memory, and runs each on two, three and five copies. Of its first 600 runs, 303 were wrong with the library of the day before. Now 1,600 programs are right in all of their 4,800 runs, and 16,063 of their loops were merged.
+- **OpenMP itself is not always right:** a dynamic loop with `lastprivate` gave a wrong last value in 111 of 20,000 loops, with libomp 21 on ARM and without this library. So no program of these has one.
 - **It costs something:** a loop that takes and drops C++'s shared pointers stays at home on ARM, where each of their atomics tells what was there before, and so may one that matches regular expressions, for which libc keeps notes in the program's memory.
 
 What is left is said at the head of the [library](../guest/tributary.c). The most likely to be met is a program whose answer depends on the number of threads: two copies of four threads are eight, and a loop in pieces is more.

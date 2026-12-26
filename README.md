@@ -136,7 +136,7 @@ The first version passed every test we had. Then we wrote 24 small programs to g
 
 The suite now has [67 programs](test/holes). [Each runs twice](test/holes.sh), with two and three copies of the process. **All 134 runs match the program's own answer**, including the loops Tributary refuses to merge.
 
-On 26 December we went for the blind spots that this page had listed itself. We wrote ten correct programs, and nine got a wrong answer without a word, or crashed after a merge. In one, two neighbours each took a [lock made of OpenMP's own atomics](test/holes/62-lock-made-of-atomics.c), each saw the other's place free, and both moved in. In another, the loop wrote to [memory that libc had allocated](test/holes/63-memory-from-libc.c), and all of it was lost. They are right now, and most of those loops are even merged.
+On 26 December we went for the blind spots that this page had listed itself. We wrote ten correct programs, and nine got a wrong answer without a word, or crashed after a merge. In one, two neighbours each took a [lock made of OpenMP's own atomics](test/holes/62-lock-made-of-atomics.c), each saw the other's place free, and both moved in. In another, the loop wrote to [memory that libc had allocated](test/holes/63-memory-from-libc.c), and all of it was lost. They are right now, and most of those loops are even merged. Since then [1,600 programs made by chance](test/chance.sh) have run on two, three and five copies. None of the 4,800 runs was wrong; with the library of the day before, half of them were.
 
 One failure we found on 25 December was easy to miss. When the kernel tried to write to a page we were watching, the system call failed without triggering our page fault handler. [Program 59](test/holes/59-kernel-may-not-write.c) caught it. The [test record](docs/tests.md#never-a-wrong-answer-without-a-word) describes what we fixed and what remains.
 
@@ -249,6 +249,7 @@ The other nine stayed on one server. For eight of them [the loops are too short]
 | | Needs | What it shows |
 |---|---|---|
 | `test/merge.sh`, `test/holes.sh`, `test/lost.sh` | Linux, `clang`, `libomp-dev`, and two minutes | The merge, the 67 programs, and copies that die, with processes in place of machines. No virtax |
+| `test/chance.sh` | The same, and `python3` | Another 200 programs, made by chance. `test/chance.sh 200 201` makes the next 200 |
 | `./programs.sh` | An empty Ubuntu server with KVM and kernel 6.17 or later, `sudo apt install docker.io jq gcc clang libomp-dev libpng-dev nodejs npm`, and its user in the group `docker`. It installs virtax, which has no uninstall | XSBench, [smallpt](https://www.kevinbeason.com/smallpt/) and G'MIC, unchanged, on copies of a real machine: the same checksum, and the same pictures byte for byte |
 | `./test.sh` | The same | 20 forks from inside a function call |
 | `./speed.sh`, `./others-speed.sh`, `./crash.sh` | Two workers. [cloud/gcp.sh](cloud/gcp.sh) and [mac/](mac) make them | Scaling and recovery after a forced reboot |
