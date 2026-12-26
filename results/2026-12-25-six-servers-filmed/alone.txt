@@ -1,0 +1,20 @@
+alone: seconds from the start of the program. It ended after 130.68.
+
+== the program
+   0.02  # G'MIC takes the noise out of a photograph, on one server
+   0.02  sha256sum /gmic.bin
+   0.14  134f653ec65da26dbb1de72edd8293a42f8845184a09c43be24dba7f3fdc60c4  /gmic.bin
+   0.14  time env \
+   0.14    OMP_NUM_THREADS=4 KMP_AFFINITY=disabled HOME=/tmp LD_LIBRARY_PATH=/l \
+   0.14    /l/loader /gmic.bin /earthrise.ppm denoise 10,45,7,15,1,0 round o clean.png
+   0.36  [gmic]./ Start G'MIC interpreter (v.4.1.2).
+   0.36  [gmic]./ Input file '/earthrise.ppm' at position 0. (1 image 2400x2400x1x3).
+   1.29  [gmic]./ Denoise image [0] with 7x7 patches, standard deviations (10,45), lookup size 15 and smoothness 1.
+ 128.73  [gmic]./ Round values of image [0] to the nearest 1, using nearest rounding.
+ 128.75  [gmic]./ Output image [0] as a .png file 'clean.png'.
+ 130.62  [gmic]./ End G'MIC interpreter.
+ 130.63  real	2m 10.48s
+ 130.63  user	8m 19.59s
+ 130.63  sys	0m 3.86s
+ 130.63  sha256sum clean.png
+ 130.65  b0ea878856ee05d3f3e825e2aaf69b71d5ec8c7ce1159e8faa0a7460e188cfad  clean.png

@@ -1,0 +1,84 @@
+cut-1: seconds from the start of the program. It ended after 38.39.
+The server was made to reboot after 12.23.
+
+== the program
+   0.02  # the same G'MIC, on six servers
+   0.02  sha256sum /gmic.bin
+   0.10  134f653ec65da26dbb1de72edd8293a42f8845184a09c43be24dba7f3fdc60c4  /gmic.bin
+   0.10  time env LD_PRELOAD=/tributary.so LD_BIND_NOW=1 TRIBUTARY=6 TRIBUTARY_SERVICE=10.64.255.200 TRIBUTARY_STATS=1 \
+   0.10    OMP_NUM_THREADS=4 KMP_AFFINITY=disabled HOME=/tmp LD_LIBRARY_PATH=/l \
+   0.10    /l/loader /gmic.bin /earthrise.ppm denoise 10,45,7,15,1,0 round o clean.png
+   0.24  [gmic]./ Start G'MIC interpreter (v.4.1.2).
+   0.24  [gmic]./ Input file '/earthrise.ppm' at position 0. (1 image 2400x2400x1x3).
+   0.58  [gmic]./ Denoise image [0] with 7x7 patches, standard deviations (10,45), lookup size 15 and smoothness 1.tributary: a region of this program cannot be shared out, and stays here
+   1.89  tributary: a region of this program takes about 88 ms, and a fork about 3979 ms: it stays here
+   2.13  tributary: a region of this program takes about 158 ms, and a fork about 3980 ms: it stays here
+  16.35  tributary: copy 1 is lost, 13431 ms after the call; started again
+  34.95  tributary: region 0: merged; split 1093 ms, heard all 30889 ms, merged in 1141 ms, done 32031 ms; 109162368 bytes sent, 26661 pages
+  35.11  tributary: a region of this program takes about 3 ms, and a fork about 8813 ms: it stays here
+  35.28  [gmic]./ Round values of image [0] to the nearest 1, using nearest rounding.tributary: a region of this program takes about 13 ms, and a fork about 8813 ms: it stays here
+  35.46  [gmic]./ Output image [0] as a .png file 'clean.png'.
+  38.14  [gmic]./ End G'MIC interpreter.
+  38.31  real	0m 38.20s
+  38.31  user	0m 10.31s
+  38.31  sys	0m 5.52s
+  38.32  sha256sum clean.png
+  38.34  b0ea878856ee05d3f3e825e2aaf69b71d5ec8c7ce1159e8faa0a7460e188cfad  clean.png
+
+== what was dealt to which copy
+  4.110  piece copy 0 loop 0 from 0 count 32 of 384
+  8.018  piece copy 5 loop 0 from 32 count 29 of 384
+  8.281  piece copy 2 loop 0 from 61 count 26 of 384
+  8.289  piece copy 1 loop 0 from 87 count 24 of 384
+  8.351  piece copy 4 loop 0 from 111 count 22 of 384
+  8.399  piece copy 3 loop 0 from 133 count 20 of 384
+ 14.348  piece copy 3 loop 0 from 153 count 19 of 384
+ 14.540  piece copy 4 loop 0 from 172 count 17 of 384
+ 14.847  piece copy 0 loop 0 from 189 count 16 of 384
+ 16.352  piece copy 2 loop 0 from 205 count 14 of 384
+ 16.608  piece copy 5 loop 0 from 219 count 13 of 384
+ 17.145  again copy 1 loop 0 from 87 count 24 of 384
+ 19.546  piece copy 4 loop 0 from 232 count 12 of 384
+ 20.020  piece copy 3 loop 0 from 244 count 11 of 384
+ 20.273  piece copy 0 loop 0 from 255 count 10 of 384
+ 20.663  piece copy 5 loop 0 from 265 count 9 of 384
+ 23.378  piece copy 4 loop 0 from 274 count 9 of 384
+ 23.707  piece copy 5 loop 0 from 283 count 8 of 384
+ 23.714  piece copy 3 loop 0 from 291 count 7 of 384
+ 24.132  piece copy 0 loop 0 from 298 count 7 of 384
+ 25.012  piece copy 2 loop 0 from 305 count 6 of 384
+ 25.081  piece copy 3 loop 0 from 311 count 6 of 384
+ 26.123  piece copy 0 loop 0 from 317 count 5 of 384
+ 26.480  piece copy 5 loop 0 from 322 count 5 of 384
+ 26.578  piece copy 4 loop 0 from 327 count 4 of 384
+ 27.428  piece copy 3 loop 0 from 331 count 4 of 384
+ 27.807  piece copy 4 loop 0 from 335 count 4 of 384
+ 27.821  piece copy 2 loop 0 from 339 count 4 of 384
+ 27.896  piece copy 5 loop 0 from 343 count 4 of 384
+ 28.001  piece copy 0 loop 0 from 347 count 4 of 384
+ 28.654  piece copy 3 loop 0 from 351 count 4 of 384
+ 29.168  piece copy 4 loop 0 from 355 count 4 of 384
+ 29.229  piece copy 5 loop 0 from 359 count 4 of 384
+ 29.520  piece copy 0 loop 0 from 363 count 4 of 384
+ 29.984  piece copy 3 loop 0 from 367 count 4 of 384
+ 30.361  piece copy 4 loop 0 from 371 count 4 of 384
+ 30.488  piece copy 5 loop 0 from 375 count 4 of 384
+ 30.490  piece copy 2 loop 0 from 379 count 4 of 384
+ 31.105  piece copy 0 loop 0 from 383 count 1 of 384
+ 31.219  piece copy 3 loop 0 from 384 count 0 of 384
+ 31.495  piece copy 0 loop 0 from 384 count 0 of 384
+ 31.619  piece copy 4 loop 0 from 384 count 0 of 384
+ 31.776  piece copy 5 loop 0 from 384 count 0 of 384
+ 32.019  piece copy 1 loop 0 from 384 count 0 of 384
+ 32.665  piece copy 2 loop 0 from 384 count 0 of 384
+
+== the reboot, seen from outside
+tributary-w1
+ssh -o ServerAliveInterval=1 -o ServerAliveCountMax=1 ubuntu@10.20.0.203 'sudo sh -c "echo 1 > /proc/sys/kernel/sysrq; echo b > /proc/sysrq-trigger"'
+Timeout, server 10.20.0.203 not responding.
+date +%T.%3N
+18:00:54.830
+ping -c 3 -W 1 10.20.0.203
+PING 10.20.0.203 (10.20.0.203) 56(84) bytes of data.
+--- 10.20.0.203 ping statistics ---
+3 packets transmitted, 0 received, 100% packet loss, time 2082ms

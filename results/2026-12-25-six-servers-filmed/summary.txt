@@ -1,0 +1,34 @@
+The runs of the film, 25 December 2026, 18:55 to 19:08 (UTC+1)
+
+Tributary at commit 0d236bf, virtax 0.1.21, G'MIC 4.1.2 built with Clang, unchanged. Google Cloud: six n2-standard-4 with 4 processors each, and one
+more for the pool, on two NVMe disks. A copy on each of the six. worker-0 is server 1 in the film, and so on to worker-5, server 6.
+What ran: gmic earthrise.ppm denoise 10,45,7,15,1,0 round o clean.png
+All eight files clean.png are the same: sha256 b0ea878856ee05d3f3e825e2aaf69b71d5ec8c7ce1159e8faa0a7460e188cfad
+
+== each server alone, twice, from start to end
+worker-0 try 1: 129.62 s from start to end
+worker-0 try 2: 131.38 s from start to end
+worker-1 try 1: 116.92 s from start to end
+worker-1 try 2: 116.44 s from start to end
+worker-2 try 1: 120.13 s from start to end
+worker-2 try 2: 118.99 s from start to end
+worker-3 try 1: 119.84 s from start to end
+worker-3 try 2: 118.51 s from start to end
+worker-4 try 1: 119.40 s from start to end
+worker-4 try 2: 119.86 s from start to end
+worker-5 try 1: 123.48 s from start to end
+worker-5 try 2: 123.30 s from start to end
+
+== the takes. "deals" is how many batches of the loop were handed out
+alone: real 2m 10.48s, b0ea878856ee05d3, 0 deals
+six: real 0m 33.76s, b0ea878856ee05d3, 44 deals
+cut-1: real 0m 38.20s, b0ea878856ee05d3, 45 deals, copy 1 is lost, 13431 ms after the call
+cut-2: real 0m 45.08s, b0ea878856ee05d3, 46 deals, copy 1 is lost, 18210 ms after the call
+cut-3: real 0m 46.97s, b0ea878856ee05d3, 46 deals, copy 1 is lost, 21846 ms after the call
+own-1: cut after 13.4 s, goes on after 38.6 s, done after 69.4 s, b0ea878856ee05d3, 8 and 0 deals
+own-2: cut after 16.2 s, goes on after 42.2 s, done after 82.5 s, b0ea878856ee05d3, 12 and 44 deals
+own-3: cut after 19.6 s, goes on after 42.9 s, done after 72.5 s, b0ea878856ee05d3, 18 and 0 deals
+ok   film: the same file in all 8 takes
+
+"cut" is a forced reboot: echo b > /proc/sysrq-trigger. In cut-1 to cut-3 it hits worker-1, and copy 1 goes on on worker-2.
+In own-1 to own-3 it hits worker-0, with the program on it, and TRIBUTARY_HEIR=1 is set. It goes on on worker-4, worker-3 and worker-5.
