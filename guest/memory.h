@@ -1,5 +1,5 @@
-/* The program's memory. Everything that code of the program, of libstdc++ and of any other library allocates is merged.
-   What libc, libomp and this library keep for themselves is not: it differs between copies by right. */
+/* The program's memory. Everything that code of the program, of libstdc++ and of any other library allocates is merged, and what
+   libc allocates for it. What libomp, this library and the loader keep for themselves is not: it differs between copies by right. */
 
 extern void *__libc_malloc(size_t); extern void __libc_free(void *); extern void *__libc_calloc(size_t, size_t);
 extern void *__libc_realloc(void *, size_t); extern void *__libc_memalign(size_t, size_t);
@@ -66,6 +66,21 @@ static int is_programs(char *caller) {
 	return copies && !within(caller, runtime, runtimes);
 }
 #define PROGRAMS() is_programs(__builtin_return_address(0))
+// What libc allocates is merged if it does so for the program: realpath, open_memstream or hsearch hand it on, and a loop may write
+// there. But libomp and this library call libc too, for files and threads that differ between copies. So: who called it?
+static _Unwind_Reason_Code past_libc(struct _Unwind_Context *c, void *to) {
+	char *at = (char *)_Unwind_GetIP(c), **by = to;
+	if (within(at, &libc, 1)) by[1] = at;
+	else if (by[1]) { by[0] = at; return _URC_NORMAL_STOP; }
+	return _URC_NO_REASON;
+}
+static int is_merged(char *caller) {
+	if (!copies || !within(caller, &libc, 1)) return is_programs(caller);
+	char *by[2] = {0};
+	_Unwind_Backtrace(past_libc, by);
+	return by[0] && !within(by[0], runtime, runtimes);
+}
+#define MERGED() is_merged(__builtin_return_address(0))
 enum { LARGE = 256 * PAGE };
 static void *zeroed(char *p, size_t n) { // without touching the pages of a large new piece
 	char *from = (char *)UP((uintptr_t)p), *to = (char *)(((uintptr_t)p + n) & ~(uintptr_t)(PAGE - 1));
@@ -73,10 +88,10 @@ static void *zeroed(char *p, size_t n) { // without touching the pages of a larg
 	memset(p, 0, from - p); memset(to, 0, p + n - to); // the pages between are new, or were given back
 	return p;
 }
-void *malloc(size_t n) { return PROGRAMS() ? take(n, 16) : __libc_malloc(n); }
+void *malloc(size_t n) { return MERGED() ? take(n, 16) : __libc_malloc(n); }
 void *calloc(size_t a, size_t b) {
 	size_t n;
-	if (!PROGRAMS()) return __libc_calloc(a, b);
+	if (!MERGED()) return __libc_calloc(a, b);
 	if (__builtin_mul_overflow(a, b, &n)) {
 		errno = ENOMEM;
 		return NULL;
@@ -132,7 +147,7 @@ static void libcs(void *p, char *caller) { // where such memory is then, only th
 }
 void *realloc(void *p, size_t n) {
 	libcs(p, __builtin_return_address(0));
-	return (p ? !mine(p) : !PROGRAMS()) ? __libc_realloc(p, n) : grow(p, n);
+	return (p ? !mine(p) : !MERGED()) ? __libc_realloc(p, n) : grow(p, n);
 }
 void *reallocarray(void *p, size_t a, size_t b) {
 	size_t n;
@@ -141,9 +156,9 @@ void *reallocarray(void *p, size_t a, size_t b) {
 		return NULL;
 	}
 	libcs(p, __builtin_return_address(0));
-	return (p ? !mine(p) : !PROGRAMS()) ? __libc_realloc(p, n) : grow(p, n);
+	return (p ? !mine(p) : !MERGED()) ? __libc_realloc(p, n) : grow(p, n);
 }
-#define ALIGNED(a, n) (PROGRAMS() ? take(n, (a) < 16 ? 16 : (a)) : __libc_memalign(a, n))
+#define ALIGNED(a, n) (MERGED() ? take(n, (a) < 16 ? 16 : (a)) : __libc_memalign(a, n))
 void *memalign(size_t a, size_t n) { return ALIGNED(a, n); }
 void *aligned_alloc(size_t a, size_t n) { return ALIGNED(a, n); }
 void *valloc(size_t n) { return ALIGNED(PAGE, n); }

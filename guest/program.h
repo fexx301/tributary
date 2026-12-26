@@ -21,6 +21,7 @@ static int look(struct dl_phdr_info *info, size_t size, void *unused) { // each 
 		if (p->p_type != PT_LOAD) continue;
 		if (is_runtime) {
 			if (!(p->p_flags & PF_X)) continue;
+			if (!strncmp(name, "libc.so", 7)) libc = (Range){(char *)from, (char *)to};
 			if (runtimes == RUNTIMES)
 				off = "it is run by more than the library knows";
 			else

@@ -24,11 +24,11 @@
 // threads of its own, thread-local variables or shared mappings is left alone from the start.
 //
 // Not seen:
-//   - atomics that read in one iteration what another writes, where the outcome depends on it, other than by both changing the
-//     same word; and one that ends with the value it began with
+//   - a lock that the program makes itself, of C++'s atomics say, under which an iteration goes by what others did, if it lies on
+//     the stack of main, or in a page that the loop has written to before. Elsewhere it is met at its first use, and OpenMP's own
+//     atomics by their flushes. Those without a flush promise no order, and what the merge gives is one that they allow
 //   - a number of more than 8 bytes that is changed by atomics
-//   - what a region writes into memory that a function of libc allocated for itself, other than malloc's family, strdup,
-//     asprintf and getline
+//   - what a region writes into libc's own variables, as through the pointer that gmtime returns
 //   - a program that is right only with OMP_NUM_THREADS=1, where an iteration can go on from the one before. OpenMP programs
 //     are to be right with any number of threads
 //   - a program that learns how many threads there are from the environment itself, not from OpenMP: each piece of a loop
@@ -68,14 +68,17 @@
 #include <stdarg.h>
 #include <stddef.h>
 #include <stdlib.h>
+#include <sys/ioctl.h>
 #include <sys/mman.h>
 #include <sys/prctl.h>
+#include <sys/random.h>
 #include <sys/resource.h>
 #include <sys/shm.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <threads.h>
 #include <ucontext.h>
+#include <unwind.h>
 #include "machine.h"
 
 enum { MOST = 16, PORT = 7001, PAGE = 4096, REDUCTIONS = 64, IMAGES = 64, MAPS = 256, EARLY = 64, RUNTIMES = 24, SIGNALS = 64 };
@@ -107,8 +110,8 @@ static const char *off;                 // why the library leaves this program a
 static int number = -1, in_region, phantom, rehearsing, trying; // number: in a copy, its own
 static volatile int looped;
 static char *frame, *stack_top;         // the program's frames on the main thread's stack
-// Written data of the program and its libraries; the code of what runs it; of libstdc++; what the program mapped
-static Range image[IMAGES], runtime[RUNTIMES], cxx, map[MAPS];
+// Written data of the program and its libraries; the code of what runs it; of libc among that; of libstdc++; what the program mapped
+static Range image[IMAGES], runtime[RUNTIMES], libc, cxx, map[MAPS];
 static int images, runtimes, maps;
 static unsigned long long loaded;       // how many objects the loader had loaded by then
 static char *early[EARLY]; static int earlies, started; // who allocated before this library started
@@ -156,6 +159,7 @@ static void call(Fork *to, void *loc, int n, Micro *f, void **a) {
 }
 static double setting(const char *name, double usual) { const char *given = getenv(name); return given ? atoi(given) : usual; }
 static void nothing(int32_t *g, int32_t *b, ...) {}
+static void *no_work(void *unused) { return unused; }
 
 // A static loop gives each thread one stretch of iterations, and a program may count on that: what it keeps for itself goes
 // from one to the next. But some stretches take longer, and then all wait for one thread. So if such a loop is all there is in
@@ -617,6 +621,9 @@ __attribute__((noinline)) void __kmpc_fork_call(void *loc, int32_t n, Micro *f, 
 	round_number = secret >> 34;
 	givens = 0; memset(dealt, 0, sizeof dealt); memset(agreed, 0, sizeof agreed);
 	hold(1);
+	// With the first thread that a process starts, libc marks each open FILE. That has to be here, and not in every copy
+	static int marked; pthread_t t;
+	if (!marked++ && !pthread_create(&t, NULL, no_work, NULL)) pthread_join(t, NULL);
 	double limit = 1e3 * setting("TRIBUTARY_LIMIT", 900);
 	number = split(limit);
 	if (number >= 0) be_a_copy(r);
