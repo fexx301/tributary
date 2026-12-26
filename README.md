@@ -203,7 +203,7 @@ The other nine stayed on one server. For eight of them [the loops are too short]
 | **What it does with virtax** | [What each part of virtax does here](#what-each-part-of-virtax-does-here), then the [host service](host/service.mjs): `fork` makes the copies, and `inherit` takes over when the program's own server dies |
 | **How hard the problem is** | [guest/merge.h](guest/merge.h), then `__kmpc_fork_call` in [guest/tributary.c](guest/tributary.c), which is a loop from start to end. The head of that file says how to read the rest |
 | **How well it is built** | [298 checks without virtax](#check-it-yourself), 67 host tests covering [the service](host/service.test.mjs) and [takeover](host/heir.test.mjs), and [the test log](docs/tests.md) with the rules and the runs that failed |
-| **virtax itself** | [What we ran into](docs/virtax-notes.md). The virtax team confirmed both reports. Version 0.1.21 fixed [#2008](https://github.com/boxd-sh/virtax/issues/2008). We [tested a workaround](docs/tests.md#fifteenth-test-virtax-0121-and-the-host-service-in-steps) for [#2141](https://github.com/boxd-sh/virtax/issues/2141) |
+| **virtax itself** | [What we ran into](docs/virtax-notes.md). The virtax team confirmed our first two reports. Version 0.1.21 fixed [#2008](https://github.com/boxd-sh/virtax/issues/2008). We [tested a workaround](docs/tests.md#fifteenth-test-virtax-0121-and-the-host-service-in-steps) for [#2141](https://github.com/boxd-sh/virtax/issues/2141). Two more are open: [#2357](https://github.com/boxd-sh/virtax/issues/2357), with a repair that we built and tried, and [#2358](https://github.com/boxd-sh/virtax/issues/2358) |
 
 ## Where it helps, and where it does not
 
