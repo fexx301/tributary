@@ -56,6 +56,9 @@
 //   refused.h  all that a region may not do on a copy
 //   machine.h  the few calls to the host service
 #define _GNU_SOURCE
+#ifndef __NO_INLINE__
+#define __NO_INLINE__ // else libc's header has a getline of its own
+#endif
 #include <dlfcn.h>
 #include <errno.h>
 #include <fcntl.h>
