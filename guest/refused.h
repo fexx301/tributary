@@ -18,6 +18,7 @@ void __kmpc_serialized_parallel(void *l, int32_t g) { // a region that runs on o
 	if (PROGRAMS()) { if (number >= 0) tell("a region inside a region"); pushed = bound = 0; }
 	REAL(__kmpc_serialized_parallel)(l, g);
 }
+IN_NO_COPY(void, __kmpc_flush, (void *l), (l), "a flush, after which a thread may count on what others did")
 IN_NO_COPY(void, __kmpc_push_num_teams, (void *l, int32_t g, int32_t t, int32_t n), (l, g, t, n), "teams")
 IN_NO_COPY(void, __kmpc_critical, (void *l, int32_t g, void *k), (l, g, k), "a critical section")
 IN_NO_COPY(void, __kmpc_critical_with_hint, (void *l, int32_t g, void *k, uint32_t h), (l, g, k, h), "a critical section")
