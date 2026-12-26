@@ -430,6 +430,12 @@ The rule, on virtax 0.1.21. On one server: `merge.sh`, `holes.sh` and `lost.sh` 
 
 All this ran at commit `6a1ad9b`. After it only the linking of the library changed: it had come to need `libgcc_s`, which the image of a C program may not have. With that mended (`994a8b3`) the local suites and `prove.sh` ran once more, and these are the figures of that run.
 
+## Seventeenth test: the film again, with the library as it is now
+
+Written on 26 December 2026, in the morning, before its servers were made. The film, and the times on six servers, are from the day before the blind spots were closed. The library does more at each loop since then, and only three servers have seen that so far.
+
+The rule, on six servers as in the [fourteenth test](#fourteenth-test-six-servers): every answer is the one that the program gives alone, and each time is held against the fastest that any of the six did it alone. RSBench, miniBUDE, XSBench and the photograph keep at least nine tenths of what they gained there, which was 5.0, 3.8, 3.6 and 3.5 times. Then the eight takes of the film once more: alone, on six, a helper's server made to reboot at three moments, and the program's own at three. The file is the same each time. With a helper gone it takes at most half as long as the fastest server alone, and with the program's own server gone it is still sooner than that server. At the end two servers go in a row. What it gives is written here either way.
+
 ## What a point costs
 
 `./capture-cost.sh`, on GitHub's runners, 23 December 2026: random reads of 256 MiB. The first pass after a point takes 0.6 s longer in the original, and 1.7 to 1.9 s longer in a copy, as each page is touched again. After that the original reads 4 to 5 % slower than before, at the median.
