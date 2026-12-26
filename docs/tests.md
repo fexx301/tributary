@@ -309,7 +309,7 @@ A reading on 25 December 2026 was of all of it, from end to end. It found progra
 - **Three checks went by the clock or by luck,** and could say wrong where nothing was: how many forks a loop gets on a busy server, the last digits of EP's sums, and how long one service takes to make a new original while others wait for their turn. With the processors kept busy, that last one failed 14 times of 21, and now none of 21.
 - **Nothing kept a machine from asking for more and more copies.** 40 requests at once gave it 640, on virtax's simulated cluster. Now it has those of four regions at most.
 
-A reading on 26 December 2026 went for what the head of the library had listed as not seen until then. Ten correct programs were written to run into it, and seven got a wrong answer without a word. So it was no fine print. Programs 62 to 67 keep it so that they do not:
+A reading on 26 December 2026 went for what the head of the library had listed as not seen until then. Ten correct programs were written to run into it. Nine got a wrong answer without a word, or crashed after a merge. So it was no fine print. Programs 62 to 67 keep it so that they do not:
 
 | The program | Right | It said, before |
 |---|---|---|
