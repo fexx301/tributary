@@ -63,6 +63,11 @@ IN_NO_COPY(double, drand48, (void), (), "libc's random numbers")
 IN_NO_COPY(long, lrand48, (void), (), "libc's random numbers")
 IN_NO_COPY(long, mrand48, (void), (), "libc's random numbers")
 IN_NO_COPY(void, srand48, (long s), (s), "libc's random numbers")
+IN_NO_COPY(uint32_t, arc4random, (void), (), "libc's random numbers")
+IN_NO_COPY(uint32_t, arc4random_uniform, (uint32_t n), (n), "libc's random numbers")
+IN_NO_COPY(void, arc4random_buf, (void *to, size_t n), (to, n), "libc's random numbers")
+IN_NO_COPY(ssize_t, getrandom, (void *to, size_t n, unsigned f), (to, n, f), "libc's random numbers")
+IN_NO_COPY(int, getentropy, (void *to, size_t n), (to, n), "libc's random numbers")
 IN_NO_COPY(char *, strtok, (char *s, const char *d), (s, d), "strtok, which remembers")
 IN_NO_COPY(int, setenv, (const char *n, const char *v, int o), (n, v, o), "the environment changed")
 IN_NO_COPY(int, putenv, (char *s), (s), "the environment changed")
@@ -104,8 +109,17 @@ long syscall(long n, ...) {
 }
 // The kernel does not write to a page that is watched, it says EFAULT. So what it tells goes by way of the stack, or the region stays
 IN_NO_COPY(int, sched_getaffinity, (pid_t p, size_t n, cpu_set_t *s), (p, n, s), "a region that asks which processors it has")
-int clock_gettime(clockid_t c, struct timespec *t) {
-	struct timespec own; int failed = REAL(clock_gettime)(c, &own);
-	if (!failed) *t = own;
-	return failed;
+IN_NO_COPY(int, getcpu, (unsigned *c, unsigned *n), (c, n), "a region that asks which processor it is on")
+IN_NO_COPY(int, sigprocmask, (int h, const sigset_t *s, sigset_t *o), (h, s, o), "signals held back inside a region")
+IN_NO_COPY(int, pthread_sigmask, (int h, const sigset_t *s, sigset_t *o), (h, s, o), "signals held back inside a region")
+IN_NO_COPY(int, sigaltstack, (const stack_t *s, stack_t *o), (s, o), "a stack for signals inside a region")
+IN_NO_COPY(int, fstat, (int f, struct stat *s), (f, s), "a file used inside a region")
+int ioctl(int f, unsigned long r, ...) {
+	va_list v; va_start(v, r); void *with = va_arg(v, void *); va_end(v);
+	if (number >= 0 && PROGRAMS()) tell("a file used inside a region");
+	return REAL(ioctl)(f, r, with);
 }
+#define BY_THE_STACK(name, params, T, to, args) int name params { T own; int failed = REAL(name) args; if (!failed && to) *to = own; return failed; }
+BY_THE_STACK(clock_gettime, (clockid_t c, struct timespec *t), struct timespec, t, (c, &own))
+BY_THE_STACK(clock_getres, (clockid_t c, struct timespec *t), struct timespec, t, (c, &own))
+BY_THE_STACK(gettimeofday, (struct timeval *restrict t, void *restrict z), struct timeval, t, (&own, z))
