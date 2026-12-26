@@ -32,7 +32,7 @@
 
 Preload [one library](guest/tributary.c) and run [one service on each host](host/service.mjs). Both the program and virtax stay unchanged.
 
-**We tried hard to make it wrong.** [77 programs written for that, 2,000 made by chance, and 699 that others wrote to test an OpenMP](#we-attacked-it): none of their 7,552 runs is wrong now. With the library of that morning, 160 of the first 600 random ones are.
+**We tried hard to make it wrong.** [77 programs written for that, 2,000 made by chance, and 699 that others wrote to test an OpenMP](#we-attacked-it): none of their 7,552 runs is wrong. The library we had on the morning of 26 December gets 160 of the first 600 random ones wrong.
 
 ## Six servers
 
@@ -142,7 +142,7 @@ One failure we found on 25 December was easy to miss. When the kernel tried to w
 
 On 26 December we went for the blind spots that this page had listed itself. Nine of ten correct programs got a wrong answer without a word, or crashed after a merge. In one, two neighbours each took a [lock made of OpenMP's own atomics](test/holes/62-lock-made-of-atomics.c), each saw the other's place free, and both moved in. With that repaired, a second reading still got 14 of its 27 programs wrong. A lock [on the stack](test/holes/68-locks-of-every-kind.c) went unseen, and so did a [fence](test/holes/69-fences.c). That is why every atomic has a breakpoint now.
 
-[Programs made by chance](test/chance.sh) then found what no reading had: a loop that [collects in a vector](test/holes/77-collected-in-a-vector.cpp) came back with its first elements overwritten. With the library of that morning, 160 of their first 600 runs are wrong. **Now 2,000 programs in C and C++ are right in all of their 6,000 runs**, on two, three and five copies. The [programs that LLVM and the OpenMP validation suite use](test/suites.sh) to test an OpenMP do on copies what they do alone, in all 1,398 runs of 699. The [test record](docs/tests.md#never-a-wrong-answer-without-a-word) describes what we fixed and what remains.
+[Programs made by chance](test/chance.sh) then found what no reading had: a loop that [collects in a vector](test/holes/77-collected-in-a-vector.cpp) came back with its first elements overwritten. The library of that morning gets 160 of their first 600 runs wrong. **Now 2,000 programs in C and C++ are right in all of their 6,000 runs**, on two, three and five copies. The [programs that LLVM and the OpenMP validation suite use](test/suites.sh) to test an OpenMP do on copies what they do alone, in all 1,398 runs of 699. The [test record](docs/tests.md#never-a-wrong-answer-without-a-word) describes what we fixed and what remains.
 
 ## When a server dies
 
@@ -203,7 +203,7 @@ The other nine stayed on one server. For eight of them [the loops are too short]
 | | Where to look |
 |---|---|
 | **What it does with virtax** | [What each part of virtax does here](#what-each-part-of-virtax-does-here), then the [host service](host/service.mjs): `fork` makes the copies, and `inherit` takes over when the program's own server dies |
-| **How hard the problem is** | [guest/merge.h](guest/merge.h), then `__kmpc_fork_call` in [guest/tributary.c](guest/tributary.c), which is a loop from start to end. The head of that file says how to read the rest |
+| **How hard the problem is** | [guest/merge.h](guest/merge.h), then `__kmpc_fork_call` at the end of [guest/tributary.c](guest/tributary.c), which is a loop from start to end. [guest/atomics.h](guest/atomics.h) finds every atomic in the program's machine code, so that a copy stops before a lock that nobody told it of. The head of [guest/tributary.c](guest/tributary.c) says how to read the rest |
 | **How well it is built** | [318 checks without virtax](#check-it-yourself), 67 host tests covering [the service](host/service.test.mjs) and [takeover](host/heir.test.mjs), and [the test log](docs/tests.md) with the rules and the runs that failed |
 | **virtax itself** | [What we ran into](docs/virtax-notes.md). The virtax team confirmed our first two reports. Version 0.1.21 fixed [#2008](https://github.com/boxd-sh/virtax/issues/2008). We [tested a workaround](docs/tests.md#fifteenth-test-virtax-0121-and-the-host-service-in-steps) for [#2141](https://github.com/boxd-sh/virtax/issues/2141). Two more are open: [#2357](https://github.com/boxd-sh/virtax/issues/2357), with a repair that we built and tried, and [#2358](https://github.com/boxd-sh/virtax/issues/2358) |
 
