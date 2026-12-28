@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."; [ "$(uname -m)" = x86_64 ] || { echo "ok   nothing to do: on ARM each has four bytes"; exit 0; }
 mkdir -p build/i; rm -f build/i/*; ${CC:-clang} -O2 -w -fopenmp -static-libgcc test/instructions.c -o build/instructions -ldl -lpthread
 one() { # one FILE. A few differ by right: objdump reads data in between as code, and may be out of step after it
-  local f=$1 k=build/i/${1##*/}; objdump -d -w "$f" | grep -E '^ +[0-9a-f]+:' > "$k.dump"
+  local f=$1 k=build/i/${1//\//_}; objdump -d -w "$f" | grep -E '^ +[0-9a-f]+:' > "$k.dump"
   sed -E 's/^ +([0-9a-f]+):.*/\1/' "$k.dump" | sort -u > "$k.theirs"; build/instructions "$f" -a | sort -u > "$k.ours"; build/instructions "$f" | sort -u > "$k.stops"
   grep -E ':.*\s(lock |mfence|pause)|\sxchg +.*[(:]' "$k.dump" | sed -E 's/^ +([0-9a-f]+):.*/\1/' | sort -u > "$k.atomics"
   comm -23 "$k.ours" "$k.theirs" > "$k.wrong"; comm -23 "$k.stops" "$k.atomics" > "$k.besides"
