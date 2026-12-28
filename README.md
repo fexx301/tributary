@@ -21,7 +21,7 @@
 | [Bugs we reported in virtax](docs/virtax-notes.md) | The virtax team confirmed **all four**. [One fix shipped in 0.1.21](https://github.com/boxd-sh/virtax/issues/2008). |
 
 <p align="center">
-  <a href="https://youtu.be/B7jnTHTHd_Q"><b>Watch the OpenMP film (3 min)</b></a> ·
+  <a href="https://youtu.be/2mqexunWZFA"><b>Watch the film (3 min)</b></a> ·
   <a href="disk/README.md#try-it-on-a-laptop"><b>Watch the disk replay</b></a> ·
   <a href="#for-judges">For judges</a> ·
   <a href="#benchmarks">Benchmarks</a> ·
@@ -30,7 +30,7 @@
 
 ## Boot the merge
 
-Start with `6 × 2`. On the left machine, change the formula to add one. On the right, double the multiplier. The left prints 13. The right prints 24. **The new machine printed [25](disk/evidence/arithmetic_merged.log) on startup.**
+Start with `6 × 2`. On the left machine, change the formula to add one. On the right, double the multiplier. The left prints 13. The right prints 24. **The new machine printed [25](disk/evidence/arithmetic_merged.log) on startup.** [Watch the disk experiment at 2:26](https://youtu.be/2mqexunWZFA?t=146).
 
 [![The original prints 12. Editing the formula produces 13, editing the multiplier produces 24, and booting the merged disk produces 25.](disk/boot.svg)](disk/evidence/arithmetic_merged.log)
 
@@ -58,7 +58,7 @@ The replay recomputes the merges, reconstructs the six images and checks the rec
 
 Preload [one library](guest/tributary.c) and run [one service on each host](host/service.mjs). The program and virtax stay unchanged. The film follows G'MIC cleaning up noise we added to Earthrise.
 
-| G'MIC 4.1.2 in [the film](https://youtu.be/B7jnTHTHd_Q) | What happened | Start to finish |
+| G'MIC 4.1.2 in [the film](https://youtu.be/2mqexunWZFA) | What happened | Start to finish |
 |---|---|---:|
 | Fastest server alone | Best of 12 runs, two per server | 116.4 s |
 | Six servers | No reboot | **33.8 s** |
@@ -222,7 +222,7 @@ The other nine stayed on one server. For eight of them [the loops are too short]
 
 ## For judges
 
-We started building Tributary on 23 December 2026 for the [virtax holiday hackathon](https://virtax.dev/hackathon/). Both experiments start from a virtax snapshot. The memory path returns to a running program. The disk path starts a new guest from the combined files. The [film](https://youtu.be/B7jnTHTHd_Q) shows the memory experiment. Run `python3 -B disk/replay.py` to check the disk experiment on a laptop.
+We started building Tributary on 23 December 2026 for the [virtax holiday hackathon](https://virtax.dev/hackathon/). Both experiments start from a virtax snapshot. The [memory merge (0:46)](https://youtu.be/2mqexunWZFA?t=46) returns to a running program. The [disk merge (2:26)](https://youtu.be/2mqexunWZFA?t=146) starts a new guest from the combined files. Run `python3 -B disk/replay.py` to check the disk experiment on a laptop.
 
 | Criterion | Memory · OpenMP | Disk · tracked files |
 | --- | --- | --- |
