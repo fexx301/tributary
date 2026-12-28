@@ -7,40 +7,56 @@
 
 <p align="center"><strong>virtax forks machines. Tributary puts the copies back together.</strong></p>
 
+**[Merge memory](#six-servers).** G'MIC started on server 1 and finished on server 4. We [rebooted the original server](#when-the-programs-own-server-dies) while six servers cleaned up Earthrise. G'MIC ran unchanged and produced the same file as one server alone, byte for byte.
+
+**[Merge files](#boot-the-merge).** One machine changed the code. Another changed the configuration. We built a disk from both edits and stopped the server that published it. A third machine booted from that disk on another server.
+
+| What we tested | What happened |
+| --- | --- |
+| [G'MIC on six servers](results/2026-12-25-six-servers-filmed/summary.txt) | **33.8 s** for a job that took **116.4 s** on the fastest server alone |
+| [Reboot of the original server](#when-the-programs-own-server-dies) | **82.5 s** including recovery, still **33.9 s** ahead of the fastest server alone |
+| [OpenMP correctness](#we-attacked-it) | **7,552 runs** matched the reference answers, including loops that ran locally |
+| [File merges](disk/README.md#inspect-the-evidence) | **1,000 pairs** of edits. 400 merges matched both serial orders. 600 conflicts were refused as expected. |
+| [Cold boots on virtax](disk/README.md#follow-one-run) | **6 fresh guests** booted. One exposed a bad combination of edits, so we kept the previous good disk. |
+| [Bugs we reported in virtax](docs/virtax-notes.md) | The virtax team confirmed **all four**. [One fix shipped in 0.1.21](https://github.com/boxd-sh/virtax/issues/2008). |
+
 <p align="center">
   <a href="https://youtu.be/B7jnTHTHd_Q"><b>Watch the OpenMP film (3 min)</b></a> ·
-  <a href="#six-servers">Six servers</a> ·
-  <a href="#the-merge">The merge</a> ·
-  <a href="#boot-the-merge">Boot the merge</a> ·
-  <a href="#how-it-works">How it works</a> ·
-  <a href="#benchmarks">Benchmarks</a> ·
-  <a href="#when-a-server-dies">When a server dies</a> ·
+  <a href="disk/README.md#try-it-on-a-laptop"><b>Watch the disk replay</b></a> ·
   <a href="#for-judges">For judges</a> ·
-  <a href="#use-it-on-a-cluster-of-yours">Use it</a>
+  <a href="#benchmarks">Benchmarks</a> ·
+  <a href="#use-it-on-a-cluster-of-yours">Run OpenMP</a>
 </p>
 
-<p align="center">
-  <a href="https://github.com/fexx301/tributary/actions/workflows/merge.yml"><img alt="Merge, holes and crashes" src="https://github.com/fexx301/tributary/actions/workflows/merge.yml/badge.svg?branch=main"></a>
-  <a href="https://github.com/fexx301/tributary/actions/workflows/test.yml"><img alt="On real virtax machines" src="https://github.com/fexx301/tributary/actions/workflows/test.yml/badge.svg?branch=main"></a>
-</p>
+## Boot the merge
 
-[Merge memory](#six-servers) to run an unchanged OpenMP program across six servers. [Merge files](#boot-the-merge) from two machines and boot a third from the combined result.
+Start with `6 × 2`. On the left machine, change the formula to add one. On the right, double the multiplier. The left prints 13. The right prints 24. **The new machine printed [25](disk/evidence/arithmetic_merged.log) on startup.**
 
-**G'MIC started on server 1 and finished on server 4.** We forced server 1 to reboot while G'MIC was cleaning Earthrise. With [recovery enabled](#when-the-programs-own-server-dies), the unchanged program took **82.5 seconds** on six servers, including the restart. It beat the fastest server working alone by **33.9 seconds** and produced the same file, byte for byte.
+[![The original prints 12. Editing the formula produces 13, editing the multiplier produces 24, and booting the merged disk produces 25.](disk/boot.svg)](disk/evidence/arithmetic_merged.log)
 
-<p align="center"><a href="#six-servers"><img alt="Earthrise before and after G'MIC removed the noise we added" src="docs/assets/earthrise.png" width="100%"></a></p>
+[Tributary Disk](disk/README.md) tracks what ordinary programs read and write under `/srv/app` and `/etc/tributary`. It checks the two histories, then [builds a fresh ext4 root](disk/machine/m10/assemble.py) with the merged files and a fixed runtime. The storage pool stayed up when we stopped the publishing worker. On the other worker, each guest ran `/box selftest` as PID 1 from its only application disk.
+
+For the fifth boot, we picked two filenames only after the copies were running. One copy wrote a new Lua module, the other its configuration. The guest loaded both and printed **68** (`6 × 9 + 14`).
+
+Two failures explain why we check twice. When both copies changed the multiplier, **the merger refused to build a disk**. When one required a positive multiplier and the other set it to zero, **the sixth disk booted but failed its startup check**. We kept the image that printed 68.
+
+Run this from the repository root with Python 3.12 or newer on macOS or Linux.
+
+```sh
+python3 -B disk/replay.py
+```
+
+The replay recomputes the merges, reconstructs the six images and checks the recorded boots offline. [Follow the run from the two branch snapshots to the guest logs](disk/README.md#follow-one-run).
+
+## Six servers
+
+<p align="center"><a href="docs/assets/earthrise.png"><img alt="Earthrise before and after G'MIC removed the noise we added" src="docs/assets/earthrise.png" width="100%"></a></p>
 
 <sub>[Earthrise](https://commons.wikimedia.org/wiki/File:NASA-Apollo8-Dec24-Earthrise.jpg) · Bill Anders, Apollo 8, 24 December 1968. We added the noise on the left. [G'MIC](https://gmic.eu) removed it on the right.</sub>
 
-[virtax](https://virtax.dev) can start a copy of a running machine on another server, memory and all. At a parallel loop in a program built with Clang's OpenMP, each copy does a share of the work. Tributary merges the changes into the original's memory and returns from the call.
+[virtax](https://virtax.dev) can start a copy of a running machine on another server, memory and all. Tributary's OpenMP library [splits a loop across those machines](#how-it-works). Each copy sends back the memory pages it wrote. The original merges the changes and returns from the call.
 
-Preload [one library](guest/tributary.c) and run [one service on each host](host/service.mjs). Both the program and virtax stay unchanged.
-
-**We tried hard to make it wrong.** [77 programs written for that, 2,000 made by chance, and 699 that others wrote to test an OpenMP](#we-attacked-it): none of their 7,552 runs is wrong. The library we had on the morning of 26 December gets 160 of the first 600 random ones wrong.
-
-**Try the disk merge on a laptop.** Run `python3 -B disk/replay.py` or [watch the terminal recording](disk/README.md#try-it-on-a-laptop).
-
-## Six servers
+Preload [one library](guest/tributary.c) and run [one service on each host](host/service.mjs). The program and virtax stay unchanged. The film follows G'MIC cleaning up noise we added to Earthrise.
 
 | G'MIC 4.1.2 in [the film](https://youtu.be/B7jnTHTHd_Q) | What happened | Start to finish |
 |---|---|---:|
@@ -68,8 +84,6 @@ b0ea878856ee05d3f3e825e2aaf69b71d5ec8c7ce1159e8faa0a7460e188cfad  clean.png
 ```
 
 <sub>25 December 2026 · [Tributary at the time of filming](https://github.com/fexx301/tributary/commit/0d236bf9f0d3b0fa02fbe791e0a5bdd6942af0d7) · virtax 0.1.21 · six Google Cloud `n2-standard-4` workers and a separate server for the pool. Server 2 set the solo time. The reference file in the film came from server 1. The library has changed since: [the same takes with it as it is now](docs/tests.md#nineteenth-test-the-library-as-it-is-handed-in).</sub>
-
-We wrote all of Tributary during the [virtax holiday hackathon](https://virtax.dev/hackathon/), starting on 23 December 2026. [Find the code and tests for each judging criterion](#for-judges).
 
 ## The merge
 
@@ -142,7 +156,7 @@ The first version passed every test we had. Then we wrote 24 small programs to g
 | [Has each thread count itself in a reduction](test/holes/08-work-of-each-thread-in-a-reduction.c) | 1004 | 1009 |
 | [Reads a shared file inside the loop](test/holes/04-reads-a-shared-file.c) | 499500 | 124750 or 125250 |
 
-The suite now has [77 programs](test/holes). [Each runs twice](test/holes.sh), with two and three copies of the process. **All 154 runs match the program's own answer**, including the loops Tributary refuses to merge.
+The 7,552 runs at the top of this page come from three sets of programs. The first set now has [77 programs](test/holes). [Each runs twice](test/holes.sh), with two and three copies of the process. **All 154 runs match the program's own answer**, including the loops Tributary refuses to merge.
 
 One failure we found on 25 December was easy to miss. When the kernel tried to write to a page we were watching, the system call failed without triggering our page fault handler. [Program 59](test/holes/59-kernel-may-not-write.c) caught it.
 
@@ -167,18 +181,6 @@ In [a separate test](docs/tests.md#eleventh-test-the-server-dies-at-any-moment) 
 - **There are gaps.** Nothing protects the program before its first shared region. About once in a hundred short regions the watch is away for a second while virtax merges memory layers.
 - **A normal exit, stop or pause stays in effect.** Restarting the machine yourself looks like a server failure.
 - **A network partition can leave the old program running.** The service stops the old machine when its server comes back.
-
-## Boot the merge
-
-After the film we tried merging files. One copy changed the formula. The other changed the multiplier. We made a disk for each version and asked virtax to boot each one on another server. The same startup command ran every time.
-
-[![The original prints 12. Editing the formula produces 13, editing the multiplier produces 24, and booting the merged disk produces 25.](disk/boot.svg)](disk/evidence/arithmetic_merged.log)
-
-This is a separate experiment called **Tributary Disk**. A mounted filesystem tracks what each copy reads and writes under `/srv/app` and `/etc/tributary`. The [merger](disk/v2/merger.py) checks those dependencies. The [image builder](disk/machine/m10/assemble.py) puts the combined files and a fixed runtime on a new ext4 disk.
-
-We stopped the server that published the disks. The storage pool stayed up. On the other server, six fresh guests each ran `/box selftest` as PID 1 with one application disk. The fifth boot used filenames chosen after the fork and printed 68. The sixth boot exposed a bad combination of otherwise valid edits. We kept the previous good image active.
-
-[Check all six boots and the conflict that produced no disk](disk/README.md). Python 3.12 or newer can recompute the merges and check the recorded boots offline.
 
 ## Benchmarks
 
@@ -220,18 +222,28 @@ The other nine stayed on one server. For eight of them [the loops are too short]
 
 ## For judges
 
-For a quick check on a laptop, run `python3 -B disk/replay.py`. The [disk walkthrough](disk/README.md) connects each result to the guest logs, the controller and the merge code. The film covers the OpenMP work.
+We started building Tributary on 23 December 2026 for the [virtax holiday hackathon](https://virtax.dev/hackathon/). Both experiments start from a virtax snapshot. The memory path returns to a running program. The disk path starts a new guest from the combined files. The [film](https://youtu.be/B7jnTHTHd_Q) shows the memory experiment. Run `python3 -B disk/replay.py` to check the disk experiment on a laptop.
 
-| | Where to look |
-|---|---|
-| **What it does with virtax** | [What each part of virtax does here](#what-each-part-of-virtax-does-here), then the [host service](host/service.mjs): `fork` makes the copies, and `inherit` takes over when the program's own server dies |
-| **How hard the problem is** | [guest/merge.h](guest/merge.h), then `__kmpc_fork_call` at the end of [guest/tributary.c](guest/tributary.c), which is a loop from start to end. [guest/atomics.h](guest/atomics.h) finds every atomic in the program's machine code, so that a copy stops before a lock that nobody told it of. The head of [guest/tributary.c](guest/tributary.c) says how to read the rest |
-| **How well it is built** | [326 checks without virtax](#check-it-yourself), 67 host tests covering [the service](host/service.test.mjs) and [takeover](host/heir.test.mjs), and [the test log](docs/tests.md) with the rules and the runs that failed |
-| **virtax itself** | [What we ran into](docs/virtax-notes.md). The virtax team confirmed all four of our reports. Version 0.1.21 fixed [#2008](https://github.com/boxd-sh/virtax/issues/2008). We [tested a workaround](docs/tests.md#fifteenth-test-virtax-0121-and-the-host-service-in-steps) for [#2141](https://github.com/boxd-sh/virtax/issues/2141). Repairs for [#2357](https://github.com/boxd-sh/virtax/issues/2357), of which we had built and tried one, and for [#2358](https://github.com/boxd-sh/virtax/issues/2358) are announced for the release after 0.1.22 |
+| Criterion | Memory · OpenMP | Disk · tracked files |
+| --- | --- | --- |
+| **Use of virtax** | The [host service](host/service.mjs) uses [virtax points and placement](#what-each-part-of-virtax-does-here) to start copies and [recover from a reboot](#when-a-server-dies). | The [controller](disk/capture/live.mjs.md) captures each branch, publishes frozen disks and starts fresh guests on another worker after the writer stops. |
+| **Difficulty** | [Two copies can change one page](#the-merge). The [library](guest/merge.h) checks words before writing them back. [Atomic instructions](guest/atomics.h) can reveal hidden dependencies. | A program can act on a file being absent. The [recorder](disk/v2/fs.py) tracks failed lookups and directory listings. The [merger](disk/v2/merger.py) checks them against the other branch's writes. |
+| **Verification** | [326 process checks](#check-it-yourself), 67 host tests for [the service](host/service.test.mjs) and [takeover](host/heir.test.mjs), and [the failures that changed the design](docs/tests.md). | [47 tests](disk/README.md#inspect-the-evidence) and an [offline verifier](disk/machine/m10/verify.py) that ties branch records to image bytes, boot IDs and application results. |
+
+### Four reports to virtax
+
+The virtax team confirmed [all four reports](docs/virtax-notes.md).
+
+- [#2008](https://github.com/boxd-sh/virtax/issues/2008) · Capturing a newly started machine could fail with `disk-not-whole`. Fixed in 0.1.21.
+- [#2141](https://github.com/boxd-sh/virtax/issues/2141) · A command launched with `exec` could die in a copy. We [tested a workaround](docs/tests.md#fifteenth-test-virtax-0121-and-the-host-service-in-steps).
+- [#2357](https://github.com/boxd-sh/virtax/issues/2357) · The guest saw CPU sockets with no cores. We built and tested a 15-line fix that let both Clang's and Intel's OpenMP runtimes start.
+- [#2358](https://github.com/boxd-sh/virtax/issues/2358) · Bundling the TypeScript SDK left out the protocol definitions it reads at runtime.
 
 ## Where it helps, and where it does not
 
-**It needs**
+**Tributary Disk** covers the two tracked application directories and a fixed runtime. The [disk walkthrough](disk/README.md#where-the-guarantee-ends) explains what happens when a program reads outside the mount. Arbitrary operating-system changes, live memory and external effects are outside this experiment.
+
+**The OpenMP library needs**
 
 - **Clang's OpenMP.** GCC's makes other calls, which Tributary does not take.
 - **Loops of some 5 seconds or more** on one server, that work more than they write. One of 6.0 s took 4.1 s on two servers, and no less on three. One that filled a gigabyte in 46.2 s took 35.3 s on two.
@@ -245,6 +257,8 @@ For a quick check on a laptop, run `python3 -B disk/replay.py`. The [disk walkth
 **It does not see** that a program counts how many of its threads had something to do: two copies of four threads are eight. Nor does it see an atomic on 16 bytes that the compiler made a plain instruction. The [head of the library](guest/tributary.c) lists the rest.
 
 ## Use it on a cluster of yours
+
+These steps install the OpenMP library and host service. The [disk replay](disk/README.md#try-it-on-a-laptop) runs separately.
 
 1. Build the library where your program is built, and put it in the machine's image: `clang -O2 -fPIC -shared -static-libgcc -o tributary.so guest/tributary.c -ldl -lpthread`
 2. Add the host service to `cluster.toml` and run `virtax-install up`. Its image is `host/service.mjs`, `node_modules` and a `node` program; [lib.sh](lib.sh) builds it.
@@ -283,9 +297,11 @@ For a quick check on a laptop, run `python3 -B disk/replay.py`. The [disk walkth
 | `./test.sh` | The same | 20 forks from inside a function call |
 | `./speed.sh`, `./others-speed.sh`, `./crash.sh` | Two workers. [cloud/gcp.sh](cloud/gcp.sh) and [mac/](mac) make them | Scaling and recovery after a forced reboot |
 
-Without a server: fork this repository, allow workflows under *Actions*, and run **prove**. [One job](.github/workflows/prove.yml) runs three programs on a single virtax host. [Another](.github/workflows/prove.yml) uses process copies for the merge checks, the 77 adversarial programs, 100 new ones made by chance for that run and the twelve third-party programs. The [disk job](.github/workflows/disk.yml) replays the six boots and generates 1,000 pairs of edits. The speed measurements need separate servers.
+To run the checks on GitHub, fork this repository, enable Actions and run [**prove**](.github/workflows/prove.yml). One job runs three programs on a single virtax host. A second runs the process checks and twelve third-party programs. The [disk job](.github/workflows/disk.yml) checks the recorded boots and generates 1,000 pairs of edits. The speed measurements need separate servers.
 
-[docs/tests.md](docs/tests.md) has every test's rule, result and failure, and [results/](results) has the records.
+[OpenMP test log](docs/tests.md) · [Benchmark records](results/) · [Disk evidence](disk/evidence/)
+
+GitHub Actions · [Memory checks](https://github.com/fexx301/tributary/actions/workflows/merge.yml) · [virtax runs](https://github.com/fexx301/tributary/actions/workflows/test.yml) · [Disk checks](https://github.com/fexx301/tributary/actions/workflows/disk.yml)
 
 ## What came before
 
