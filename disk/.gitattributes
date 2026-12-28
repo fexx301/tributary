@@ -1,0 +1,7 @@
+# Keep the captured files byte-identical on checkout.
+*.py text eol=lf
+*.c text eol=lf
+*.lua text eol=lf
+capture/*.md text eol=lf
+evidence/* -text
+evidence/*.xz binary

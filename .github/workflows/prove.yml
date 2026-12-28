@@ -4,6 +4,8 @@ name: prove
 on: { workflow_dispatch: }
 permissions: { contents: read }
 jobs:
+  disk:
+    uses: ./.github/workflows/disk.yml
   machines:
     name: Copies of a real virtax machine, merged into one program
     runs-on: ubuntu-26.04

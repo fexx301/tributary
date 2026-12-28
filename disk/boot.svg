@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 336" role="img" aria-labelledby="title desc">
+<title id="title">One program, two edits, one new boot disk</title>
+<desc id="desc">6 times 2 gives 12. On one branch the program adds 1 and prints 13. On the other the multiplier changes to 4 and the program prints 24. After worker 0 stopped, a new guest on worker 1 started from the combined ext4 root and printed 25.</desc>
+<rect width="1100" height="336" rx="12" fill="#0d1117"/>
+<g fill="none" stroke-width="3" stroke-linecap="round">
+  <path stroke="#ffa62b" d="M226 133 C286 133 250 67 313 67 H665 C741 67 695 133 775 133"/>
+  <path stroke="#2fb5ab" d="M226 133 C286 133 250 199 313 199 H665 C741 199 695 133 775 133"/>
+  <path stroke="#364351" stroke-width="1" d="M32 266 H1068"/>
+</g>
+<g stroke-width="1.5">
+  <rect x="32" y="78" width="194" height="110" rx="8" fill="#161e28" stroke="#465362"/>
+  <rect x="313" y="18" width="352" height="98" rx="8" fill="#1f1d19" stroke="#bd832e"/>
+  <rect x="313" y="150" width="352" height="98" rx="8" fill="#102526" stroke="#299d94"/>
+  <rect x="775" y="50" width="293" height="166" rx="8" fill="#111d25" stroke="#72ded0"/>
+</g>
+<g fill="#f1f5fa" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif">
+  <g font-size="17" font-weight="600">
+    <text x="52" y="113" fill="#b7c4d1">Original</text>
+    <text x="337" y="51" fill="#ffbf5e">Left · edit calc.lua</text>
+    <text x="337" y="183" fill="#72ded0">Right · edit factor.conf</text>
+    <text x="799" y="88">Merged ext4 disk</text>
+  </g>
+  <g font-size="27" font-weight="600" font-family="ui-monospace, Menlo, Consolas, monospace">
+    <text x="52" y="156">6 × 2 = 12</text>
+    <text x="337" y="91">6 × 2 <tspan fill="#ffbf5e">+ 1</tspan> = 13</text>
+    <text x="337" y="223">6 × <tspan fill="#72ded0">4</tspan> = 24</text>
+    <text x="799" y="135">6 × <tspan fill="#72ded0">4</tspan> <tspan fill="#ffbf5e">+ 1</tspan> = <tspan fill="#72ded0">25</tspan></text>
+    <text x="799" y="184" font-size="17" fill="#b7c4d1">/dev/vda · 64 MiB</text>
+  </g>
+  <g font-size="18">
+    <circle cx="44" cy="301" r="6" fill="#ff8977"/>
+    <text x="63" y="307"><tspan fill="#ffaba0">23:48:48 UTC</tspan>   ·   Worker 0 stopped</text>
+    <path d="M425 301 H636 M629 295 L636 301 629 307" stroke="#657484" fill="none" stroke-width="2"/>
+    <circle cx="706" cy="301" r="6" fill="#72ded0"/>
+    <text x="725" y="307"><tspan fill="#72ded0">23:49:03 UTC</tspan>   ·   Worker 1 verified 25</text>
+  </g>
+</g>
+</svg>

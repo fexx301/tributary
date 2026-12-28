@@ -1,0 +1,39 @@
+name: disk
+on:
+  push:
+    paths: ["disk/**", ".github/workflows/disk.yml"]
+  pull_request:
+    paths: ["disk/**", ".github/workflows/disk.yml"]
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+
+jobs:
+  replay:
+    name: Recompute the disk merges and check the six recorded boots
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check captured source, guest logs and disk images
+        run: |
+          set -o pipefail
+          python3 -B disk/replay.py | tee "$RUNNER_TEMP/disk-replay.txt"
+          {
+            echo '### Tributary Disk · offline replay'
+            echo '```text'
+            cat "$RUNNER_TEMP/disk-replay.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Check the reconstructed filesystems with e2fsprogs
+        working-directory: disk
+        run: python3 -B -m machine.m10.inspect_linux
+      - name: Test the recorder, merger and evidence checks
+        working-directory: disk
+        run: python3 -B -m unittest discover -v
+      - name: Generate 1,000 fresh branch pairs and check both serial orders
+        working-directory: disk
+        run: python3 -B -m v2.gate_scale --out "$RUNNER_TEMP/scale" --seed 20261227

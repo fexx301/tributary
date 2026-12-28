@@ -1,0 +1,265 @@
+M10_BOOT_RECORD_BEGIN
+{
+  "all_block_devices": [
+    {
+      "bytes": 0,
+      "dev": "7:0",
+      "name": "loop0",
+      "sectors": 0
+    },
+    {
+      "bytes": 0,
+      "dev": "7:1",
+      "name": "loop1",
+      "sectors": 0
+    },
+    {
+      "bytes": 0,
+      "dev": "7:2",
+      "name": "loop2",
+      "sectors": 0
+    },
+    {
+      "bytes": 0,
+      "dev": "7:3",
+      "name": "loop3",
+      "sectors": 0
+    },
+    {
+      "bytes": 0,
+      "dev": "7:4",
+      "name": "loop4",
+      "sectors": 0
+    },
+    {
+      "bytes": 0,
+      "dev": "7:5",
+      "name": "loop5",
+      "sectors": 0
+    },
+    {
+      "bytes": 0,
+      "dev": "7:6",
+      "name": "loop6",
+      "sectors": 0
+    },
+    {
+      "bytes": 0,
+      "dev": "7:7",
+      "name": "loop7",
+      "sectors": 0
+    },
+    {
+      "bytes": 79691776,
+      "dev": "259:0",
+      "name": "pmem0",
+      "sectors": 155648
+    },
+    {
+      "bytes": 67108864,
+      "dev": "253:0",
+      "name": "vda",
+      "sectors": 131072
+    }
+  ],
+  "app_error": "",
+  "app_ok": true,
+  "app_result": {
+    "config_file": "factor.conf",
+    "factor": 4,
+    "input": 6,
+    "label": "arith_right",
+    "module": "calc",
+    "obsolete_absent": false,
+    "result": 25
+  },
+  "boot_id": "8966887c-7d69-4f7a-81e0-4d0f9176e5e9",
+  "box_sha256": "6cdf97b588f38830346b3dd7c6138e87f9d9f9f0922044f21cadcb0510215cb5",
+  "case_id": "arithmetic_merged",
+  "etc_tributary_dev": "253:0",
+  "etc_tributary_mount": {
+    "dev": "253:0",
+    "fstype": "ext4",
+    "mount_opts": "rw,relatime",
+    "mount_point": "/",
+    "root": "/",
+    "source": "/dev/vda"
+  },
+  "exit_status": 0,
+  "fs_uuid": "5013aa20-7c85-58bb-a872-4266ae0ef8c1",
+  "kernel_release": "6.18.66",
+  "machine_arch": "x86_64",
+  "observed_payload": {
+    "etc/tributary": {
+      "dev": "253:0",
+      "gid": 0,
+      "kind": "dir",
+      "mode": 493,
+      "uid": 0
+    },
+    "etc/tributary/factor.conf": {
+      "dev": "253:0",
+      "gid": 202,
+      "kind": "file",
+      "mode": 416,
+      "sha256": "b7c204d45842d25431f491e01e8ff393d8c6beac08e0e48c74f1ffc1630cdd57",
+      "size": 35,
+      "uid": 102
+    },
+    "srv/app": {
+      "dev": "253:0",
+      "gid": 0,
+      "kind": "dir",
+      "mode": 493,
+      "uid": 0
+    },
+    "srv/app/calc.lua": {
+      "dev": "253:0",
+      "gid": 201,
+      "kind": "file",
+      "mode": 420,
+      "sha256": "b5bfac360f1af13623bda912fd13854cec4103f75860a0a84997d7d54f0b4cc7",
+      "size": 45,
+      "uid": 101
+    },
+    "srv/app/manifest.lua": {
+      "dev": "253:0",
+      "gid": 201,
+      "kind": "file",
+      "mode": 420,
+      "sha256": "b52ab1a2e6cc8ef72a30cb4120084725d2495eca6ef17bf6535038adc0d038d8",
+      "size": 27,
+      "uid": 101
+    },
+    "srv/app/obsolete.txt": {
+      "dev": "253:0",
+      "gid": 0,
+      "kind": "file",
+      "mode": 420,
+      "sha256": "f5c203cfde71494874a699820b824e0b2cbd7e1d21f00985f97ed78cca2269bd",
+      "size": 25,
+      "uid": 0
+    }
+  },
+  "pid": 1,
+  "pid1_comm": "box",
+  "platform_mounts": [
+    {
+      "dev": "0:22",
+      "fstype": "proc",
+      "mount_opts": "rw,relatime",
+      "mount_point": "/proc",
+      "root": "/",
+      "source": "proc"
+    },
+    {
+      "dev": "0:21",
+      "fstype": "sysfs",
+      "mount_opts": "rw,relatime",
+      "mount_point": "/sys",
+      "root": "/",
+      "source": "sysfs"
+    },
+    {
+      "dev": "0:6",
+      "fstype": "devtmpfs",
+      "mount_opts": "rw,relatime",
+      "mount_point": "/dev",
+      "root": "/",
+      "source": "devtmpfs"
+    },
+    {
+      "dev": "0:23",
+      "fstype": "devpts",
+      "mount_opts": "rw,relatime",
+      "mount_point": "/dev/pts",
+      "root": "/",
+      "source": "devpts"
+    },
+    {
+      "dev": "0:24",
+      "fstype": "tmpfs",
+      "mount_opts": "rw,nosuid,nodev,noexec,relatime",
+      "mount_point": "/dev/shm",
+      "root": "/",
+      "source": "tmpfs"
+    },
+    {
+      "dev": "0:19",
+      "fstype": "mqueue",
+      "mount_opts": "rw,nosuid,nodev,noexec,relatime",
+      "mount_point": "/dev/mqueue",
+      "root": "/",
+      "source": "mqueue"
+    },
+    {
+      "dev": "0:25",
+      "fstype": "tmpfs",
+      "mount_opts": "rw,relatime",
+      "mount_point": "/run",
+      "root": "/",
+      "source": "tmpfs"
+    },
+    {
+      "dev": "0:26",
+      "fstype": "tmpfs",
+      "mount_opts": "rw,relatime",
+      "mount_point": "/tmp",
+      "root": "/",
+      "source": "tmpfs"
+    },
+    {
+      "dev": "259:0",
+      "fstype": "erofs",
+      "mount_opts": "ro,relatime",
+      "mount_point": "/virtax",
+      "root": "/",
+      "source": "/dev/root"
+    },
+    {
+      "dev": "0:27",
+      "fstype": "proc",
+      "mount_opts": "rw,relatime",
+      "mount_point": "/proc",
+      "root": "/",
+      "source": "proc"
+    }
+  ],
+  "ppid": 0,
+  "proc_cmdline": "console=ttyS0 quiet panic=-1 root=/dev/pmem0 rootfstype=erofs rootflags=dax ro init=/init/root -- --library 616bc3177dba898ae0edb8a228306634e5d255b2e79df7477a7bdf04043cad76",
+  "provenance_sha256": "7ea462b388bb366ecce36b441c5e00f7cca69d1ec68512e2119b836cf5769bd2",
+  "root_dev": "253:0",
+  "root_mount": {
+    "dev": "253:0",
+    "fstype": "ext4",
+    "mount_opts": "rw,relatime",
+    "mount_point": "/",
+    "root": "/",
+    "source": "/dev/vda"
+  },
+  "root_mountinfo": "37 26 253:0 / / rw,relatime shared:1 - ext4 /dev/vda rw\n38 37 0:22 / /proc rw,relatime - proc proc rw\n39 37 0:21 / /sys rw,relatime shared:3 - sysfs sysfs rw\n40 37 0:6 / /dev rw,relatime shared:4 - devtmpfs devtmpfs rw,size=233456k,nr_inodes=58364,mode=755\n41 40 0:23 / /dev/pts rw,relatime shared:5 - devpts devpts rw,gid=5,mode=620,ptmxmode=666\n42 40 0:24 / /dev/shm rw,nosuid,nodev,noexec,relatime shared:6 - tmpfs tmpfs rw,size=236168k\n43 40 0:19 / /dev/mqueue rw,nosuid,nodev,noexec,relatime shared:7 - mqueue mqueue rw\n44 37 0:25 / /run rw,relatime shared:8 - tmpfs tmpfs rw\n45 37 0:26 / /tmp rw,relatime shared:9 - tmpfs tmpfs rw\n46 37 259:0 / /virtax ro,relatime shared:10 - erofs /dev/root ro,user_xattr,acl,cache_strategy=readaround,dax=always\n47 38 0:27 / /proc rw,relatime - proc proc rw\n",
+  "run_id": "tdisk-m10boot",
+  "run_nonce": "ab35d6a936fd",
+  "runner_sha256": "ec071c2d1f5132ff69261e2723016315e0c3196a1445feedc17d86d1d8db6c14",
+  "runtime_template_sha256": "7dd491f29fff00f263b4795e7ac138c38f665780df9e12bde047b80745ae6539",
+  "schema": "m10-boot-record-v1",
+  "srv_app_dev": "253:0",
+  "srv_app_mount": {
+    "dev": "253:0",
+    "fstype": "ext4",
+    "mount_opts": "rw,relatime",
+    "mount_point": "/",
+    "root": "/",
+    "source": "/dev/vda"
+  },
+  "v2_root_sha256": "99c2f429010fcebdd7d684bf34d794e8be64120bbfe4455e038296e7036056e4",
+  "visible_block_devices": [
+    {
+      "bytes": 67108864,
+      "dev": "253:0",
+      "name": "vda",
+      "sectors": 131072
+    }
+  ]
+}
+M10_BOOT_RECORD_END

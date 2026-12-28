@@ -5,12 +5,13 @@
   </picture>
 </h1>
 
-<p align="center"><strong>Fork a running program across every server. Get one program back.</strong></p>
+<p align="center"><strong>virtax forks machines. Tributary puts the copies back together.</strong></p>
 
 <p align="center">
-  <a href="https://youtu.be/B7jnTHTHd_Q"><b>Watch the film (3 min)</b></a> ·
+  <a href="https://youtu.be/B7jnTHTHd_Q"><b>Watch the OpenMP film (3 min)</b></a> ·
   <a href="#six-servers">Six servers</a> ·
   <a href="#the-merge">The merge</a> ·
+  <a href="#boot-the-merge">Boot the merge</a> ·
   <a href="#how-it-works">How it works</a> ·
   <a href="#benchmarks">Benchmarks</a> ·
   <a href="#when-a-server-dies">When a server dies</a> ·
@@ -23,17 +24,21 @@
   <a href="https://github.com/fexx301/tributary/actions/workflows/test.yml"><img alt="On real virtax machines" src="https://github.com/fexx301/tributary/actions/workflows/test.yml/badge.svg?branch=main"></a>
 </p>
 
+[Merge memory](#six-servers) to run an unchanged OpenMP program across six servers. [Merge files](#boot-the-merge) from two machines and boot a third from the combined result.
+
 **G'MIC started on server 1 and finished on server 4.** We forced server 1 to reboot while G'MIC was cleaning Earthrise. With [recovery enabled](#when-the-programs-own-server-dies), the unchanged program took **82.5 seconds** on six servers, including the restart. It beat the fastest server working alone by **33.9 seconds** and produced the same file, byte for byte.
 
 <p align="center"><a href="#six-servers"><img alt="Earthrise before and after G'MIC removed the noise we added" src="docs/assets/earthrise.png" width="100%"></a></p>
 
 <sub>[Earthrise](https://commons.wikimedia.org/wiki/File:NASA-Apollo8-Dec24-Earthrise.jpg) · Bill Anders, Apollo 8, 24 December 1968. We added the noise on the left. [G'MIC](https://gmic.eu) removed it on the right.</sub>
 
-[virtax](https://virtax.dev) can start a copy of a running machine on another server, memory and all. **Tributary puts the copies back together.** At a parallel loop in a program built with Clang's OpenMP, each copy does a share of the work. Tributary merges the changes into the original's memory and returns from the call.
+[virtax](https://virtax.dev) can start a copy of a running machine on another server, memory and all. At a parallel loop in a program built with Clang's OpenMP, each copy does a share of the work. Tributary merges the changes into the original's memory and returns from the call.
 
 Preload [one library](guest/tributary.c) and run [one service on each host](host/service.mjs). Both the program and virtax stay unchanged.
 
 **We tried hard to make it wrong.** [77 programs written for that, 2,000 made by chance, and 699 that others wrote to test an OpenMP](#we-attacked-it): none of their 7,552 runs is wrong. The library we had on the morning of 26 December gets 160 of the first 600 random ones wrong.
+
+**Try the disk merge on a laptop.** Run `python3 -B disk/replay.py` or [watch the terminal recording](disk/README.md#try-it-on-a-laptop).
 
 ## Six servers
 
@@ -163,6 +168,18 @@ In [a separate test](docs/tests.md#eleventh-test-the-server-dies-at-any-moment) 
 - **A normal exit, stop or pause stays in effect.** Restarting the machine yourself looks like a server failure.
 - **A network partition can leave the old program running.** The service stops the old machine when its server comes back.
 
+## Boot the merge
+
+After the film we tried merging files. One copy changed the formula. The other changed the multiplier. We made a disk for each version and asked virtax to boot each one on another server. The same startup command ran every time.
+
+[![The original prints 12. Editing the formula produces 13, editing the multiplier produces 24, and booting the merged disk produces 25.](disk/boot.svg)](disk/evidence/arithmetic_merged.log)
+
+This is a separate experiment called **Tributary Disk**. A mounted filesystem tracks what each copy reads and writes under `/srv/app` and `/etc/tributary`. The [merger](disk/v2/merger.py) checks those dependencies. The [image builder](disk/machine/m10/assemble.py) puts the combined files and a fixed runtime on a new ext4 disk.
+
+We stopped the server that published the disks. The storage pool stayed up. On the other server, six fresh guests each ran `/box selftest` as PID 1 with one application disk. The fifth boot used filenames chosen after the fork and printed 68. The sixth boot exposed a bad combination of otherwise valid edits. We kept the previous good image active.
+
+[Check all six boots and the conflict that produced no disk](disk/README.md). Python 3.12 or newer can recompute the merges and check the recorded boots offline.
+
 ## Benchmarks
 
 We timed each server alone and compared against the fastest. These are separate experiments from the film. Each photograph test adds fresh noise, then uses that same input for every run in the comparison.
@@ -202,6 +219,8 @@ We built Tributary with XSBench, smallpt and G'MIC. To see how it would do on ot
 The other nine stayed on one server. For eight of them [the loops are too short](docs/others.md#why-nine-stay-at-home) to be worth a fork, and we measured how short. In the ninth, EP, threads wait for each other, which the library does not follow.
 
 ## For judges
+
+For a quick check on a laptop, run `python3 -B disk/replay.py`. The [disk walkthrough](disk/README.md) connects each result to the guest logs, the controller and the merge code. The film covers the OpenMP work.
 
 | | Where to look |
 |---|---|
@@ -255,6 +274,7 @@ The other nine stayed on one server. For eight of them [the loops are too short]
 
 | | Needs | What it shows |
 |---|---|---|
+| `python3 -B disk/replay.py` | Python 3.12+ on macOS or Linux | Reconstructs six disks, checks the recorded virtax boots and verifies the two different ways a merge can fail |
 | `test/merge.sh`, `test/holes.sh`, `test/lost.sh` | Linux, `clang`, `libomp-dev`, and two minutes | The merge, the 77 programs, and copies that die, with processes in place of machines. No virtax |
 | `test/chance.sh` | The same, and `python3` | Another 200 programs, made by chance in C and C++. `test/chance.sh 200 201` makes the next 200 |
 | `test/suites.sh` | The same, and `git` | The programs that LLVM and the OpenMP validation suite use to test an OpenMP, alone and on copies |
@@ -263,7 +283,7 @@ The other nine stayed on one server. For eight of them [the loops are too short]
 | `./test.sh` | The same | 20 forks from inside a function call |
 | `./speed.sh`, `./others-speed.sh`, `./crash.sh` | Two workers. [cloud/gcp.sh](cloud/gcp.sh) and [mac/](mac) make them | Scaling and recovery after a forced reboot |
 
-Without a server: fork this repository, allow workflows under *Actions*, and run **prove**. [One job](.github/workflows/prove.yml) runs three programs on a single virtax host. The other uses process copies for the merge checks, the 77 adversarial programs, 100 new ones made by chance for that run and the twelve third-party programs. This checks answers. The speed measurements need separate servers.
+Without a server: fork this repository, allow workflows under *Actions*, and run **prove**. [One job](.github/workflows/prove.yml) runs three programs on a single virtax host. [Another](.github/workflows/prove.yml) uses process copies for the merge checks, the 77 adversarial programs, 100 new ones made by chance for that run and the twelve third-party programs. The [disk job](.github/workflows/disk.yml) replays the six boots and generates 1,000 pairs of edits. The speed measurements need separate servers.
 
 [docs/tests.md](docs/tests.md) has every test's rule, result and failure, and [results/](results) has the records.
 
@@ -273,4 +293,4 @@ Without a server: fork this repository, allow workflows under *Actions*, and run
 
 ## Licence
 
-[MIT](LICENSE), but for the kernel module in [mac/cmo](mac/cmo), which is GPL-2.0-only. It is only for running the tests on a Mac.
+[MIT](LICENSE), but for the kernel module in [mac/cmo](mac/cmo), which is GPL-2.0-only. It is only for running the tests on a Mac. The recorded disk images include [Lua](disk/machine/m10/LUA-LICENSE.txt) and [musl](disk/machine/m10/MUSL-COPYRIGHT.txt).
