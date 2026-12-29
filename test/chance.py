@@ -1,6 +1,6 @@
 # chance.py DIRECTORY FIRST COUNT: writes programs of a few parallel loops each, chosen by their number: every third in C++, the others in C. Every one of
 # them has the same answer with any number of threads. Left out are lastprivate with a dynamic schedule, which libomp 21 gets wrong now and then by itself,
-# and the reduction of an array with one, for which Clang 21 makes wrong code at -O2.
+# and the reduction of an array with one or with auto, for which Clang 21 makes wrong code at -O2.
 import random, sys
 
 HEAD = '''#define _GNU_SOURCE
@@ -107,7 +107,7 @@ def program(number):
             f'{{ static Small v[N];\n{p}\n{each} {{ v[i].a[i % 3] = A[i]; v[i].b += i; v[i].c = i; v[i].d ^= A[i]; }}\n{each} sum = sum * 31 + v[i].a[0] + v[i].b * 7 + v[i].c + v[i].d; }}',
             f'{{ unsigned char v[N];\n{p}\nfor (int i = 0; i < N / 13; i++) memset(v + i * 13, i * {c}, 13);\nfor (int i = 0; i < N / 13 * 13; i++) sum = sum * 31 + v[i]; }}',
             f'{{ static __int128 v[N]; static long double w[N];\n{p}\n{each} v[i] = (__int128)A[i] << 60 | i, w[i] = A[i] / {c}.0L;\n{each} sum = sum * 31 + (long)(v[i] >> 40) + (long)(w[i] * 1000); }}',
-            f'{{ long h[61] = {{0}};\n#pragma omp parallel for {f} reduction(+ : h)\n{each} h[(unsigned long)A[i] % 61] += i;\nfor (int i = 0; i < 61; i++) sum = sum * 31 + h[i]; }}',
+            f'{{ long h[61] = {{0}};\n#pragma omp parallel for {f if "static" in f else fixed[1]} reduction(+ : h)\n{each} h[(unsigned long)A[i] % 61] += i;\nfor (int i = 0; i < 61; i++) sum = sum * 31 + h[i]; }}',
             f'{{ long w = 0; short few = 0; unsigned char some = 255;\n{p} reduction(widest : w) reduction(+ : few) reduction(& : some)\n{each} {{ if (A[i] % 9973 > w) w = A[i] % 9973; few += i; some &= A[i] | {c}; }} sum = sum * 31 + w + few + some; }}',
             # memory of its own mapping, and frames further down
             f'{{ long *m = mmap(NULL, N * 8, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);\n{p}\n{each} m[i] = A[i] + {c};\n' + r.choice(['', 'mprotect(m, N * 8, PROT_READ);']) + f'\n{p}\n{each} A[i] = m[i] % 9001;\nmunmap(m, N * 8); }}',
