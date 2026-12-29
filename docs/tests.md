@@ -558,14 +558,37 @@ Run on 29 December 2026 on GitHub's runners, each of them one server. Five relea
 | 20 calls with four copies, on Ubuntu 24.04 and on 26.04 | right | right |
 | All four copies back, at the median of each run | 0.46 to 0.64 s in eight runs | 0.67 to 0.89 s in four |
 
-- **A call takes longer.** On processors of the same name four copies are back 0.1 to 0.3 s later than on 0.1.21. We have not looked for the reason. To a loop of some seconds it makes no difference.
-- **Not run on 0.1.26:** anything on several servers. The times in the README and what happens when a server dies are those of 0.1.21 and before. The takeover has only its 51 tests on the cluster that virtax's SDK simulates, and they pass with that of 0.1.26.
+- **A call takes longer.** On processors of the same name four copies are back 0.1 to 0.3 s later than on 0.1.21. The first write to each page after a point costs more on 0.1.26 ([the twelfth note](virtax-notes.md)), so the original stores what they send more slowly. To a loop of some seconds it makes no difference.
+- **Not run in this test:** anything on several servers. That is the [next one](#twenty-first-test-six-servers-on-virtax-0126). The takeover has only its 51 tests on the cluster that virtax's SDK simulates, and they pass with that of 0.1.26.
 
 ## Twenty-first test: six servers on virtax 0.1.26
 
 Written on 29 December 2026, late in the evening, before its servers were made. The scripts install 0.1.26 since today, and only single servers have seen it. A fork takes a little longer there, and virtax now ends machines and brings servers back in another way. The library waits for its copies in another way too, and every script that this test runs has been laid out anew.
 
 The rule, on six servers as in the [nineteenth test](#nineteenth-test-the-library-as-it-is-handed-in): every answer is the one that the program gives alone, and each time is held against the fastest that any of the six did it alone. RSBench, miniBUDE, XSBench and the photograph keep at least nine tenths of what they gained there, which was 5.0, 3.9, 4.0 and 3.5 times. The photograph's loop is dealt out in at least 40 pieces. Then the eight takes of the film: alone, on six, a helper's server made to reboot at three moments, and the program's own at three. The file is the same each time. With a helper's server gone it takes no more than 50 s, and with the program's own gone it is still sooner than the fastest server alone. Two servers go in a row. And `regions`, `stopped`, `killed`, `paused`, `network` and `long` of `heir-attacks.sh` are as they should be. What it gives is written here either way.
+
+**Not passed at first.** It ran the same evening, on six `n2-standard-4` and one more for the pool. [The records](../results/2026-12-29-virtax-0.1.26/six-servers/first-round): XSBench and the photograph, the program's own server gone at three moments, two servers in a row and the six attacks were as they should be. RSBench and miniBUDE gave the right answers and gained nothing: 88.7 and 145.6 s on six servers, since every loop stayed at home. And five of the film's eight takes had no machine to run in.
+
+Both had one reason. Since 0.1.25 a worker promises no more memory than it has, where it was twice that. Machines of 4 GB that earlier scripts had left behind, and the memory of their points, took up 14.5 of the 15.6 GiB of the program's own server. So it had no room for the copy that stays beside the program. We gave the whole fork up when one copy was refused. That copy goes to another worker now, and the scripts take their machines away when they end. A host test holds the first, and fails without the change.
+
+**Then it passed, all of it,** within the next hour, on the same servers and with the library unchanged: all of it once more, but for the times of each server alone. Those are from the start of the evening, and the same server was the fastest each time. [The records](../results/2026-12-29-virtax-0.1.26/six-servers).
+
+| | The fastest of the six alone | Six | | In the nineteenth test |
+|---|---|---|---|---|
+| RSBench | 82.4 s | 16.8, 17.3 s | **4.9 times** | 5.0 times |
+| It, with the program's own server full | | 19.5, 19.9 s | **4.2 times** | not tried |
+| miniBUDE | 139.9 s | 36.2, 36.6 s | **3.9 times** | 3.9 times |
+| XSBench | 55.9 s | 13.7, 14.1 s | **4.1 times** | 4.0 times |
+| The photograph | 112.2 s | 32.2, 33.1 s | **3.5 times** | 3.5 times |
+| It, with a helper's server made to reboot at three moments | | 35.8, 37.4, 47.6 s | The same file | |
+| It, with the program's own server made to | | 66.9, 80.0, 73.3 s | The same file | |
+| Two servers in a row, each time the program's own | | | The right checksum, on a third | |
+
+- **The full server** is new, and not in the rule: two idle machines of 4 GB beside the program, which is what had stopped us. Both times its copy went to another server, which then did two shares.
+- **One take showed nothing, so we filmed it again.** When the second one with a helper's server began, virtax still counted that server as dead from the reboot before, so no copy was on it when its power went again. It gave the same file after 36.7 s. The 37.4 s in the table are of the take after that, in which a copy was lost.
+- **Alone on the program's own server:** `each.sh`, which times that, found no room there either. The runs that six servers are held against have it: 87.3 s for RSBench, 141.2 s for miniBUDE, 59.5 s for XSBench and 115.9 s for the photograph, at its fastest. So it is never the fastest of the six.
+- The photograph's loop is dealt out in 44 pieces, and in 45 to 47 when a copy is lost.
+- What 0.1.26 makes slower at each point ([the twelfth note](virtax-notes.md)) does not show here. The photograph's 25,000 changed pages are stored in 0.9 to 1.1 s, as on 0.1.21.
 
 ## What a point costs
 

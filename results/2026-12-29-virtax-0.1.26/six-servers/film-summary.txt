@@ -1,0 +1,9 @@
+alone: real 1m 55.92s, 7a6e9d82538cd81d, 0 deals, 
+six: real 0m 31.45s, 7a6e9d82538cd81d, 44 deals, 
+cut-1: real 0m 35.76s, 7a6e9d82538cd81d, 45 deals, copy 1 is lost, 13664 ms after the call
+cut-2: real 0m 36.68s, 7a6e9d82538cd81d, 44 deals, 
+cut-3: real 0m 47.57s, 7a6e9d82538cd81d, 47 deals, copy 1 is lost, 23309 ms after the call
+own-1: cut after 11.9 s, goes on after 37.0 s, done after 66.9 s, 7a6e9d82538cd81d, 7 and 0 deals
+own-2: cut after 15.6 s, goes on after 41.3 s, done after 80.0 s, 7a6e9d82538cd81d, 12 and 44 deals
+own-3: cut after 18.3 s, goes on after 43.7 s, done after 73.3 s, 7a6e9d82538cd81d, 18 and 0 deals
+ok   film: the same file in all 8 takes

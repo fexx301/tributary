@@ -1,0 +1,6 @@
+The twenty-first test, 29 December 2026, in the evening: six Google Cloud n2-standard-4 and one more for the pool, empty Ubuntu 26.04 servers with virtax 0.1.26. The library is that of commit c4b12c3 throughout
+
+six-servers/first-round: with the service of c4b12c3. RSBench and miniBUDE stay at home, and five takes of the film have no machine. refused: what the service wrote as a fork was given up
+six-servers: the whole of it again, with the service of 436492a, on the same servers. each-server-alone: from before the first round, for both; worker-0, the program's own, had no room for it, so its times alone are those in others, picture-summary, xsbench-summary and film-summary. film-summary: G'MIC, alone and on six; cut: a helper's server is made to reboot; own: the program's own. film-cut-2-again: that take once more, since no copy was on the server in the first one. full-worker: RSBench, with two idle machines of 4 GB on the program's own server. twice: two servers go in a row. attacks: heir-attacks.sh. first-write: first-write.sh on one of these servers
+
+first-write.sh, first-write.txt: what 0.1.26 does to the first write to memory after a point, with virtax alone, on GitHub's servers

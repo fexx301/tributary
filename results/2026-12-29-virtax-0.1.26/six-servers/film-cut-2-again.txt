@@ -1,0 +1,1 @@
+cut-2: real 0m 37.44s, 7a6e9d82538cd81d, 45 deals, copy 1 is lost, 14543 ms after the call

@@ -1,0 +1,10 @@
+rsbench alone 88.52 3ac3ad098b35484e 1 0 0
+rsbench 6 17.28 3ac3ad098b35484e 1 1 0
+rsbench alone 88.91 3ac3ad098b35484e 1 0 0
+rsbench 6 16.82 3ac3ad098b35484e 1 1 0
+minibude alone 141.71 4747cefa8ce999da 0 0 0
+minibude 6 36.64 4747cefa8ce999da 0 6 0
+minibude alone 141.22 4747cefa8ce999da 0 0 0
+minibude 6 36.24 4747cefa8ce999da 0 6 0
+ok    rsbench        alone   88.52 s, on 6   16.82 s (5.26 x), 2 regions merged
+ok    minibude       alone  141.22 s, on 6   36.24 s (3.90 x), 12 regions merged

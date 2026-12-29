@@ -1,0 +1,11 @@
+{"failure":"exhausted","reason":"no worker has room for the machine","why":"worker-0 lacks memory it may still give: worker-0 has given 14.5 GiB (2.5 GiB of it the memory of the points its machines start from) of the 15.6 GiB it may give (15.6 GiB times 1) and the machine needs 4.0 GiB"}
+worker-1 try 1: 119.77 s from start to end 
+worker-1 try 2: 118.87 s from start to end 
+worker-2 try 1: 114.64 s from start to end 
+worker-2 try 2: 112.21 s from start to end 
+worker-3 try 1: 116.23 s from start to end 
+worker-3 try 2: 114.12 s from start to end 
+worker-4 try 1: 116.61 s from start to end 
+worker-4 try 2: 115.43 s from start to end 
+worker-5 try 1: 117.55 s from start to end 
+worker-5 try 2: 115.21 s from start to end 

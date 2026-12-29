@@ -1,0 +1,6 @@
+ok   regions: after the cut the new one merged 30 regions in all, 0 at home
+ok   stopped: nobody made it again; copies left: 0
+ok   killed: nobody made it again; copies left: 0
+ok   paused: the same machine ended it: 0 copies started again
+ok   network: one new original, the old one is stopped
+ok   long: 30 regions merged, 0 at home; copies left a minute later: 0

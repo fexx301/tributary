@@ -1,0 +1,6 @@
+alone 116.80 7a6e9d82538cd81d 
+6 32.51 7a6e9d82538cd81d region 0: merged, done 26057 ms
+alone 116.65 7a6e9d82538cd81d 
+6 32.62 7a6e9d82538cd81d region 0: merged, done 28031 ms
+pictures: all the same; one server, fastest 116.65 s
+6 servers: median 32.51 s, 3.59 times as fast

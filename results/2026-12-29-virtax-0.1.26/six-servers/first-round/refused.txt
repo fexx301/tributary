@@ -1,0 +1,17 @@
+{"round":618309545,"failed":"fork: no worker has room for the machine","code":"no-room"}
+{"round":313498486,"failed":"fork: no worker has room for the machine","code":"no-room"}
+{"round":853548567,"failed":"fork: no worker has room for the machine","code":"no-room"}
+{"round":552568420,"failed":"fork: no worker has room for the machine","code":"no-room"}
+{"round":31847088,"failed":"fork: no worker has room for the machine","code":"no-room"}
+{"round":200556619,"failed":"fork: no worker has room for the machine","code":"no-room"}
+{"round":1044246902,"failed":"fork: no worker has room for the machine","code":"no-room"}
+{"round":110210829,"failed":"fork: no worker has room for the machine","code":"no-room"}
+{"round":204958074,"failed":"fork: no worker has room for the machine","code":"no-room"}
+{"round":387195427,"failed":"fork: no worker has room for the machine","code":"no-room"}
+{"round":74394029,"failed":"fork: no worker has room for the machine","code":"no-room"}
+{"round":422011258,"failed":"fork: no worker has room for the machine","code":"no-room"}
+{"round":41411688,"failed":"fork: no worker has room for the machine","code":"no-room"}
+{"round":61048432,"failed":"fork: no worker has room for the machine","code":"no-room"}
+{"round":115421846,"failed":"place: no worker has room for the machine"}
+{"round":804765296,"failed":"place: no worker has room for the machine"}
+{"round":687784239,"failed":"place: no worker has room for the machine"}

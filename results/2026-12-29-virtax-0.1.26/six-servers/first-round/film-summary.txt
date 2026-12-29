@@ -1,0 +1,9 @@
+alone: , , 0 deals, 
+six: , , 0 deals, 
+cut-1: , , 0 deals, 
+cut-2: , , 0 deals, 
+cut-3: , , 0 deals, 
+own-1: cut after 12.6 s, goes on after 37.7 s, done after 76.7 s, 7a6e9d82538cd81d, 6 and 44 deals
+own-2: cut after 15.3 s, goes on after 41.1 s, done after 80.1 s, 7a6e9d82538cd81d, 12 and 44 deals
+own-3: cut after 18.1 s, goes on after 43.7 s, done after 72.4 s, 7a6e9d82538cd81d, 18 and 0 deals
+FAIL film: not the same file in all takes

@@ -1,0 +1,23 @@
+first-write.sh on twelve of GitHub's servers, 29 December 2026: seconds to write 64 MiB, in a machine with one processor, right after a point of it. Each server on 0.1.25, then upgraded to 0.1.26. Medians. In four of them also 10 s after the point
+
+processor         0.1.25  0.1.26           10 s later: 0.1.25, 0.1.26
+EPYC 7763           0.42    3.03    7.2x
+EPYC 7763           0.42    3.08    7.3x   0.41, 3.15
+EPYC 7763           0.42    3.12    7.4x
+EPYC 7763           0.42    3.14    7.5x   0.42, 3.18
+EPYC 7763           0.43    3.16    7.3x
+EPYC 9V74           0.32    2.45    7.5x   0.32, 2.49
+Xeon 6975P-C        0.48    0.87    1.8x
+Xeon 6975P-C        0.49    0.87    1.8x
+Xeon 6975P-C        0.49    0.88    1.8x
+Xeon 6975P-C        0.48    0.88    1.8x
+Xeon 8370C          0.33    2.66    8.1x   0.33, 2.71
+Xeon 8573C          0.36    3.94   11.1x
+
+Three more servers, each through six releases: milliseconds, medians of 24
+
+EPYC 9V74       0.1.21: 507, 0.1.22: 511, 0.1.23: 507, 0.1.24: 506, 0.1.25: 493, 0.1.26: 4031
+EPYC 9V45       0.1.21: 441, 0.1.22: 441, 0.1.23: 449, 0.1.24: 444, 0.1.25: 445, 0.1.26: 3167
+EPYC 9V74       0.1.21: 497, 0.1.22: 497, 0.1.23: 508, 0.1.24: 500, 0.1.25: 504, 0.1.26: 4271
+
+The runs: https://github.com/fexx301/tributary/actions/runs/52637136152, 52638038921 and 52634085283

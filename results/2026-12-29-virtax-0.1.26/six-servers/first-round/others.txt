@@ -1,0 +1,10 @@
+rsbench alone 90.88 3ac3ad098b35484e 1 0 0
+rsbench 6 88.73 3ac3ad098b35484e 1 0 1
+rsbench alone 87.31 3ac3ad098b35484e 1 0 0
+rsbench 6 92.97 3ac3ad098b35484e 1 0 1
+minibude alone 142.57 4747cefa8ce999da 0 0 0
+minibude 6 146.25 4747cefa8ce999da 0 0 6
+minibude alone 142.85 4747cefa8ce999da 0 0 0
+minibude 6 145.57 4747cefa8ce999da 0 0 6
+ok    rsbench        alone   87.31 s, on 6   88.73 s, stayed at home: any difference is chance
+ok    minibude       alone  142.57 s, on 6  145.57 s, stayed at home: any difference is chance

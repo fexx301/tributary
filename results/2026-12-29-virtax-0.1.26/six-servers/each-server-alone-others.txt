@@ -1,0 +1,11 @@
+{"failure":"exhausted","reason":"no worker has room for the machine","why":"worker-0 lacks memory it may still give: worker-0 has given 14.5 GiB (2.5 GiB of it the memory of the points its machines start from) of the 15.6 GiB it may give (15.6 GiB times 1) and the machine needs 4.0 GiB"}
+rsbench worker-2 82.43 3ac3ad098b35484e
+rsbench worker-3 87.36 3ac3ad098b35484e
+rsbench worker-5 91.89 3ac3ad098b35484e
+rsbench worker-4 91.98 3ac3ad098b35484e
+rsbench worker-1 101.59 3ac3ad098b35484e
+minibude worker-2 139.95 4747cefa8ce999da
+minibude worker-3 141.66 4747cefa8ce999da
+minibude worker-5 141.99 4747cefa8ce999da
+minibude worker-4 143.00 4747cefa8ce999da
+minibude worker-1 144.52 4747cefa8ce999da

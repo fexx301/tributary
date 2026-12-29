@@ -1,0 +1,11 @@
+before a point:       67108864 bytes (64.0MB) copied, 0.018799 seconds, 3.3GB/s
+right after a point:  67108864 bytes (64.0MB) copied, 1.027131 seconds, 62.3MB/s
+and once more:        67108864 bytes (64.0MB) copied, 0.019005 seconds, 3.3GB/s
+right after a point:  67108864 bytes (64.0MB) copied, 1.058468 seconds, 60.5MB/s
+and once more:        67108864 bytes (64.0MB) copied, 0.018290 seconds, 3.4GB/s
+right after a point:  67108864 bytes (64.0MB) copied, 0.996255 seconds, 64.2MB/s
+and once more:        67108864 bytes (64.0MB) copied, 0.018406 seconds, 3.4GB/s
+right after a point:  67108864 bytes (64.0MB) copied, 1.044624 seconds, 61.3MB/s
+and once more:        67108864 bytes (64.0MB) copied, 0.018635 seconds, 3.4GB/s
+right after a point:  67108864 bytes (64.0MB) copied, 1.010358 seconds, 63.3MB/s
+and once more:        67108864 bytes (64.0MB) copied, 0.019571 seconds, 3.2GB/s

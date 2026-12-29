@@ -1,0 +1,9 @@
+  24 s: alone: Verification checksum: 930848
+  26 s: runs in mch_bcfe03cf8c92af209371
+  36 s: cut the power of ubuntu@10.20.0.202
+  57 s: heir mch_f432f75d6abeb9a2a729 worker-5 running
+  57 s: it is on worker-5
+  74 s: cut the power of ubuntu@10.20.0.207
+  93 s: heir mch_a3dde5a68f5a8f65fdf0 worker-3 stopped
+  110 s: said: Verification checksum: 930848 (WARNING - INVALID CHECKSUM!)
+ok   twice: after two cuts

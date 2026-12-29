@@ -201,7 +201,7 @@ In [a separate test](docs/tests.md#eleventh-test-the-server-dies-at-any-moment) 
 
 ## Benchmarks
 
-We timed each server alone and compared against the fastest. All of it ran on virtax 0.1.19 to 0.1.21. The scripts install 0.1.26 now, which [passes the same checks on one server](docs/tests.md#twentieth-test-virtax-0126). These are separate experiments from the film. Each photograph test adds fresh noise, then uses that same input for every run in the comparison.
+We timed each server alone and compared against the fastest. The six-server runs used virtax 0.1.26, which the scripts install. These are separate experiments from the film. Each photograph test adds fresh noise, then uses that same input for every run in the comparison.
 
 ### Three servers with eight processors each
 
@@ -219,14 +219,14 @@ The answers matched the solo runs. Times cover the whole program, including the 
 
 | Unchanged program | Fastest server alone | Six servers | Speedup |
 |---|---:|---:|---:|
-| RSBench | 86.0 s | 17.1 s | **5.0×** |
-| XSBench | 58.0 s | 14.5 s | **4.0×** |
-| miniBUDE | 144.2 s | 37.2 s | **3.9×** |
-| G'MIC, cleaning the photograph | 117.4 s | 33.4 s | **3.5×** |
-| G'MIC with a helper rebooted, at three moments | 117.4 s | 37.5 to 49.2 s | 2.4 to 3.1× |
-| G'MIC with its own server rebooted, at three moments | 117.4 s | 77.5 to 83.1 s | 1.4 to 1.5× |
+| RSBench | 82.4 s | 16.8 s | **4.9×** |
+| XSBench | 55.9 s | 13.7 s | **4.1×** |
+| miniBUDE | 139.9 s | 36.2 s | **3.9×** |
+| G'MIC, cleaning the photograph | 112.2 s | 32.2 s | **3.5×** |
+| G'MIC with a helper rebooted, at three moments | 112.2 s | 35.8 to 47.6 s | 2.4 to 3.1× |
+| G'MIC with its own server rebooted, at three moments | 112.2 s | 66.9 to 80.0 s | 1.4 to 1.7× |
 
-These [runs](results/2026-12-26-as-handed-in/six-servers), on virtax 0.1.21 and with [the library of 26 December](docs/tests.md#nineteenth-test-the-library-as-it-is-handed-in), used smaller problems than the three-server tests, except for the photograph. In [the first test of this kind](docs/tests.md#fourteenth-test-six-servers) XSBench reached 3.6×, and missed the 4× we had set before the runs.
+These [runs](results/2026-12-29-virtax-0.1.26/six-servers) of 29 December used smaller problems than the three-server tests, except for the photograph. [The first try that evening](docs/tests.md#twenty-first-test-six-servers-on-virtax-0126) gained nothing for RSBench and miniBUDE: one copy had no room beside the program, and Tributary gave up the whole fork. It now starts that copy on another server. [On virtax 0.1.21](docs/tests.md#nineteenth-test-the-library-as-it-is-handed-in) the first four rows were 5.0×, 4.0×, 3.9× and 3.5×. In [the first test of this kind](docs/tests.md#fourteenth-test-six-servers) XSBench reached 3.6×, and missed the 4× we had set before the runs.
 
 ## Programs that others wrote
 
@@ -245,7 +245,7 @@ We started building Tributary on 23 December 2026 for the [virtax holiday hackat
 | --- | --- | --- |
 | **What it does with virtax** | The [host service](host/service.mjs) uses [virtax points and placement](#what-each-part-of-virtax-does-here) to start copies and [recover from a reboot](#when-a-server-dies). | Compare the [stock guest](disk/capture/m11/live.mjs.md) and [custom EFI launch](disk/capture/m12/live.mjs.md). Both read frozen disks on another worker after the publisher stops. |
 | **How hard the problem is** | [Two copies can change one page](#the-merge). The [library](guest/merge.h) checks words before writing them back. [Atomic instructions](guest/atomics.h) can reveal hidden dependencies. | A program can act on a file being absent. The [file merger](disk/v2/merger.py) checks names. The [native driver](disk/kernel/m11/fs/tributary_stable.c) records logical reads even on a cache hit. |
-| **How well it is built** | [330 process checks](#check-it-yourself), 68 host tests for [the service](host/service.test.mjs) and [takeover](host/heir.test.mjs), and [the failures that changed the design](docs/tests.md). | [Check the filmed run](disk/machine/m10/verify.py), [replay the native roots](disk/kernel/m12/verify.py) and [recompute the benchmark](disk/kernel/m12/tools/bench.py). |
+| **How well it is built** | [330 process checks](#check-it-yourself), 69 host tests for [the service](host/service.test.mjs) and [takeover](host/heir.test.mjs), and [the failures that changed the design](docs/tests.md). | [Check the filmed run](disk/machine/m10/verify.py), [replay the native roots](disk/kernel/m12/verify.py) and [recompute the benchmark](disk/kernel/m12/tools/bench.py). |
 
 ### Four reports to virtax
 
@@ -265,6 +265,7 @@ The virtax team confirmed [all four reports](docs/virtax-notes.md) and has fixed
 - **Clang's OpenMP.** GCC's makes other calls, which Tributary does not take.
 - **Loops of some 5 seconds or more** on one server, that work more than they write. One of 6.0 s took 4.1 s on two servers, and no less on three. One that filled a gigabyte in 46.2 s took 35.3 s on two.
 - **A fast pool,** since each copy elsewhere brings the machine's memory over from it. On one cloud disk of 165 MB/s, a loop of 5.3 s took 12.2 s on three servers.
+- **Room for a second machine** on the program's own server, and for what the program had in memory at the fork. Since 0.1.25 a virtax worker gives out no more memory than it has. A copy that does not fit there goes to another server, which then does two shares. `overcommit = 2.0` for that `[[worker]]` in `cluster.toml` brings the old limit back.
 - **A program that is right with any number of threads,** as OpenMP programs should be. One that counts on having four gets the answer of eight, or of more.
 
 **It leaves alone** short loops, regions whose threads wait for each other or look at what others do, loops with atomics, and any program with timers or threads of its own. Before a loop's first fork, a child of the process tries a few iterations: if it is too short, or would be refused, it stays at home until it has grown long enough.
