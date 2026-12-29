@@ -16,7 +16,7 @@ net=$(vx network create --name programs --json | jq -r .id)
 credential=$(printf none | vx registry-credential create "$addr:5000" --username none --password-stdin --json | jq -r .id)
 boot=$(vx disk from-image "$addr:5000/programs:1" --credentials "$credential" --json | jq -r .id); vx disk wait "$boot"
 machine=$(timeout 90 vx machine create "$boot" --name programs --cpus 2 --memory 1G --net "eth0=$net" --wait --json -- sleep 1000000 | jq -r .id)
-in_it() { timeout 200 vx machine exec "$machine" --no-terminal -- env KMP_AFFINITY=disabled OMP_NUM_THREADS=2 "$@" 2>&1; }
+in_it() { timeout 200 vx machine exec "$machine" --no-terminal -- env OMP_NUM_THREADS=2 "$@" 2>&1; }
 with="LD_PRELOAD=/tributary.so LD_BIND_NOW=1 TRIBUTARY=2 TRIBUTARY_SERVICE=$service TRIBUTARY_STATS=1 TRIBUTARY_LIMIT=180"
 bad=0
 check() { # check NAME WANT GOT OUTPUT
@@ -24,7 +24,7 @@ check() { # check NAME WANT GOT OUTPUT
 }
 if [ -n "${LOOPS:-}" ]; then # loops.sh: many regions in quick turn, each of them merged, and none held up
   # shellcheck disable=SC2086
-  { h="LD_LIBRARY_PATH=/l /l/loader /hundred $LOOPS"; alone=$(in_it $h); start=$SECONDS; timeout 500 vx machine exec "$machine" --no-terminal -- env KMP_AFFINITY=disabled OMP_NUM_THREADS=2 ${with/LIMIT=180/LIMIT=60} ${ALWAYS:+TRIBUTARY_ALWAYS=1} $h > hundred.log 2>&1 || true; }
+  { h="LD_LIBRARY_PATH=/l /l/loader /hundred $LOOPS"; alone=$(in_it $h); start=$SECONDS; timeout 500 vx machine exec "$machine" --no-terminal -- env OMP_NUM_THREADS=2 ${with/LIMIT=180/LIMIT=60} ${ALWAYS:+TRIBUTARY_ALWAYS=1} $h > hundred.log 2>&1 || true; }
   grep -oE "region [0-9]*: (merged|ran here).*" hundred.log | awk '{split($0, p, "done "); print $2, (/: merged/ ? "merged" : "HOME"), p[2] + 0}' | grep -E "merged|HOME" > hundred.txt || true
   awk '$3 > most {most = $3; at = $1} {sum += $3; home += $2 == "HOME"} NR % 10 == 0 {printf "regions %d to %d: %.0f ms each\n", NR - 10, NR - 1, sum / 10; sum = 0} END {print NR " regions, " home + 0 " at home, slowest " most " ms, region " at}' hundred.txt
   sudo cat /var/lib/virtax/services/host/tributary/log > service.log; { grep -v '"right"' service.log || true; } | sort | uniq -c | sort -rn | cut -c1-300 | head -8; sudo journalctl -u virtax-worker --no-pager -o cat | { grep -E "layers|cannot be frozen|not gone through" || true; } | cut -c1-260 | tail -5; vx cluster pool
