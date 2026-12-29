@@ -56,3 +56,25 @@ jobs:
             cat "$RUNNER_TEMP/native.txt"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+  live:
+    name: Build Linux with the driver, run new pairs on it and boot the merged root
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq flex bison bc libelf-dev libssl-dev musl-tools qemu-system-x86 python3-pyfuse3 python3-trio fuse3 >/dev/null
+      - name: Build Linux 6.18.66 and the evaluator from source
+        run: ./disk/kernel/build.sh "$RUNNER_TEMP/live"
+      - name: Merge what new branches did on the driver, and start from the result
+        run: |
+          set -o pipefail
+          sudo /usr/bin/python3 -B disk/kernel/live.py "$RUNNER_TEMP/live" --pairs 200 | tee "$RUNNER_TEMP/live.txt"
+          {
+            echo '### Native filesystem · live, from source'
+            echo '```text'
+            cat "$RUNNER_TEMP/live.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
