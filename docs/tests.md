@@ -561,6 +561,12 @@ Run on 29 December 2026 on GitHub's runners, each of them one server. Five relea
 - **A call takes longer.** On processors of the same name four copies are back 0.1 to 0.3 s later than on 0.1.21. We have not looked for the reason. To a loop of some seconds it makes no difference.
 - **Not run on 0.1.26:** anything on several servers. The times in the README and what happens when a server dies are those of 0.1.21 and before. The takeover has only its 51 tests on the cluster that virtax's SDK simulates, and they pass with that of 0.1.26.
 
+## Twenty-first test: six servers on virtax 0.1.26
+
+Written on 29 December 2026, late in the evening, before its servers were made. The scripts install 0.1.26 since today, and only single servers have seen it. A fork takes a little longer there, and virtax now ends machines and brings servers back in another way. The library waits for its copies in another way too, and every script that this test runs has been laid out anew.
+
+The rule, on six servers as in the [nineteenth test](#nineteenth-test-the-library-as-it-is-handed-in): every answer is the one that the program gives alone, and each time is held against the fastest that any of the six did it alone. RSBench, miniBUDE, XSBench and the photograph keep at least nine tenths of what they gained there, which was 5.0, 3.9, 4.0 and 3.5 times. The photograph's loop is dealt out in at least 40 pieces. Then the eight takes of the film: alone, on six, a helper's server made to reboot at three moments, and the program's own at three. The file is the same each time. With a helper's server gone it takes no more than 50 s, and with the program's own gone it is still sooner than the fastest server alone. Two servers go in a row. And `regions`, `stopped`, `killed`, `paused`, `network` and `long` of `heir-attacks.sh` are as they should be. What it gives is written here either way.
+
 ## What a point costs
 
 `./capture-cost.sh`, on GitHub's runners, 23 December 2026: random reads of 256 MiB. The first pass after a point takes 0.6 s longer in the original, and 1.7 to 1.9 s longer in a copy, as each page is touched again. After that the original reads 4 to 5 % slower than before, at the median.
