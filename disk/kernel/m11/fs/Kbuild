@@ -1,0 +1,2 @@
+obj-m := tributary_stable.o
+ccflags-y := -Wall -Werror -Wno-unused-function

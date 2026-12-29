@@ -1,0 +1,2 @@
+obj-m := tributary_m11_probe.o
+ccflags-y := -Wall -Werror -DTRIB_BUILD_ID=\"$(TRIB_BUILD_ID)\"

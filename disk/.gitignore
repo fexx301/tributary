@@ -1,2 +1,10 @@
 __pycache__/
 *.pyc
+# Out-of-tree Linux builds
+*.ko
+*.o
+*.mod
+*.mod.c
+.*.cmd
+Module.symvers
+modules.order

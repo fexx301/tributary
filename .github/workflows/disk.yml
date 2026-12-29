@@ -13,7 +13,7 @@ jobs:
   replay:
     name: Recompute the disk merges and check the six recorded boots
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,3 +37,22 @@ jobs:
       - name: Generate 1,000 fresh branch pairs and check both serial orders
         working-directory: disk
         run: python3 -B -m v2.gate_scale --out "$RUNNER_TEMP/scale" --seed 20261227
+
+  native:
+    name: Verify both native filesystems, cached reads and matched timings
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check both recorded native runs and both 1,000-pair matrices
+        run: |
+          set -o pipefail
+          python3 -B disk/native.py --full | tee "$RUNNER_TEMP/native.txt"
+          {
+            echo '### Native disk experiments · offline replay'
+            echo '```text'
+            cat "$RUNNER_TEMP/native.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

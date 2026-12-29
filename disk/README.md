@@ -4,6 +4,16 @@
 
 We stopped the server that published the disks. On the other server, a fresh machine printed **[25](evidence/arithmetic_merged.log)** at startup.
 
+## Three experiments, three boot paths
+
+| Run | What the guest used | Offline check from the repo root |
+| --- | --- | --- |
+| [M10 · In the film](#try-it-on-a-laptop) | FUSE-tracked file changes assembled into an ext4 root | `python3 -B disk/replay.py` |
+| [M11 · Native data](kernel/README.md#where-the-read-went) | Stock virtax guest plus a native secondary volume | `python3 -B disk/native.py` |
+| [M12 · Native root](kernel/README.md#read-the-kernel-log) | Custom kernel on an EFI disk and the merged native filesystem at `/` | `python3 -B disk/native.py` |
+
+Each run started six fresh consumers. The two native runs share one replay command. The rest of this page follows the filmed ext4 run.
+
 ## Try it on a laptop
 
 From the repository root, with Python 3.12 or newer on macOS or Linux, run

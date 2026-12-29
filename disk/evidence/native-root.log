@@ -1,0 +1,48 @@
+[    2.460626] VFS: Mounted root (tributary_stable filesystem) readonly on device 253:16.
+[    2.463528] devtmpfs: mounted
+[    2.465480] Freeing unused kernel image (initmem) memory: 3168K
+[    2.467650] Write protecting the kernel read-only data: 32768k
+[    2.470035] Freeing unused kernel image (text/rodata gap) memory: 460K
+[    2.473049] Freeing unused kernel image (rodata/data gap) memory: 1756K
+[    2.488014] x86/mm: Checked W+X mappings: passed, no W+X pages found.
+[    2.490324] Run /srv/app/eval as init process
+M12_BOOT_RECORD_BEGIN
+{
+  "schema": "m12-native-root-record-v1",
+  "pid": 1,
+  "ppid": 0,
+  "pid1_comm": "eval",
+  "proc_cmdline": "console=ttyS0 root=/dev/vdb rootwait ro rootfstype=tributary_stable rootflags=mode=cached,validate=strict,dirs=app:dev:etc/tributary:proc:srv/app:sys,epoch_id=m12_native_root init=/srv/app/eval panic=-1",
+  "kernel_release": "6.18.66",
+  "machine_arch": "x86_64",
+  "boot_id": "f12a9c54-cfb3-4b17-aca4-9cb73a0850e6",
+  "root_fs_magic": "0x54524942",
+  "root_fs_magic_is_trib": true,
+  "root_mountinfo_line": "22 1 253:16 / / ro,relatime - tributary_stable /dev/root ro,mode=cached,validate=strict,epoch_id=m12_native_root,build_id=m12-ro-mmap-v1",
+  "full_mountinfo": "22 1 253:16 / / ro,relatime - tributary_stable /dev/root ro,mode=cached,validate=strict,epoch_id=m12_native_root,build_id=m12-ro-mmap-v1\n23 22 0:6 / /dev rw,relatime - devtmpfs devtmpfs rw,size=211388k,nr_inodes=52847,mode=755\n24 22 0:21 / /proc rw,relatime - proc proc rw\n25 22 0:22 / /sys rw,relatime - sysfs sysfs rw\n",
+  "exe_realpath": "/srv/app/eval",
+  "exe_sha256": "0878eb77cd8bc5c46b0f3b512f29500a642703813bf25d1d84328f289ad65116",
+  "exe_size": 33864,
+  "exe_dev": "253:16",
+  "root_dev": "253:16",
+  "srv_app_dev": "253:16",
+  "etc_tributary_dev": "253:16",
+  "expr_dev": "253:16",
+  "config_dev": "253:16",
+  "ro_enforced": true,
+  "shared_mmap_refused": true,
+  "shared_mmap_errno": 95,
+  "block_devices": [{"name": "vdb", "dev": "253:16", "bytes": 67108864}, {"name": "vda", "dev": "253:0", "bytes": 41943040}],
+  "observed_payload": {
+    "etc/tributary/factor.conf": {"size": 35, "mode": 416, "uid": 102, "gid": 202, "dev": "253:16", "sha256": "b7c204d45842d25431f491e01e8ff393d8c6beac08e0e48c74f1ffc1630cdd57"},
+    "srv/app/calc.expr": {"size": 10, "mode": 420, "uid": 101, "gid": 201, "dev": "253:16", "sha256": "01192856eaa4b793126431f9a56695f45671223df381aca458db2ee1bcb2e738"},
+    "srv/app/eval": {"size": 33864, "mode": 493, "uid": 0, "gid": 0, "dev": "253:16", "sha256": "0878eb77cd8bc5c46b0f3b512f29500a642703813bf25d1d84328f289ad65116"},
+    "srv/app/manifest.txt": {"size": 12, "mode": 420, "uid": 101, "gid": 201, "dev": "253:16", "sha256": "2478c2479b444f9171f775aaca4f08f2b998d81b58ef26e887b97d6cc5f32d33"},
+    "srv/app/obsolete.txt": {"size": 23, "mode": 420, "uid": 101, "gid": 201, "dev": "253:16", "sha256": "5356400211670e12290aab0b64f270c5f63a458c5d1e57f44363101658df0978"}
+  },
+  "app_ok": true,
+  "exit_status": 0,
+  "app_result": {"module": "calc", "config_file": "factor.conf", "label": "arith_right", "input": 6, "factor": 4, "result": 25, "obsolete_absent": false},
+  "app_error": ""
+}
+M12_BOOT_RECORD_END

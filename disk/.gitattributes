@@ -5,3 +5,7 @@
 capture/*.md text eol=lf
 evidence/* -text
 evidence/*.xz binary
+capture/**/*.md text eol=lf
+*.h text eol=lf
+Kbuild text eol=lf
+Makefile text eol=lf

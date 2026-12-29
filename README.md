@@ -17,12 +17,14 @@
 | [Reboot of the original server](#when-the-programs-own-server-dies) | **82.5 s** including recovery, still **33.9 s** ahead of the fastest server alone |
 | [OpenMP correctness](#we-attacked-it) | **7,552 runs** matched the reference answers, including loops that ran locally |
 | [File merges](disk/README.md#inspect-the-evidence) | **1,000 pairs** of edits. 400 merges matched both serial orders. 600 conflicts were refused as expected. |
-| [Cold boots on virtax](disk/README.md#follow-one-run) | **6 fresh guests** booted. One exposed a bad combination of edits, so we kept the previous good disk. |
+| [Cold boots on virtax](#a-native-linux-root) | **6 guests per experiment**. We booted an assembled ext4 root, tested a native data volume, then booted the merged filesystem itself with a custom EFI kernel. |
+| [Native driver vs Python FUSE](disk/kernel/README.md#what-got-faster) | **36.15% less median time** for the same edit, seal, merge and verification workload. Native won 20 of 20 pairs. |
 | [Bugs we reported in virtax](docs/virtax-notes.md) | The virtax team confirmed **all four**. [One fix shipped in 0.1.21](https://github.com/boxd-sh/virtax/issues/2008). |
 
 <p align="center">
   <a href="https://youtu.be/2mqexunWZFA"><b>Watch the film (3 min)</b></a> ·
   <a href="disk/README.md#try-it-on-a-laptop"><b>Watch the disk replay</b></a> ·
+  <a href="#a-native-linux-root">Native root</a> ·
   <a href="#for-judges">For judges</a> ·
   <a href="#benchmarks">Benchmarks</a> ·
   <a href="#use-it-on-a-cluster-of-yours">Run OpenMP</a>
@@ -47,6 +49,21 @@ python3 -B disk/replay.py
 ```
 
 The replay recomputes the merges, reconstructs the six images and checks the recorded boots offline. [Follow the run from the two branch snapshots to the guest logs](disk/README.md#follow-one-run).
+
+### A native Linux root
+
+After the film we asked whether the storage layer could decide which blocks to merge. In one [prewarmed test](disk/kernel/README.md#where-the-read-went), **the device saw zero reads**. Both programs had read from cache. Combining their writes would have produced an answer impossible in either order.
+
+We wrote a [Linux filesystem](disk/kernel/m11/fs/tributary_stable.c) that records those reads. A [controller](disk/stable/combiner.py) can then combine 4 KiB blocks without knowing a single filename. We tested that on a secondary volume in stock virtax guests (M11).
+
+Then we built the [driver into a custom EFI kernel](disk/kernel/m12/fs/tributary_stable.c) and used the merged volume as the root itself (M12). A separate EFI disk supplied the kernel. On the other worker, [Linux printed these lines](disk/evidence/native-root.log) before the program printed 25.
+
+```text
+[    2.460626] VFS: Mounted root (tributary_stable filesystem) readonly on device 253:16.
+[    2.490324] Run /srv/app/eval as init process
+```
+
+Run `python3 -B disk/native.py` to [check both native experiments](disk/kernel/README.md) and the matched benchmark offline. No kernel module is loaded.
 
 ## Six servers
 
@@ -222,13 +239,13 @@ The other nine stayed on one server. For eight of them [the loops are too short]
 
 ## For judges
 
-We started building Tributary on 23 December 2026 for the [virtax holiday hackathon](https://virtax.dev/hackathon/). Both experiments start from a virtax snapshot. The [memory merge (0:46)](https://youtu.be/2mqexunWZFA?t=46) returns to a running program. The [disk merge (2:26)](https://youtu.be/2mqexunWZFA?t=146) starts a new guest from the combined files. Run `python3 -B disk/replay.py` to check the disk experiment on a laptop.
+We started building Tributary on 23 December 2026 for the [virtax holiday hackathon](https://virtax.dev/hackathon/). Both experiments start from a virtax snapshot. The [memory merge (0:46)](https://youtu.be/2mqexunWZFA?t=46) returns to a running program. The [disk merge (2:26)](https://youtu.be/2mqexunWZFA?t=146) starts a new guest from the combined files. The [native root experiment](#a-native-linux-root) came after the film. Run `python3 -B disk/native.py` to check it on a laptop.
 
 | Criterion | Memory · OpenMP | Disk · tracked files |
 | --- | --- | --- |
-| **Use of virtax** | The [host service](host/service.mjs) uses [virtax points and placement](#what-each-part-of-virtax-does-here) to start copies and [recover from a reboot](#when-a-server-dies). | The [controller](disk/capture/live.mjs.md) captures each branch, publishes frozen disks and starts fresh guests on another worker after the writer stops. |
-| **Difficulty** | [Two copies can change one page](#the-merge). The [library](guest/merge.h) checks words before writing them back. [Atomic instructions](guest/atomics.h) can reveal hidden dependencies. | A program can act on a file being absent. The [recorder](disk/v2/fs.py) tracks failed lookups and directory listings. The [merger](disk/v2/merger.py) checks them against the other branch's writes. |
-| **Verification** | [326 process checks](#check-it-yourself), 67 host tests for [the service](host/service.test.mjs) and [takeover](host/heir.test.mjs), and [the failures that changed the design](docs/tests.md). | [47 tests](disk/README.md#inspect-the-evidence) and an [offline verifier](disk/machine/m10/verify.py) that ties branch records to image bytes, boot IDs and application results. |
+| **Use of virtax** | The [host service](host/service.mjs) uses [virtax points and placement](#what-each-part-of-virtax-does-here) to start copies and [recover from a reboot](#when-a-server-dies). | Compare the [stock guest](disk/capture/m11/live.mjs.md) and [custom EFI launch](disk/capture/m12/live.mjs.md). Both read frozen disks on another worker after the publisher stops. |
+| **Difficulty** | [Two copies can change one page](#the-merge). The [library](guest/merge.h) checks words before writing them back. [Atomic instructions](guest/atomics.h) can reveal hidden dependencies. | A program can act on a file being absent. The [file merger](disk/v2/merger.py) checks names. The [native driver](disk/kernel/m11/fs/tributary_stable.c) records logical reads even on a cache hit. |
+| **Verification** | [326 process checks](#check-it-yourself), 67 host tests for [the service](host/service.test.mjs) and [takeover](host/heir.test.mjs), and [the failures that changed the design](docs/tests.md). | [Check the filmed run](disk/machine/m10/verify.py), [replay the native roots](disk/kernel/m12/verify.py) and [recompute the benchmark](disk/kernel/m12/tools/bench.py). |
 
 ### Four reports to virtax
 
@@ -241,7 +258,7 @@ The virtax team confirmed [all four reports](docs/virtax-notes.md).
 
 ## Where it helps, and where it does not
 
-**Tributary Disk** covers the two tracked application directories and a fixed runtime. The [disk walkthrough](disk/README.md#where-the-guarantee-ends) explains what happens when a program reads outside the mount. Arbitrary operating-system changes, live memory and external effects are outside this experiment.
+**Tributary Disk** covers tracked application files with a fixed runtime. The native driver uses fixed directories and 1,023 slots of up to 60 KiB per file. The [disk walkthrough](disk/README.md#where-the-guarantee-ends) explains what happens when a program reads outside the mount. Arbitrary operating-system changes, live memory and external effects are outside this experiment.
 
 **The OpenMP library needs**
 
@@ -289,6 +306,7 @@ These steps install the OpenMP library and host service. The [disk replay](disk/
 | | Needs | What it shows |
 |---|---|---|
 | `python3 -B disk/replay.py` | Python 3.12+ on macOS or Linux | Reconstructs six disks, checks the recorded virtax boots and verifies the two different ways a merge can fail |
+| `python3 -B disk/native.py --full` | Python 3.12+ on macOS or Linux | Checks both native runs, 900 timing samples and two executions of the same 1,000-pair regression plan |
 | `test/merge.sh`, `test/holes.sh`, `test/lost.sh` | Linux, `clang`, `libomp-dev`, and two minutes | The merge, the 77 programs, and copies that die, with processes in place of machines. No virtax |
 | `test/chance.sh` | The same, and `python3` | Another 200 programs, made by chance in C and C++. `test/chance.sh 200 201` makes the next 200 |
 | `test/suites.sh` | The same, and `git` | The programs that LLVM and the OpenMP validation suite use to test an OpenMP, alone and on copies |
@@ -297,7 +315,7 @@ These steps install the OpenMP library and host service. The [disk replay](disk/
 | `./test.sh` | The same | 20 forks from inside a function call |
 | `./speed.sh`, `./others-speed.sh`, `./crash.sh` | Two workers. [cloud/gcp.sh](cloud/gcp.sh) and [mac/](mac) make them | Scaling and recovery after a forced reboot |
 
-To run the checks on GitHub, fork this repository, enable Actions and run [**prove**](.github/workflows/prove.yml). One job runs three programs on a single virtax host. A second runs the process checks and twelve third-party programs. The [disk job](.github/workflows/disk.yml) checks the recorded boots and generates 1,000 pairs of edits. The speed measurements need separate servers.
+To run the checks on GitHub, fork this repository, enable Actions and run [**prove**](.github/workflows/prove.yml). One job runs three programs on a single virtax host. A second runs the process checks and twelve third-party programs. The [disk workflow](.github/workflows/disk.yml) checks all three recordings, verifies the native regression matrices and generates 1,000 pairs of edits for the file-tree merger. The speed measurements need separate servers.
 
 [OpenMP test log](docs/tests.md) · [Benchmark records](results/) · [Disk evidence](disk/evidence/)
 
@@ -309,4 +327,4 @@ GitHub Actions · [Memory checks](https://github.com/fexx301/tributary/actions/w
 
 ## Licence
 
-[MIT](LICENSE), but for the kernel module in [mac/cmo](mac/cmo), which is GPL-2.0-only. It is only for running the tests on a Mac. The recorded disk images include [Lua](disk/machine/m10/LUA-LICENSE.txt) and [musl](disk/machine/m10/MUSL-COPYRIGHT.txt).
+[MIT](LICENSE) except for the [Mac test module](mac/cmo) and the [native Linux filesystem drivers and probe](disk/kernel/), which are [GPL-2.0-only](disk/kernel/GPL-2.0-only.txt). The recorded disk images include [Lua](disk/machine/m10/LUA-LICENSE.txt) and [musl](disk/machine/m10/MUSL-COPYRIGHT.txt).
