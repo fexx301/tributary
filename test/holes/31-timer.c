@@ -3,8 +3,9 @@
 #include <stdio.h>
 #include <sys/time.h>
 #include <time.h>
-static struct { volatile int ticks; long a[4000]; } s;
-static void tick(int x) { s.ticks++; }
+static struct { int ticks; long a[4000]; } s;
+static struct { char before[4096]; int ticks; char after[4096]; } apart; // on a page that no copy sends
+static void tick(int x) { __atomic_add_fetch(&s.ticks, 1, __ATOMIC_RELAXED); __atomic_add_fetch(&apart.ticks, 1, __ATOMIC_RELAXED); }
 int main(void) {
 	struct itimerval each = {{0, 10000}, {0, 10000}}, none = {0};
 	signal(SIGALRM, tick);
@@ -16,5 +17,6 @@ int main(void) {
 	clock_gettime(CLOCK_MONOTONIC, &to);
 	setitimer(ITIMER_REAL, &none, 0);
 	double want = (to.tv_sec - from.tv_sec) * 100 + (to.tv_nsec - from.tv_nsec) / 1e7;
-	printf("%s\n", s.ticks > want * 0.7 && s.ticks < want * 1.3 ? "counted" : "lost count");
+	// A busy machine loses some, on both pages. One whose signals are held back until the region is over loses nearly all
+	printf("%s\n", s.ticks == apart.ticks && s.ticks > want * 0.2 ? "counted" : "lost count");
 }
