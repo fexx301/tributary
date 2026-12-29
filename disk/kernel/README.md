@@ -21,6 +21,20 @@ python3 -B disk/native.py --full --json
 
 The first command checks the cached-read example, reconstructs both sets of six consumer volumes, checks their recordings and recalculates the matched benchmark. The second also checks 1,000 generated pairs for each driver. Allow a few minutes. Run `python3 -B disk/replay.py` for the [earlier ext4 experiment shown in the film](../README.md).
 
+## Run it live
+
+The replay reads recordings. To see the driver at work, build a kernel around it and boot that in virtual machines of your own. This needs Linux with KVM, 10 GB of free memory and, on Ubuntu 24.04 or later, these packages.
+
+```sh
+sudo apt install qemu-system-x86 flex bison bc libelf-dev libssl-dev musl-tools python3-pyfuse3 python3-trio fuse3
+disk/kernel/build.sh /tmp/live
+sudo python3 -B disk/kernel/live.py /tmp/live
+```
+
+[build.sh](build.sh) compiles Linux 6.18.66 with the M12 driver in it. [live.py](live.py) starts five machines with that kernel and leaves your own alone. The first runs the [guest suite](m12/tests/guest_suite.py) with 100 new random pairs of branches, repeats the cached-read control and merges two edits. The [offline checker](m11/tests/matrix.py) then goes over its records. Each of the other four boots from one volume as `/`, the last of them from the merged one.
+
+[GitHub does the same](../../.github/workflows/disk.yml) with 200 pairs whenever something under `disk/` changes. This is one computer and no virtax. The runs on virtax are the ones that were recorded.
+
 ## Where the read went
 
 In a deliberately prewarmed **lab control**, both files were in RAM before we started measuring. The device trace saw writes but no reads in that window. Each branch recorded a page-cache hit. Trusting the device trace alone would have allowed the impossible merge. We marked that incomplete window ineligible for promotion.

@@ -347,7 +347,7 @@ Later that day a second reading looked for what the first had left. It had 27 mo
 - **It costs something.** A loop with an atomic stays at home even if no two copies would touch the same number, and so does a loop in chunks if the program knows how many threads there are. The twelve programs that others wrote lose nothing by it: in four rounds, two before this and two after, between 12,512 and 12,638 of their loops were merged.
 - **Not ours:** Clang 21 gets the reduction of an array wrong in a `dynamic` loop at `-O2`, on one thread and without this library. That is [known](https://github.com/llvm/llvm-project/issues/200032). And two programs of the suites abort now and then at an assertion inside libomp, alone as well, one of them in one run of five. The script repeats such a run.
 
-A reading on 29 December 2026 found one more, on ARM only. How a processor rounds is kept by each of its threads and not in memory. A loop that changed that and did not put it back was merged, and the main thread, which should have gone on with it, had it as before: [program 78](../test/holes/78-rounding.c) got another last digit for a third. On x86-64 libomp itself puts it back at the end of each region, so nothing was lost there. Now such a loop stays at home on ARM. The library for x86-64 is the same as before, byte for byte, so what the [nineteenth test](#nineteenth-test-the-library-as-it-is-handed-in) says still holds for it. The same day found:
+A reading on 29 December 2026 found one more, on ARM only. How a processor rounds is kept by each of its threads and not in memory. A loop that changed that and did not put it back was merged, and the main thread, which should have gone on with it, had it as before: [program 78](../test/holes/78-rounding.c) got another last digit for a third. On x86-64 libomp itself puts it back at the end of each region, so nothing was lost there. Now such a loop stays at home on ARM. The library for x86-64 stayed the same with that, byte for byte. The same day found:
 
 - **More copies than there may be.** The host service takes only so many forks of a machine, but it started a lost copy again as often as it was asked to. A machine that asked 100 times had 102 copies. Now it gets as many as this library asks for at most, which is two for each copy and two more.
 - **A false alarm of our own.** `test/chance.sh` could make a loop with `schedule(auto)` and the reduction of an array, which Clang 21 gets wrong as it does in a `dynamic` one: alone, on one thread and without this library. Of the programs that `prove` can come to, 11 were such on ARM. It makes none any more.
@@ -355,7 +355,11 @@ A reading on 29 December 2026 found one more, on ARM only. How a processor round
 
 After that all of it ran again on ARM. The 158, 156 and 14 checks are right, and so are 2,000 programs made by chance that nobody had run before, in all of their 6,000 runs with 18,541 loops merged, and the 1,398 runs of 699 programs that others test an OpenMP with. At first one of these ended with a bus error. Libomp leaves a file in `/dev/shm` for each process that is killed, and a container has 64 MB there unless it is told otherwise. Once that is full every OpenMP program ends so, without this library too.
 
-There are now 158 merge runs, 156 of 78 programs, and 14 of what copies die of, or must not.
+**What the original waits for** changed that night. It had given a loop up after 15 minutes, however well the copies got on. So the longer a loop was, and the more it had to gain, the surer it was to be done twice. Now the 15 minutes are those in which no copy gets on. A copy's sign of life says whether it has taken more work since the last. Of a loop that is not dealt out it cannot say that. There the original goes by how long the loop took when it was tried, and waits twice as long. One kind is still given up: a static loop that adds something up, and takes over half a second for one iteration, so that it cannot be tried. [test/patient.c](../test/patient.c) has two loops that take longer than the limit. The library from before does both again at home, and is done after 12 s. This one is after 6 s.
+
+That is in the library for x86-64 as well, so all of it ran once more, on ARM: 158, 156 and 16 checks, 2,000 other programs made by chance in 6,000 runs with 18,428 loops merged, and the 1,398 runs of the 699 programs. All are right. `test/holes/31-timer.c` failed now and then on a busy machine, with the library and without it. It holds one count against another now, and no longer against the clock.
+
+There are now 158 merge runs, 156 of 78 programs, and 16 of what copies die of, or must not, and of loops that take long.
 
 What it still does not see is in the head of [guest/tributary.c](../guest/tributary.c). The most likely to be met is a program whose answer depends on how many threads had something to do: two copies of four threads are eight, and a loop in pieces is more. A sum of floating-point numbers may round differently, as it may from one plain OpenMP run to the next.
 
@@ -540,6 +544,22 @@ The programs made by chance learnt a few more kinds of loops in between, so thos
 | Two servers in a row, each time the program's own | | | The right checksum, on a third | |
 
 The photograph's loop is dealt out in 44 pieces again, and in 45 to 47 when a server goes. In [the first of these takes](../results/2026-12-26-as-handed-in/six-servers/film-cut-1-pieces.txt) copy 1 had been given 20 iterations from 133 on as its server went. The one made in its place was given the same 20.
+
+## Twentieth test: virtax 0.1.26
+
+Run on 29 December 2026 on GitHub's runners, each of them one server. Five releases had come out since 0.1.21. The rule was not written down before the first run: what passes on 0.1.21 has to pass. The scripts install 0.1.26 now. `programs.sh` no longer sets `KMP_AFFINITY=disabled`, which libomp needed until virtax 0.1.23.
+
+**Passed, all of it,** once with that setting and once without:
+
+| On one server | 0.1.21 | 0.1.26 |
+|---|---|---|
+| XSBench, smallpt and G'MIC on copies, loops beside a writer, a program ended in the middle | right | right |
+| 80 forced loops in quick turn, and 100 left to themselves | right | right |
+| 20 calls with four copies, on Ubuntu 24.04 and on 26.04 | right | right |
+| All four copies back, at the median of each run | 0.46 to 0.64 s in eight runs | 0.67 to 0.89 s in four |
+
+- **A call takes longer.** On processors of the same name four copies are back 0.1 to 0.3 s later than on 0.1.21. We have not looked for the reason. To a loop of some seconds it makes no difference.
+- **Not run on 0.1.26:** anything on several servers. The times in the README and what happens when a server dies are those of 0.1.21 and before. The takeover has only its 51 tests on the cluster that virtax's SDK simulates, and they pass with that of 0.1.26.
 
 ## What a point costs
 

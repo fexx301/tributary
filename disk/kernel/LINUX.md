@@ -1,6 +1,6 @@
 # Rebuilding the native prototypes
 
-Use the [offline checks](README.md#replay-it) to inspect the results on a laptop. These notes are for a disposable x86-64 Linux builder and isolated guest VMs. The drivers are experimental. Do not load them on your workstation, a shared worker or the Docker host. The capture records describe dedicated lab infrastructure. The repository does not provision a cluster or include credentials.
+Use the [offline checks](README.md#replay-it) to inspect the results on a laptop. These notes are for a disposable x86-64 Linux builder and isolated guest VMs. The drivers are experimental. Do not load them on your workstation, a shared worker or the Docker host. The capture records describe dedicated lab infrastructure. The repository does not provision a cluster or include credentials. To build and boot the driver without virtax, use [build.sh and live.py](README.md#run-it-live).
 
 ## The two drivers
 

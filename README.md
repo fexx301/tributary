@@ -63,7 +63,7 @@ Then we built the [driver into a custom EFI kernel](disk/kernel/m12/fs/tributary
 [    2.490324] Run /srv/app/eval as init process
 ```
 
-Run `python3 -B disk/native.py` to [check both native experiments](disk/kernel/README.md) and the matched benchmark offline. No kernel module is loaded.
+Run `python3 -B disk/native.py` to [check both native experiments](disk/kernel/README.md) and the matched benchmark offline. No kernel module is loaded. To see the driver itself at work, [build Linux around it and boot that](disk/kernel/README.md#run-it-live) in virtual machines of your own. GitHub does so [on each change](.github/workflows/disk.yml).
 
 ## Six servers
 
@@ -201,7 +201,7 @@ In [a separate test](docs/tests.md#eleventh-test-the-server-dies-at-any-moment) 
 
 ## Benchmarks
 
-We timed each server alone and compared against the fastest. These are separate experiments from the film. Each photograph test adds fresh noise, then uses that same input for every run in the comparison.
+We timed each server alone and compared against the fastest. All of it ran on virtax 0.1.19 to 0.1.21. The scripts install 0.1.26 now, which [passes the same checks on one server](docs/tests.md#twentieth-test-virtax-0126). These are separate experiments from the film. Each photograph test adds fresh noise, then uses that same input for every run in the comparison.
 
 ### Three servers with eight processors each
 
@@ -243,9 +243,9 @@ We started building Tributary on 23 December 2026 for the [virtax holiday hackat
 
 | Criterion | Memory · OpenMP | Disk · tracked files |
 | --- | --- | --- |
-| **Use of virtax** | The [host service](host/service.mjs) uses [virtax points and placement](#what-each-part-of-virtax-does-here) to start copies and [recover from a reboot](#when-a-server-dies). | Compare the [stock guest](disk/capture/m11/live.mjs.md) and [custom EFI launch](disk/capture/m12/live.mjs.md). Both read frozen disks on another worker after the publisher stops. |
-| **Difficulty** | [Two copies can change one page](#the-merge). The [library](guest/merge.h) checks words before writing them back. [Atomic instructions](guest/atomics.h) can reveal hidden dependencies. | A program can act on a file being absent. The [file merger](disk/v2/merger.py) checks names. The [native driver](disk/kernel/m11/fs/tributary_stable.c) records logical reads even on a cache hit. |
-| **Verification** | [328 process checks](#check-it-yourself), 68 host tests for [the service](host/service.test.mjs) and [takeover](host/heir.test.mjs), and [the failures that changed the design](docs/tests.md). | [Check the filmed run](disk/machine/m10/verify.py), [replay the native roots](disk/kernel/m12/verify.py) and [recompute the benchmark](disk/kernel/m12/tools/bench.py). |
+| **What it does with virtax** | The [host service](host/service.mjs) uses [virtax points and placement](#what-each-part-of-virtax-does-here) to start copies and [recover from a reboot](#when-a-server-dies). | Compare the [stock guest](disk/capture/m11/live.mjs.md) and [custom EFI launch](disk/capture/m12/live.mjs.md). Both read frozen disks on another worker after the publisher stops. |
+| **How hard the problem is** | [Two copies can change one page](#the-merge). The [library](guest/merge.h) checks words before writing them back. [Atomic instructions](guest/atomics.h) can reveal hidden dependencies. | A program can act on a file being absent. The [file merger](disk/v2/merger.py) checks names. The [native driver](disk/kernel/m11/fs/tributary_stable.c) records logical reads even on a cache hit. |
+| **How well it is built** | [330 process checks](#check-it-yourself), 68 host tests for [the service](host/service.test.mjs) and [takeover](host/heir.test.mjs), and [the failures that changed the design](docs/tests.md). | [Check the filmed run](disk/machine/m10/verify.py), [replay the native roots](disk/kernel/m12/verify.py) and [recompute the benchmark](disk/kernel/m12/tools/bench.py). |
 
 ### Four reports to virtax
 
@@ -269,7 +269,7 @@ The virtax team confirmed [all four reports](docs/virtax-notes.md) and has fixed
 
 **It leaves alone** short loops, regions whose threads wait for each other or look at what others do, loops with atomics, and any program with timers or threads of its own. Before a loop's first fork, a child of the process tries a few iterations: if it is too short, or would be refused, it stays at home until it has grown long enough.
 
-**Its limits:** one such program to a machine, since whatever else runs there is copied and then stopped; 500 forks of a machine in all, as virtax can keep 64 MiB of its pool for each; and the copies of four regions at one time. A loop gets 15 minutes. One that needs longer, on all its servers together, is given up and starts over at home, unless `TRIBUTARY_LIMIT` allows it more seconds.
+**Its limits:** one such program to a machine, since whatever else runs there is copied and then stopped; 500 forks of a machine in all, as virtax can keep 64 MiB of its pool for each; and the copies of four regions at one time. A loop is given up, and starts over at home, if its copies get no further for 15 minutes (`TRIBUTARY_LIMIT`, in seconds). Of a loop with a static schedule and a reduction Tributary only knows how long it should take, and not even that if one iteration takes half a second.
 
 **It does not see** that a program counts how many of its threads had something to do: two copies of four threads are eight. Nor does it see an atomic on 16 bytes that the compiler made a plain instruction. The [head of the library](guest/tributary.c) lists the rest.
 
@@ -307,6 +307,7 @@ These steps install the OpenMP library and host service. The [disk replay](disk/
 |---|---|---|
 | `python3 -B disk/replay.py` | Python 3.12+ on macOS or Linux | Reconstructs six disks, checks the recorded virtax boots and verifies the two different ways a merge can fail |
 | `python3 -B disk/native.py --full` | Python 3.12+ on macOS or Linux | Checks both native runs, 900 timing samples and two executions of the same 1,000-pair regression plan |
+| `disk/kernel/build.sh DIR` and then `sudo python3 -B disk/kernel/live.py DIR` | Linux with KVM and [a few packages](disk/kernel/README.md#run-it-live) | Builds Linux with the native driver from source, merges what 100 new pairs of branches did on it, and boots from a merged volume |
 | `test/merge.sh`, `test/holes.sh`, `test/lost.sh` | Linux, `clang`, `libomp-dev`, and two minutes | The merge, the 78 programs, and copies that die, with processes in place of machines. No virtax |
 | `test/chance.sh` | The same, and `python3` | Another 200 programs, made by chance in C and C++. `test/chance.sh 200 201` makes the next 200 |
 | `test/suites.sh` | The same, and `git` | The programs that LLVM and the OpenMP validation suite use to test an OpenMP, alone and on copies |
@@ -315,7 +316,7 @@ These steps install the OpenMP library and host service. The [disk replay](disk/
 | `./test.sh` | The same | 20 forks from inside a function call |
 | `./speed.sh`, `./others-speed.sh`, `./crash.sh` | Two workers. [cloud/gcp.sh](cloud/gcp.sh) and [mac/](mac) make them | Scaling and recovery after a forced reboot |
 
-To run the checks on GitHub, fork this repository, enable Actions and run [**prove**](.github/workflows/prove.yml). One job runs three programs on a single virtax host. A second runs the process checks and twelve third-party programs. The [disk workflow](.github/workflows/disk.yml) checks all three recordings, verifies the native regression matrices and generates 1,000 pairs of edits for the file-tree merger. The speed measurements need separate servers.
+To run the checks on GitHub, fork this repository, enable Actions and run [**prove**](.github/workflows/prove.yml). One job runs three programs on a single virtax host. A second runs the process checks and twelve third-party programs. The [disk workflow](.github/workflows/disk.yml) checks all three recordings, verifies the native regression matrices, generates 1,000 pairs of edits for the file-tree merger, and runs 200 new pairs on the native driver in a kernel that it builds from source. The speed measurements need separate servers.
 
 [OpenMP test log](docs/tests.md) · [Benchmark records](results/) · [Disk evidence](disk/evidence/)
 
