@@ -35,6 +35,7 @@
 //   - an atomic in assembly that says nothing of itself in the table of functions, if it changes the stack of main, or a page
 //     that the loop has written to before
 //   - what libc keeps for itself from one call to the next, unless refused.h has the call
+//   - what a loop leaves in errno, if the main thread reads that after it
 //   - what else runs on the machine, for the moment between a copy's waking and its stopping all that
 // An iteration that waits for one of another copy, by plain loads and without a pause or yield, does so until TRIBUTARY_LIMIT.
 // Then the region runs here.
@@ -187,11 +188,21 @@ static uint64_t rehearsed_path; static __thread uint64_t path; // which loops a 
 static void met(void *caller) { path = (path ^ (uintptr_t)caller) * 0x9e3779b97f4a7c15 + 1; }
 static struct { Micro *f; void **a; } whole;
 static int threads, schedule[2]; // that a region gets in the original, without a clause of its own, and for its loops with schedule(runtime)
+// How an ARM processor rounds, and whether it takes very small numbers for 0, each thread keeps for itself and not in memory, so no
+// merge finds it. On x86-64 libomp puts it back at the end of each region
+static uint64_t rounding(void) {
+	uint64_t is = 0;
+#if defined __aarch64__
+	__asm__ volatile("mrs %0, fpcr" : "=r"(is));
+#endif
+	return is;
+}
 // The region on one thread of a copy: it must come to the loops the rehearsal came to, or some copy left out a share that no
 // other does
 static void followed(int32_t *g, int32_t *b, ...) {
 	void **a = whole.a;
 	uint64_t last;
+	const uint64_t rounded = rounding();
 	if (in_pieces) deal_pieces();
 	do {
 		if (in_pieces) {
@@ -202,6 +213,7 @@ static void followed(int32_t *g, int32_t *b, ...) {
 		((void (*)(int32_t *, int32_t *, ...))whole.f)(g, b, SOME(0), SOME(64), SOME(128), SOME(192));
 		if (!rehearsing && path != rehearsed_path) tell("a region whose loops depend on what its loops find");
 	} while (in_pieces);
+	if (rounding() != rounded) tell("a region that changes how numbers are rounded");
 	piece_of = 0;
 	if (rehearsing) rehearsed_path = path;
 }
