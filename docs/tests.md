@@ -353,6 +353,8 @@ A reading on 29 December 2026 found one more, on ARM only. How a processor round
 - **A false alarm of our own.** `test/chance.sh` could make a loop with `schedule(auto)` and the reduction of an array, which Clang 21 gets wrong as it does in a `dynamic` one: alone, on one thread and without this library. Of the programs that `prove` can come to, 11 were such on ARM. It makes none any more.
 - **What is still lost:** what a loop leaves in `errno`, if the main thread reads that after it. Many functions of the math library set it, so a loop that does cannot be refused for it.
 
+After that all of it ran again on ARM. The 158, 156 and 14 checks are right, and so are 2,000 programs made by chance that nobody had run before, in all of their 6,000 runs with 18,541 loops merged, and the 1,398 runs of 699 programs that others test an OpenMP with. At first one of these ended with a bus error. Libomp leaves a file in `/dev/shm` for each process that is killed, and a container has 64 MB there unless it is told otherwise. Once that is full every OpenMP program ends so, without this library too.
+
 There are now 158 merge runs, 156 of 78 programs, and 14 of what copies die of, or must not.
 
 What it still does not see is in the head of [guest/tributary.c](../guest/tributary.c). The most likely to be met is a program whose answer depends on how many threads had something to do: two copies of four threads are eight, and a loop in pieces is more. A sum of floating-point numbers may round differently, as it may from one plain OpenMP run to the next.
