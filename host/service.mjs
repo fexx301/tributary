@@ -570,6 +570,7 @@ export function serve({
       const isOne = Number.isInteger(copy) && copy >= 0 && copy < round.wanted;
       if (!round.point || !Number.isInteger(tried) || !isOne) return say("no such copy", 400);
       if (!round.finishing && !round.tries.has(`${copy} ${tried}`)) { // asked twice, done once
+        if (round.tries.size >= 2 * round.wanted + 2) return say("that is all it may", 409); // tributary.c has given up by then
         round.tries.add(`${copy} ${tried}`);
         round.work.push(again(round, copy, tried).catch(failed("again")));
       }

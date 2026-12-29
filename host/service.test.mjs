@@ -175,6 +175,19 @@ test("a machine that asks for ever more regions at once gets four, and one more 
   await ask("/fork?round=20&copies=2"); assert.equal(await role(20), "original");
   server.close(); await client.close(); await cluster.close();
 });
+test("a copy is started again only so often, however often that is asked for", async () => {
+  const cluster = await control({}), client = await connect({ endpoint: "api.virtax.example", apiKey: "k" }), network = await client.network.create({ name: "n" });
+  const original = await client.machine.create({ name: "original", from: await client.image.oci("docker.io/library/busybox:1.37"), devices: [client.machine.device.net({ name: "eth0", network })] });
+  const server = serve({ control: client, listen: "127.0.0.1", port: 0, log: () => {}, runtime: { whoIs: async () => original } });
+  server.unref(); await once(server, "listening");
+  const ask = async (path) => (await fetch(`http://127.0.0.1:${server.address().port}${path}`)).text();
+  const copies = async (n) => { let now; for (let i = 0; i < 300 && (now = (await client.machine.list()).length - 1) < n; i++) await new Promise((r) => setTimeout(r, 10)); return now; };
+  await ask("/fork?round=0&copies=2"); assert.equal(await copies(2), 2);
+  const said = await Promise.all(Array.from({ length: 40 }, (_, tried) => ask(`/again?round=0&number=0&try=${tried + 1}`)));
+  assert.equal(said.filter((one) => one === "yes").length, 6); // two for each copy and two more, as tributary.c asks for at most
+  assert.equal(await copies(8), 8); await new Promise((r) => setTimeout(r, 100)); assert.equal(await copies(0), 8);
+  server.close(); await client.close(); await cluster.close();
+});
 test("an early point that is refused at first is asked for again", async () => {
   let asked = 0; const lines = [];
   const client = { machine: { capture: async () => { if (++asked < 3) throw new Error("disk-not-whole"); return { id: "p" }; } }, point: { remove: async () => {} } };
