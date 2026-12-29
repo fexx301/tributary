@@ -41,6 +41,11 @@ static void deal(int s, uint32_t copy) { // in the original
 typedef struct { uint32_t asked; int over; uint64_t at, to, trip; } Pile; // in a copy: what it has of a loop and has not begun
 static Pile pile[DEALT];
 static pthread_mutex_t pile_lock = PTHREAD_MUTEX_INITIALIZER;
+static uint64_t taken(void) { // changes as threads of this copy take more of its loops
+	uint64_t all = 0;
+	for (int i = 0; i < DEALT; i++) all += pile[i].asked + __atomic_load_n(&pile[i].at, __ATOMIC_RELAXED);
+	return all;
+}
 static __thread uint32_t loops_met;
 // The loop this thread is in, and what it has taken of the pile
 static __thread struct { int on, guided; uint32_t loop; uint64_t trip, chunk, at, to, base, step; } turn;

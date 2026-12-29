@@ -51,4 +51,14 @@ copied() { # copied NAME WANT LIMIT SIGNALS COMMAND: SIGNALS are sent to f and i
 { copied "a signal to all" "lives, then gone, ends with 143" 3 'kill -TERM -- -$f' 'exec env $with build/clash 4'
 copied "ended by virtax" "lives, then gone, ends with 137" 6 'kill -TERM -- -$f; sleep 3; kill -KILL -- -$f' 'exec env $with build/clash 4'
 copied "ended by virtax, begun by a shell" "lives, then lives, ends with 143" 6 'kill -TERM -- -$f' 'env $with build/clash 4; exit $?'; } | tee -a build/t/lost.out
-[ "$(grep -c '^ok' build/t/lost.out)" = 14 ]
+# Loops that take longer than LIMIT are not given up while their copies get on, or while they take no longer than they should
+$cc -O2 -fopenmp test/patient.c -o build/t/patient; want=$(OMP_NUM_THREADS=2 build/t/patient)
+patient() { # patient NAME MERGED ENVIRONMENT
+  local got err=build/t/patient.err
+  got=$(env LD_PRELOAD=build/tributary.so LD_BIND_NOW=1 OMP_NUM_THREADS=1 TRIBUTARY=2 TRIBUTARY_SERVICE=fork TRIBUTARY_STATS=1 TRIBUTARY_LIMIT=1 "$3" build/t/patient 2> $err)
+  got="$got, $(grep -c ': merged' $err || true) merged, $(grep -c 'in time' $err || true) given up"
+  if [ "$got" = "$want, $2" ]; then echo "ok   patient, $1: $got"; else echo "FAIL patient, $1: want [$want, $2] got [$got]"; fi
+}
+{ patient "it knows how long they take" "2 merged, 0 given up" A=1
+patient "it goes by what the copies say" "1 merged, 1 given up" TRIBUTARY_ALWAYS=1; } | tee -a build/t/lost.out
+[ "$(grep -c '^ok' build/t/lost.out)" = 16 ]

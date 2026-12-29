@@ -139,6 +139,7 @@ static void *live(void *unused) {
 	Hello hello = {.number = number, .pid = getpid(), .secret = secret, .what = LIVES};
 	const int heir = boot[0] != 0;
 	double reached = now();
+	uint64_t had, has = 0; // what it had taken of its loops at its last sign of life, and has now
 	for (;; usleep(50000)) {
 		int s = dial(&original, 2000), most = 3000, open = s >= 0; // a port that is open is a program that lives
 		uint64_t theirs = 0;
@@ -148,7 +149,7 @@ static void *live(void *unused) {
 			// With an heir the program can have begun anew at that address, on the same port: who does not know the secret is not
 			// the original
 			if (all(s, &hello, sizeof hello, 1) && (!heir || (all(s, &theirs, sizeof theirs, 0) && theirs == secret)))
-				do { reached = now(); usleep(300000); } while (all(s, "l", 1, 1));
+				do { reached = now(); usleep(300000); had = has; has = taken(); } while (all(s, has != had ? GETS_ON : "l", 1, 1));
 			hang_up(s);
 		}
 		if (local && sys(SYS_getppid, 0, 0, 0, 0, 0, 0) == 1) sys(SYS_exit_group, 0, 0, 0, 0, 0, 0);

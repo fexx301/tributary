@@ -7,7 +7,7 @@
 //   TRIBUTARY_WORD=4                two copies may change the two halves of 8 bytes: only for a program that changes no
 //                                   8-byte number from several threads. Without it, 4-byte numbers side by side can collide
 //   TRIBUTARY_LOST=3000             ms without a sign of life after which a copy is started again, from the same point
-//   TRIBUTARY_LIMIT=900             seconds after which the original stops waiting and runs the region itself
+//   TRIBUTARY_LIMIT=900             seconds in which no copy gets on, after which the original runs the region itself
 //   TRIBUTARY_HEIR=1                if the server of the program itself dies while its copies work, the program goes on in a new
 //                                   machine from the same point, and the old machine is stopped for good
 //   TRIBUTARY_ALWAYS=1              forks for each region. Without it, one that turned out not to be worth a fork runs at home
@@ -143,6 +143,8 @@ static __thread int pushed, bound;               // a num_threads or proc_bind c
 #define note(...) do { if (stats) fprintf(stderr, "tributary: " __VA_ARGS__); } while (0)
 
 static _Noreturn void tell(const char *refused);
+#define GETS_ON "w" // a copy's sign of life if it has taken more work since the last
+static uint64_t taken(void);
 
 // Who calls is told by the return address, so none of these may be inlined into this file's own functions.
 #pragma clang attribute push(__attribute__((noinline)), apply_to = function)
@@ -363,6 +365,7 @@ static void hold(int on) {
 // when it has grown long enough for a fork to pay, it gets one again.
 typedef struct { Micro *f; double cost, at_home; int home, tried, refused; } Habit; // cost: ms that a fork of it took beyond the work
 static double expected; // ms that the region would take at home, if that is known
+#define NEVER 1e9       // or this, if it is only known that it takes long
 static double learned; // what a fork cost last
 // Before the first: more, the more memory the program has to bring along. Measured: 1.2 s for little, 4 to 6 s for 250 MB
 static double usual(void) {
@@ -414,7 +417,7 @@ static double trial(void *loc, Micro *f, void **a) { // ms, or -REFUSED, or -UNK
 	close(way[1]);
 	if (child > 0) {
 		struct pollfd wait = {way[0], POLLIN, 0};
-		if (poll(&wait, 1, 1000) == 0) ms = 1e9; // it takes longer than that for a few iterations
+		if (poll(&wait, 1, 1000) == 0) ms = NEVER; // it takes longer than that for a few iterations, or waits for one of another thread
 		else if (read(way[0], said, sizeof said) == sizeof said) {
 			ms = said[0] / (pushed ? pushed : REAL(omp_get_max_threads)());
 			asked |= (int)said[1];
@@ -532,17 +535,22 @@ static void start_again(Copy *c, int i, const Region *r) { // from the same poin
 
 // Waits until each number has answered. Says why the region has to run here, if it has to
 static const char *hear_all(Copy *c, const Region *r, double limit) {
-	double lost = setting("TRIBUTARY_LOST", 3000), checked = now();
+	double lost = setting("TRIBUTARY_LOST", 3000), checked = now(), got_on = now(); // the last: when a copy last took more work, or sent some
 	const char *why = NULL;
+	// Of a loop that is not dealt out no copy can say that. But if it is known how long it takes here, that is worth waiting for, and as long again
+	if (expected < NEVER && limit < 2 * expected) limit = 2 * expected;
 	for (int here = 0, again = 0; here < copies;) {
 		struct pollfd wait[MOST + 1] = {{.fd = door, .events = POLLIN}};
 		for (int i = 0; i < copies; i++) wait[i + 1] = (struct pollfd){.fd = c[i].pulse, .events = POLLIN};
 		poll(wait, copies + 1, 200);
-		if (now() - r->called > limit) return "the copies did not answer in time";
+		if (now() - got_on > limit) return "the copies did not answer in time";
 		for (int i = 0; i < copies; i++) if (c[i].pulse >= 0 && wait[i + 1].revents) {
 			char some[64];
-			if (recv(c[i].pulse, some, sizeof some, MSG_DONTWAIT) > 0) c[i].last = now();
-			else {
+			ssize_t n = recv(c[i].pulse, some, sizeof some, MSG_DONTWAIT);
+			if (n > 0) {
+				c[i].last = now();
+				if (memchr(some, *GETS_ON, n)) got_on = c[i].last;
+			} else {
 				hang_up(c[i].pulse);
 				c[i].pulse = -1;
 				c[i].last = now() - lost + 500;
@@ -564,7 +572,7 @@ static const char *hear_all(Copy *c, const Region *r, double limit) {
 		for (int i = 0; i < copies; i++) {
 			int state = __atomic_load_n(&c[i].state, __ATOMIC_ACQUIRE);
 			if (state == HERE) { here++; continue; }
-			if (state == SENDING) continue;
+			if (state == SENDING) { got_on = now(); continue; }
 			double quiet = now() - (c[i].last ? c[i].last : c[i].started);
 			if (state == WAITED_FOR && quiet < (c[i].last ? lost : lost + 20000)) continue; // a machine takes a while to start
 			if (++again > 2 * copies + 2) return "copies keep breaking off";
