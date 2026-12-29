@@ -13,6 +13,7 @@ vx disk wait "$boot" >/dev/null 2>&1
 machine=$(timeout 90 vx machine create "$boot" --name program --on worker-0 --cpus "$processors" \
   --memory "${MEMORY:-2G}" --net "eth0=$net" --wait --json -- sleep 1000000 \
   | jq -r .id)
+trap 'leave "$machine"' EXIT
 # with COMMAND, what makes FILE runs in place of XSBench, and is told in XSBench's words
 bench() {
   if [ -n "${COMMAND:-}" ]; then

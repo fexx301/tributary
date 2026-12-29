@@ -15,6 +15,7 @@ vx disk wait "$boot" >/dev/null 2>&1
 machine=$(timeout 90 vx machine create "$boot" --name picture --on worker-0 --cpus "$processors" \
   --memory "${MEMORY:-2G}" --net "eth0=$net" --wait --json -- sleep 1000000 \
   | jq -r .id)
+trap 'leave "$machine"' EXIT
 mkdir -p work
 : >work/picture.txt
 run() { # run NAME ENVIRONMENT

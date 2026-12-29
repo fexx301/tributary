@@ -42,6 +42,7 @@ vx disk wait "$boot"
 machine=$(timeout 90 vx machine create "$boot" --name program --on worker-0 --cpus "$processors" \
   --memory "${MEMORY:-2G}" --net "eth0=$net" --wait --json -- sleep 1000000 \
   | jq -r .id)
+trap 'leave "$machine"' EXIT
 mkdir -p work
 : >work/speed.txt
 program=${PROGRAM:-/XSBench -t $processors -m event -s $size -G nuclide -l $lookups}

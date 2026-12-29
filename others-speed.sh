@@ -42,6 +42,7 @@ vx disk wait "$boot" >/dev/null 2>&1
 machine=$(timeout 90 vx machine create "$boot" --name others --on worker-0 --cpus "$processors" --memory "${MEMORY:-4G}" \
   --net "eth0=$net" --wait --json -- sleep 1000000 \
   | jq -r .id)
+trap 'leave "$machine"' EXIT
 : >"$out/times.txt"
 run() { # run NAME MODE THREADS L ENVIRONMENT...
   local n=$1 mode=$2 t=$3 l=$4 log

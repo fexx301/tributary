@@ -41,6 +41,14 @@ serve() { # serve REGISTRY API DIRECTORY: puts the host service, or its new imag
   }
 }
 
+leave() { # leave MACHINE...: takes them away. Since virtax 0.1.25 a worker promises no more memory than it has, so what a test leaves is missing in the next
+  local m
+  for m in "$@"; do
+    timeout 60 vx machine stop "$m" --force --wait >/dev/null 2>&1 || true
+    timeout 60 vx machine remove "$m" --disks all >/dev/null 2>&1 || true
+  done
+}
+
 run() { # run REGISTRY ARCHITECTURE ELSEWHERE COMMAND...: the calls, and the pass rule. COMMAND runs on the original's worker
   local registry=$1 architecture=$2 elsewhere=$3 log=/var/lib/virtax/services/host/tributary/log net credential boot machine skip
   shift 3

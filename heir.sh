@@ -48,6 +48,7 @@ from=$(date +%s.%N)
 at() { printf '%6.1f s  ' "$(echo "$(date +%s.%N) - $from" | bc)"; }
 old=$(start program "$second" \
   "LD_PRELOAD=/tributary.so LD_BIND_NOW=1 TRIBUTARY=${COPIES:-2} TRIBUTARY_SERVICE=$service TRIBUTARY_HEIR=1 TRIBUTARY_ALWAYS=1 TRIBUTARY_STATS=1 TRIBUTARY_LIMIT=${LIMIT:-300}")
+trap 'leave "$old" ${heir:+"$heir"}' EXIT
 at
 echo "the program runs in $old"
 copy=

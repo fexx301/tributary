@@ -4,6 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 registry=${REGISTRY:-10.20.0.201:5000} architecture=${ARCHITECTURE:-arm64} processors=${PROCESSORS:-4} command=${COMMAND:-/XSBench -t ${PROCESSORS:-4} -m event -s large -G nuclide -l 17000000}
+. ./lib.sh
 . ~/v/env
 net=$(vx network create --name each --json | jq -r .id)
 credential=$(printf none | vx registry-credential create "$registry" --username none --password-stdin --name each --json | jq -r .id)
@@ -28,6 +29,7 @@ for w in $workers; do (
         }
       ' >>work/each.txt
   done
+  leave "$machine"
 ) & done
 wait
 sort work/each.txt

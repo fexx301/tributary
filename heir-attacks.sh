@@ -26,6 +26,7 @@ m=$(timeout 90 vx machine create "$boot" --name program --on worker-0 --cpus 4 -
   --wait --json -- /bin/sh \
   -c "cd /tmp; env KMP_AFFINITY=disabled OMP_NUM_THREADS=4 HOME=/tmp $lib LD_LIBRARY_PATH=/l /l/loader $program 2>&1; echo ENDED; sleep 1000000" \
   | jq -r .id)
+trap 'leave "$m" ${one:+"$one"} ${h:+"$h"}' EXIT
 at "runs in $m"
 list() { timeout 10 vx machine list --json; }
 heirs() { list | jq -r '.machines[] | select(.name | test("-heir-[0-9]+-of-")) | "\(.id) \(.on) \(.phase)"'; }
