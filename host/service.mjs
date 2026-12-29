@@ -185,7 +185,14 @@ export function serve({
     const name = `round-${number}-copy-${copy}${tried ? `-try-${tried}` : ""}-of-${original}` +
       (address ? `-at-${address.replaceAll(".", "-")}` : "");
     const labels = { [ORDER]: String(round.order) };
-    const { id } = await startFrom(client, point, { network }, { name, labels, ...(on && { on }) });
+    const start = (where) => startFrom(client, point, { network }, { name, labels, ...(where && { on: where }) });
+    const { id } = await start(on).catch(async (error) => {
+      if (!on || error.failure?.code !== "no-room") throw error;
+      await round.ready; // that worker is full: since 0.1.25 it promises no more memory than it has. Let virtax choose another
+      const made = await start();
+      ({ on } = await client.machine.get(made.id));
+      return made;
+    });
     round.made.push({ id, copy, on, tried });
     round.steps[`copy ${copy} asked for`] ??= passed(round);
   }

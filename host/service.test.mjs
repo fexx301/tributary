@@ -175,6 +175,21 @@ test("a machine that asks for ever more regions at once gets four, and one more 
   await ask("/fork?round=20&copies=2"); assert.equal(await role(20), "original");
   server.close(); await client.close(); await cluster.close();
 });
+test("a copy that its worker has no room for is made on another", async () => {
+  const cluster = await control({}), client = await connect({ endpoint: "api.virtax.example", apiKey: "k" }), network = await client.network.create({ name: "n" });
+  const original = await client.machine.create({ name: "original", from: await client.image.oci("docker.io/library/busybox:1.37"), devices: [client.machine.device.net({ name: "eth0", network })] });
+  const disks = (await client.disk.list()).length, full = Object.assign(new Error("no worker has room for the machine"), { failure: { class: "exhausted", code: "no-room" } });
+  const machine = new Proxy(client.machine, { get: (of, name) => name === "create" ? async (given) => { if (given.on === original.on) throw full; return of.create(given); } : typeof of[name] === "function" ? of[name].bind(of) : of[name] });
+  const seen = new Proxy(client, { get: (of, name) => name === "machine" ? machine : typeof of[name] === "function" ? of[name].bind(of) : of[name] });
+  const lines = [], server = serve({ control: seen, listen: "127.0.0.1", port: 0, log: (line) => lines.push(line), runtime: { whoIs: async () => original } });
+  server.unref(); await once(server, "listening");
+  const ask = async (path) => (await fetch(`http://127.0.0.1:${server.address().port}${path}`)).text();
+  await ask("/fork?round=0&copies=2"); let role; for (let i = 0; i < 500 && (role = await ask("/role?round=0")) === "wait"; i++) await new Promise((r) => setTimeout(r, 5));
+  let copies; for (let i = 0; i < 300 && (copies = (await client.machine.list()).filter(({ id }) => id !== original.id)).length < 2; i++) await new Promise((r) => setTimeout(r, 10));
+  assert.equal(role, "original"); assert.deepEqual(copies.map(({ name }) => name.split("-of-")[0]).sort(), ["round-0-copy-0", "round-0-copy-1"]); assert.deepEqual(lines, []);
+  assert.equal((await client.disk.list()).length, disks + 1 + 2); // the point's and one for each copy: none is left of the start that was refused
+  server.close(); await client.close(); await cluster.close();
+});
 test("a copy is started again only so often, however often that is asked for", async () => {
   const cluster = await control({}), client = await connect({ endpoint: "api.virtax.example", apiKey: "k" }), network = await client.network.create({ name: "n" });
   const original = await client.machine.create({ name: "original", from: await client.image.oci("docker.io/library/busybox:1.37"), devices: [client.machine.device.net({ name: "eth0", network })] });
