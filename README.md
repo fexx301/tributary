@@ -15,11 +15,11 @@
 | --- | --- |
 | [G'MIC on six servers](results/2026-12-25-six-servers-filmed/summary.txt) | **33.8 s** for a job that took **116.4 s** on the fastest server alone |
 | [Reboot of the original server](#when-the-programs-own-server-dies) | **82.5 s** including recovery, still **33.9 s** ahead of the fastest server alone |
-| [OpenMP correctness](#we-attacked-it) | **7,552 runs** matched the reference answers, including loops that ran locally |
+| [OpenMP correctness](#we-attacked-it) | **7,554 runs** matched the reference answers, including loops that ran locally |
 | [File merges](disk/README.md#inspect-the-evidence) | **1,000 pairs** of edits. 400 merges matched both serial orders. 600 conflicts were refused as expected. |
 | [Cold boots on virtax](#a-native-linux-root) | **6 guests per experiment**. We booted an assembled ext4 root, tested a native data volume, then booted the merged filesystem itself with a custom EFI kernel. |
 | [Native driver vs Python FUSE](disk/kernel/README.md#what-got-faster) | **36.15% less median time** for the same edit, seal, merge and verification workload. Native won 20 of 20 pairs. |
-| [Bugs we reported in virtax](docs/virtax-notes.md) | The virtax team confirmed **all four**. [One fix shipped in 0.1.21](https://github.com/boxd-sh/virtax/issues/2008). |
+| [Bugs we reported in virtax](docs/virtax-notes.md) | The virtax team confirmed and fixed **all four**, in [0.1.21](https://github.com/boxd-sh/virtax/releases/tag/v0.1.21), [0.1.22](https://github.com/boxd-sh/virtax/releases/tag/v0.1.22) and [0.1.23](https://github.com/boxd-sh/virtax/releases/tag/v0.1.23). |
 
 <p align="center">
   <a href="https://youtu.be/2mqexunWZFA"><b>Watch the film (3 min)</b></a> ·
@@ -100,7 +100,7 @@ $ sha256sum clean.png
 b0ea878856ee05d3f3e825e2aaf69b71d5ec8c7ce1159e8faa0a7460e188cfad  clean.png
 ```
 
-<sub>25 December 2026 · [Tributary at the time of filming](https://github.com/fexx301/tributary/commit/0d236bf9f0d3b0fa02fbe791e0a5bdd6942af0d7) · virtax 0.1.21 · six Google Cloud `n2-standard-4` workers and a separate server for the pool. Server 2 set the solo time. The reference file in the film came from server 1. The library has changed since: [the same takes with it as it is now](docs/tests.md#nineteenth-test-the-library-as-it-is-handed-in).</sub>
+<sub>25 December 2026 · [Tributary at the time of filming](https://github.com/fexx301/tributary/commit/0d236bf9f0d3b0fa02fbe791e0a5bdd6942af0d7) · virtax 0.1.21 · six Google Cloud `n2-standard-4` workers and a separate server for the pool. Server 2 set the solo time. The reference file in the film came from server 1. The library has changed since: [the same takes with that of 26 December](docs/tests.md#nineteenth-test-the-library-as-it-is-handed-in).</sub>
 
 ## The merge
 
@@ -121,7 +121,7 @@ tributary: region 0: ran here: copies 1 and 0 both changed the word at 0xfffffd1
 100 (want 100)
 ```
 
-A conflict check can miss a dependency. Two iterations can each look at what the other is about to change, and then write to different words. Databases call that write skew, and no comparison finds it. So a loop that goes by what others do is refused before anything is compared. We wrote [77 programs to look for mistakes](#we-attacked-it) and list the [cases we still miss](#where-it-helps-and-where-it-does-not). Four checks catch what the comparison cannot.
+A conflict check can miss a dependency. Two iterations can each look at what the other is about to change, and then write to different words. Databases call that write skew, and no comparison finds it. So a loop that goes by what others do is refused before anything is compared. We wrote [78 programs to look for mistakes](#we-attacked-it) and list the [cases we still miss](#where-it-helps-and-where-it-does-not). Four checks catch what the comparison cannot.
 
 - **A rehearsal.** Each copy first runs the region on one thread, with no iterations. If that writes anything, the region does more than its loop, and stays at home.
 - **A filter.** Each copy works under seccomp. If it reads a file or sends a packet, its answer is thrown away.
@@ -173,7 +173,7 @@ The first version passed every test we had. Then we wrote 24 small programs to g
 | [Has each thread count itself in a reduction](test/holes/08-work-of-each-thread-in-a-reduction.c) | 1004 | 1009 |
 | [Reads a shared file inside the loop](test/holes/04-reads-a-shared-file.c) | 499500 | 124750 or 125250 |
 
-The 7,552 runs at the top of this page come from three sets of programs. The first set now has [77 programs](test/holes). [Each runs twice](test/holes.sh), with two and three copies of the process. **All 154 runs match the program's own answer**, including the loops Tributary refuses to merge.
+The 7,554 runs at the top of this page come from three sets of programs. The first set now has [78 programs](test/holes). [Each runs twice](test/holes.sh), with two and three copies of the process. **All 156 runs match the program's own answer**, including the loops Tributary refuses to merge.
 
 One failure we found on 25 December was easy to miss. When the kernel tried to write to a page we were watching, the system call failed without triggering our page fault handler. [Program 59](test/holes/59-kernel-may-not-write.c) caught it.
 
@@ -226,7 +226,7 @@ The answers matched the solo runs. Times cover the whole program, including the 
 | G'MIC with a helper rebooted, at three moments | 117.4 s | 37.5 to 49.2 s | 2.4 to 3.1× |
 | G'MIC with its own server rebooted, at three moments | 117.4 s | 77.5 to 83.1 s | 1.4 to 1.5× |
 
-These [runs](results/2026-12-26-as-handed-in/six-servers), on virtax 0.1.21 and with [the library as it is now](docs/tests.md#nineteenth-test-the-library-as-it-is-handed-in), used smaller problems than the three-server tests, except for the photograph. In [the first test of this kind](docs/tests.md#fourteenth-test-six-servers) XSBench reached 3.6×, and missed the 4× we had set before the runs.
+These [runs](results/2026-12-26-as-handed-in/six-servers), on virtax 0.1.21 and with [the library of 26 December](docs/tests.md#nineteenth-test-the-library-as-it-is-handed-in), used smaller problems than the three-server tests, except for the photograph. In [the first test of this kind](docs/tests.md#fourteenth-test-six-servers) XSBench reached 3.6×, and missed the 4× we had set before the runs.
 
 ## Programs that others wrote
 
@@ -245,16 +245,16 @@ We started building Tributary on 23 December 2026 for the [virtax holiday hackat
 | --- | --- | --- |
 | **Use of virtax** | The [host service](host/service.mjs) uses [virtax points and placement](#what-each-part-of-virtax-does-here) to start copies and [recover from a reboot](#when-a-server-dies). | Compare the [stock guest](disk/capture/m11/live.mjs.md) and [custom EFI launch](disk/capture/m12/live.mjs.md). Both read frozen disks on another worker after the publisher stops. |
 | **Difficulty** | [Two copies can change one page](#the-merge). The [library](guest/merge.h) checks words before writing them back. [Atomic instructions](guest/atomics.h) can reveal hidden dependencies. | A program can act on a file being absent. The [file merger](disk/v2/merger.py) checks names. The [native driver](disk/kernel/m11/fs/tributary_stable.c) records logical reads even on a cache hit. |
-| **Verification** | [326 process checks](#check-it-yourself), 67 host tests for [the service](host/service.test.mjs) and [takeover](host/heir.test.mjs), and [the failures that changed the design](docs/tests.md). | [Check the filmed run](disk/machine/m10/verify.py), [replay the native roots](disk/kernel/m12/verify.py) and [recompute the benchmark](disk/kernel/m12/tools/bench.py). |
+| **Verification** | [328 process checks](#check-it-yourself), 68 host tests for [the service](host/service.test.mjs) and [takeover](host/heir.test.mjs), and [the failures that changed the design](docs/tests.md). | [Check the filmed run](disk/machine/m10/verify.py), [replay the native roots](disk/kernel/m12/verify.py) and [recompute the benchmark](disk/kernel/m12/tools/bench.py). |
 
 ### Four reports to virtax
 
-The virtax team confirmed [all four reports](docs/virtax-notes.md).
+The virtax team confirmed [all four reports](docs/virtax-notes.md) and has fixed them.
 
 - [#2008](https://github.com/boxd-sh/virtax/issues/2008) · Capturing a newly started machine could fail with `disk-not-whole`. Fixed in 0.1.21.
-- [#2141](https://github.com/boxd-sh/virtax/issues/2141) · A command launched with `exec` could die in a copy. We [tested a workaround](docs/tests.md#fifteenth-test-virtax-0121-and-the-host-service-in-steps).
-- [#2357](https://github.com/boxd-sh/virtax/issues/2357) · The guest saw CPU sockets with no cores. We built and tested a 15-line fix that let both Clang's and Intel's OpenMP runtimes start.
-- [#2358](https://github.com/boxd-sh/virtax/issues/2358) · Bundling the TypeScript SDK left out the protocol definitions it reads at runtime.
+- [#2141](https://github.com/boxd-sh/virtax/issues/2141) · A command launched with `exec` could die in a copy. We [tested a workaround](docs/tests.md#fifteenth-test-virtax-0121-and-the-host-service-in-steps). Fixed in 0.1.22.
+- [#2357](https://github.com/boxd-sh/virtax/issues/2357) · The guest saw CPU sockets with no cores. We built and tested a 15-line fix that let both Clang's and Intel's OpenMP runtimes start. Fixed in 0.1.23.
+- [#2358](https://github.com/boxd-sh/virtax/issues/2358) · Bundling the TypeScript SDK left out the protocol definitions it reads at runtime. Fixed in 0.1.23.
 
 ## Where it helps, and where it does not
 
@@ -269,7 +269,7 @@ The virtax team confirmed [all four reports](docs/virtax-notes.md).
 
 **It leaves alone** short loops, regions whose threads wait for each other or look at what others do, loops with atomics, and any program with timers or threads of its own. Before a loop's first fork, a child of the process tries a few iterations: if it is too short, or would be refused, it stays at home until it has grown long enough.
 
-**Its limits:** one such program to a machine, since whatever else runs there is copied and then stopped; 500 forks of a machine in all, as virtax can keep 64 MiB of its pool for each; and the copies of four regions at one time.
+**Its limits:** one such program to a machine, since whatever else runs there is copied and then stopped; 500 forks of a machine in all, as virtax can keep 64 MiB of its pool for each; and the copies of four regions at one time. A loop gets 15 minutes. One that needs longer, on all its servers together, is given up and starts over at home, unless `TRIBUTARY_LIMIT` allows it more seconds.
 
 **It does not see** that a program counts how many of its threads had something to do: two copies of four threads are eight. Nor does it see an atomic on 16 bytes that the compiler made a plain instruction. The [head of the library](guest/tributary.c) lists the rest.
 
@@ -297,7 +297,7 @@ These steps install the OpenMP library and host service. The [disk replay](disk/
    sha256sum clean.png
    ```
 
-   Set `TRIBUTARY` to the number of copies and `OMP_NUM_THREADS` to the processors per machine. With `TRIBUTARY_STATS=1` the library reports which regions it merged and why others ran locally. On x86-64, libomp 21 needs `KMP_AFFINITY=disabled` on a virtax machine even without Tributary.
+   Set `TRIBUTARY` to the number of copies and `OMP_NUM_THREADS` to the processors per machine. With `TRIBUTARY_STATS=1` the library reports which regions it merged and why others ran locally. Before virtax 0.1.23, libomp 21 needs `KMP_AFFINITY=disabled` on an x86-64 machine even without Tributary.
 
    For the [original's recovery run](#when-the-programs-own-server-dies), also set `TRIBUTARY_HEIR=1` and launch G'MIC as the machine's own command.
 
@@ -307,7 +307,7 @@ These steps install the OpenMP library and host service. The [disk replay](disk/
 |---|---|---|
 | `python3 -B disk/replay.py` | Python 3.12+ on macOS or Linux | Reconstructs six disks, checks the recorded virtax boots and verifies the two different ways a merge can fail |
 | `python3 -B disk/native.py --full` | Python 3.12+ on macOS or Linux | Checks both native runs, 900 timing samples and two executions of the same 1,000-pair regression plan |
-| `test/merge.sh`, `test/holes.sh`, `test/lost.sh` | Linux, `clang`, `libomp-dev`, and two minutes | The merge, the 77 programs, and copies that die, with processes in place of machines. No virtax |
+| `test/merge.sh`, `test/holes.sh`, `test/lost.sh` | Linux, `clang`, `libomp-dev`, and two minutes | The merge, the 78 programs, and copies that die, with processes in place of machines. No virtax |
 | `test/chance.sh` | The same, and `python3` | Another 200 programs, made by chance in C and C++. `test/chance.sh 200 201` makes the next 200 |
 | `test/suites.sh` | The same, and `git` | The programs that LLVM and the OpenMP validation suite use to test an OpenMP, alone and on copies |
 | `test/instructions.sh` | The same, on x86-64 | Where the library reads an instruction, `objdump` reads one too: a breakpoint must not land in the middle |

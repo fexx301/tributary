@@ -347,7 +347,13 @@ Later that day a second reading looked for what the first had left. It had 27 mo
 - **It costs something.** A loop with an atomic stays at home even if no two copies would touch the same number, and so does a loop in chunks if the program knows how many threads there are. The twelve programs that others wrote lose nothing by it: in four rounds, two before this and two after, between 12,512 and 12,638 of their loops were merged.
 - **Not ours:** Clang 21 gets the reduction of an array wrong in a `dynamic` loop at `-O2`, on one thread and without this library. That is [known](https://github.com/llvm/llvm-project/issues/200032). And two programs of the suites abort now and then at an assertion inside libomp, alone as well, one of them in one run of five. The script repeats such a run.
 
-There are now 158 merge runs, 154 of 77 programs, and 14 of what copies die of, or must not.
+A reading on 29 December 2026 found one more, on ARM only. How a processor rounds is kept by each of its threads and not in memory. A loop that changed that and did not put it back was merged, and the main thread, which should have gone on with it, had it as before: [program 78](../test/holes/78-rounding.c) got another last digit for a third. On x86-64 libomp itself puts it back at the end of each region, so nothing was lost there. Now such a loop stays at home on ARM. The library for x86-64 is the same as before, byte for byte, so what the [nineteenth test](#nineteenth-test-the-library-as-it-is-handed-in) says still holds for it. The same day found:
+
+- **More copies than there may be.** The host service takes only so many forks of a machine, but it started a lost copy again as often as it was asked to. A machine that asked 100 times had 102 copies. Now it gets as many as this library asks for at most, which is two for each copy and two more.
+- **A false alarm of our own.** `test/chance.sh` could make a loop with `schedule(auto)` and the reduction of an array, which Clang 21 gets wrong as it does in a `dynamic` one: alone, on one thread and without this library. Of the programs that `prove` can come to, 11 were such on ARM. It makes none any more.
+- **What is still lost:** what a loop leaves in `errno`, if the main thread reads that after it. Many functions of the math library set it, so a loop that does cannot be refused for it.
+
+There are now 158 merge runs, 156 of 78 programs, and 14 of what copies die of, or must not.
 
 What it still does not see is in the head of [guest/tributary.c](../guest/tributary.c). The most likely to be met is a program whose answer depends on how many threads had something to do: two copies of four threads are eight, and a loop in pieces is more. A sum of floating-point numbers may round differently, as it may from one plain OpenMP run to the next.
 
