@@ -1,8 +1,8 @@
 # Boot the merge
 
-**Which answer would tell you both edits survived?** The program starts with `6 × 2`. On one virtax machine we add one to the result. On another we change the multiplier to four. Neither machine has a program that prints 25.
+**Which answer would tell you both edits survived?** The program starts with `6 × 2`. On one virtax machine I add one to the result. On another I change the multiplier to four. Neither machine has a program that prints 25.
 
-We stopped the server that published the disks. On the other server, a fresh machine printed **[25](evidence/arithmetic_merged.log)** at startup.
+I stopped the server that published the disks. On the other server, a fresh machine printed **[25](evidence/arithmetic_merged.log)** at startup.
 
 ## Three experiments, three boot paths
 
@@ -40,9 +40,9 @@ The last two cases are different. Two writers changed `factor.conf` to 7 and 9. 
 
 ## Follow one run
 
-On 27 December 2026 we used two KVM workers on Google Cloud with virtax 0.1.21. The controller hosted the storage pool. All times below are UTC.
+On 27 December 2026 I used two KVM workers on Google Cloud with virtax 0.1.21. The controller hosted the storage pool. All times below are UTC.
 
-1. **Fork.** Both machines started from copies of the same clean point. Ordinary shell commands wrote files through [a Linux FUSE mount](v2/fs.py). In the second pair we waited until both machines were ready to choose the names `scale_564b38fd.lua` and `cfg_564b38fd.conf`. The result was `6 × 9 + 14`.
+1. **Fork.** Both machines started from copies of the same clean point. Ordinary shell commands wrote files through [a Linux FUSE mount](v2/fs.py). In the second pair I waited until both machines were ready to choose the names `scale_564b38fd.lua` and `cfg_564b38fd.conf`. The result was `6 × 9 + 14`.
 2. **Merge.** Each [branch](v2/branch.py) sealed a tree and a record of its reads and writes. The [merger](v2/merger.py) takes the common ancestor, two trees, their lineage and the traces. It checks for conflicts over names, directory listings, file identities, contents and metadata. It gets no shell commands. An absent name matters too. A decision based on a file being missing can go stale if the other branch creates it.
 3. **Build.** The [assembler](machine/m10/assemble.py) recomputed the candidate, checked it against the recorded digest, then put the two tracked subtrees and a fixed Lua runtime on a new ext4 disk. The [tree checker](v2/checker.py) and [ext4 reader](machine/m10/ext4_inspect.py) let you compare paths, modes, owners and bytes across the two formats.
 4. **Stop.** At 23:48:48.947 virtax reported the publishing worker dead after [Google Cloud stopped it](evidence/receipt). The storage host stayed up. A helper on the other worker hashed a separate copy of each frozen disk before the consumers started.
@@ -54,7 +54,7 @@ In the [merged guest log](evidence/arithmetic_merged.log), compare `root_mount`,
 
 The [OpenMP library](../guest/tributary.c) merges memory during a running program. This experiment merges persistent files under `/srv/app` and `/etc/tributary` and cold-starts a new program. They are separate paths. Installing the OpenMP library does not enable disk merging.
 
-The recorder relies on a clean start, a trusted mount and declared workloads. For example, a read outside the mount is invisible to the recorder. Known gaps in coverage block automatic promotion. Even two independent creates under the same parent can be refused when they change its directory link count. We make no general claim about arbitrary writable operating systems, databases, RAM, external effects or failure of the storage host.
+The recorder relies on a clean start, a trusted mount and declared workloads. For example, a read outside the mount is invisible to the recorder. Known gaps in coverage block automatic promotion. Even two independent creates under the same parent can be refused when they change its directory link count. I make no general claim about arbitrary writable operating systems, databases, RAM, external effects or failure of the storage host.
 
 ## Inspect the evidence
 

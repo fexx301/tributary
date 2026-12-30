@@ -8,22 +8,22 @@
 <p align="center"><strong>virtax forks machines. Tributary puts the copies back together.</strong></p>
 
 <p align="center">
-  <a href="https://youtu.be/2mqexunWZFA"><img alt="Watch the film, 3 minutes: we rebooted its server, and it finished anyway." src="docs/assets/film.jpg" width="760"></a>
+  <a href="https://youtu.be/2mqexunWZFA"><img alt="Watch the film, 3 minutes: I rebooted its server, and it finished anyway." src="docs/assets/film.jpg" width="760"></a>
 </p>
 
-**[Merge memory](#six-servers).** G'MIC, an image processor, started on server 1 and finished on server 4. We [rebooted the original server](#when-the-programs-own-server-dies) while six servers cleaned up this photograph. G'MIC ran unchanged and produced the same file as one server alone, byte for byte.
+**[Merge memory](#six-servers).** G'MIC, an image processor, started on server 1 and finished on server 4. I [rebooted the original server](#when-the-programs-own-server-dies) while six servers cleaned up this photograph. G'MIC ran unchanged and produced the same file as one server alone, byte for byte.
 
-**[Merge files](#boot-the-merge).** One machine changed the code. Another changed the configuration. We built a disk from both edits and stopped the server that published it. A third machine booted from that disk on another server.
+**[Merge files](#boot-the-merge).** One machine changed the code. Another changed the configuration. I built a disk from both edits and stopped the server that published it. A third machine booted from that disk on another server.
 
-| What we tested | What happened |
+| What I tested | What happened |
 | --- | --- |
 | [G'MIC on six servers](results/2026-12-25-six-servers-filmed/summary.txt) | **33.8 s** for a job that took **116.4 s** on the fastest server alone |
 | [Reboot of the original server](#when-the-programs-own-server-dies) | **82.5 s** including recovery, still **33.9 s** ahead of the fastest server alone |
-| [OpenMP correctness](#we-attacked-it) | **7,554 runs** matched the reference answers, including loops that ran locally |
+| [OpenMP correctness](#i-attacked-it) | **7,554 runs** matched the reference answers, including loops that ran locally |
 | [File merges](disk/README.md#inspect-the-evidence) | **1,000 pairs** of edits. 400 merges matched both serial orders. 600 conflicts were refused as expected. |
-| [Cold boots on virtax](#a-native-linux-root) | **6 guests per experiment**. We booted an assembled ext4 root, tested a native data volume, then booted the merged filesystem itself with a custom EFI kernel. |
+| [Cold boots on virtax](#a-native-linux-root) | **6 guests per experiment**. I booted an assembled ext4 root, tested a native data volume, then booted the merged filesystem itself with a custom EFI kernel. |
 | [Native driver vs Python FUSE](disk/kernel/README.md#what-got-faster) | **36.15% less median time** for the same edit, seal, merge and verification workload. Native won 20 of 20 pairs. |
-| [Bugs we reported in virtax](docs/virtax-notes.md) | The virtax team confirmed and fixed **all four**, in [0.1.21](https://github.com/boxd-sh/virtax/releases/tag/v0.1.21), [0.1.22](https://github.com/boxd-sh/virtax/releases/tag/v0.1.22) and [0.1.23](https://github.com/boxd-sh/virtax/releases/tag/v0.1.23). |
+| [Bugs I reported in virtax](docs/virtax-notes.md) | The virtax team confirmed and fixed **all four**, in [0.1.21](https://github.com/boxd-sh/virtax/releases/tag/v0.1.21), [0.1.22](https://github.com/boxd-sh/virtax/releases/tag/v0.1.22) and [0.1.23](https://github.com/boxd-sh/virtax/releases/tag/v0.1.23). |
 
 <p align="center">
   <a href="https://youtu.be/2mqexunWZFA"><b>Watch the film (3 min)</b></a> ·
@@ -40,11 +40,11 @@ Start with `6 × 2`. On the left machine, change the formula to add one. On the 
 
 [![The original prints 12. Editing the formula produces 13, editing the multiplier produces 24, and booting the merged disk produces 25.](disk/boot.svg)](disk/evidence/arithmetic_merged.log)
 
-[Tributary Disk](disk/README.md) tracks what ordinary programs read and write under `/srv/app` and `/etc/tributary`. It checks the two histories, then [builds a fresh ext4 root](disk/machine/m10/assemble.py) with the merged files and a fixed runtime. The storage pool stayed up when we stopped the publishing worker. On the other worker, each guest ran `/box selftest` as PID 1 from its only application disk.
+[Tributary Disk](disk/README.md) tracks what ordinary programs read and write under `/srv/app` and `/etc/tributary`. It checks the two histories, then [builds a fresh ext4 root](disk/machine/m10/assemble.py) with the merged files and a fixed runtime. The storage pool stayed up when I stopped the publishing worker. On the other worker, each guest ran `/box selftest` as PID 1 from its only application disk.
 
-For the fifth boot, we picked two filenames only after the copies were running. One copy wrote a new Lua module, the other its configuration. The guest loaded both and printed **68** (`6 × 9 + 14`).
+For the fifth boot, I picked two filenames only after the copies were running. One copy wrote a new Lua module, the other its configuration. The guest loaded both and printed **68** (`6 × 9 + 14`).
 
-Two failures explain why we check twice. When both copies changed the multiplier, **the merger refused to build a disk**. When one required a positive multiplier and the other set it to zero, **the sixth disk booted but failed its startup check**. We kept the image that printed 68.
+Two failures explain why it checks twice. When both copies changed the multiplier, **the merger refused to build a disk**. When one required a positive multiplier and the other set it to zero, **the sixth disk booted but failed its startup check**. I kept the image that printed 68.
 
 Run this from the repository root with Python 3.12 or newer on macOS or Linux.
 
@@ -56,11 +56,11 @@ The replay recomputes the merges, reconstructs the six images and checks the rec
 
 ### A native Linux root
 
-After the film we asked whether the storage layer could decide which blocks to merge. In one [prewarmed test](disk/kernel/README.md#where-the-read-went), **the device saw zero reads**. Both programs had read from cache. Combining their writes would have produced an answer impossible in either order.
+After the film I asked whether the storage layer could decide which blocks to merge. In one [prewarmed test](disk/kernel/README.md#where-the-read-went), **the device saw zero reads**. Both programs had read from cache. Combining their writes would have produced an answer impossible in either order.
 
-We wrote a [Linux filesystem](disk/kernel/m11/fs/tributary_stable.c) that records those reads. A [controller](disk/stable/combiner.py) can then combine 4 KiB blocks without knowing a single filename. We tested that on a secondary volume in stock virtax guests (M11).
+I wrote a [Linux filesystem](disk/kernel/m11/fs/tributary_stable.c) that records those reads. A [controller](disk/stable/combiner.py) can then combine 4 KiB blocks without knowing a single filename. I tested that on a secondary volume in stock virtax guests (M11).
 
-Then we built the [driver into a custom EFI kernel](disk/kernel/m12/fs/tributary_stable.c) and used the merged volume as the root itself (M12). A separate EFI disk supplied the kernel. On the other worker, [Linux printed these lines](disk/evidence/native-root.log) before the program printed 25.
+Then I built the [driver into a custom EFI kernel](disk/kernel/m12/fs/tributary_stable.c) and used the merged volume as the root itself (M12). A separate EFI disk supplied the kernel. On the other worker, [Linux printed these lines](disk/evidence/native-root.log) before the program printed 25.
 
 ```text
 [    2.460626] VFS: Mounted root (tributary_stable filesystem) readonly on device 253:16.
@@ -71,13 +71,13 @@ Run `python3 -B disk/native.py` to [check both native experiments](disk/kernel/R
 
 ## Six servers
 
-<p align="center"><a href="docs/assets/earthrise.png"><img alt="Earthrise before and after G'MIC removed the noise we added" src="docs/assets/earthrise.png" width="100%"></a></p>
+<p align="center"><a href="docs/assets/earthrise.png"><img alt="Earthrise before and after G'MIC removed the noise I added" src="docs/assets/earthrise.png" width="100%"></a></p>
 
-<sub>[Earthrise](https://commons.wikimedia.org/wiki/File:NASA-Apollo8-Dec24-Earthrise.jpg) · Bill Anders, Apollo 8, 24 December 1968. We added the noise on the left. [G'MIC](https://gmic.eu) removed it on the right.</sub>
+<sub>[Earthrise](https://commons.wikimedia.org/wiki/File:NASA-Apollo8-Dec24-Earthrise.jpg) · Bill Anders, Apollo 8, 24 December 1968. I added the noise on the left. [G'MIC](https://gmic.eu) removed it on the right.</sub>
 
 [virtax](https://virtax.dev) can start a copy of a running machine on another server, memory and all. Tributary's OpenMP library [splits a loop across those machines](#how-it-works). Each copy sends back the memory pages it wrote. The original merges the changes and returns from the call.
 
-Preload [one library](guest/tributary.c) and run [one service on each host](host/service.mjs). The program and virtax stay unchanged. The film follows G'MIC cleaning up noise we added to Earthrise.
+Preload [one library](guest/tributary.c) and run [one service on each host](host/service.mjs). The program and virtax stay unchanged. The film follows G'MIC cleaning up noise I added to Earthrise.
 
 | G'MIC 4.1.2 in [the film](https://youtu.be/2mqexunWZFA) | What happened | Start to finish |
 |---|---|---:|
@@ -169,9 +169,9 @@ The timeline shows [one recorded run of XSBench](docs/tests.md#ninth-test-the-sa
 | Points that outlive their server | The program would be gone with its own server. But in the point it waits for its copies, so a machine made from it elsewhere goes on in its place, inside the same call ([if you ask for it](#when-the-programs-own-server-dies)) |
 | A service on every server, and the control API | Nobody would be left to make that machine, or to tell a dead server from a program that has ended |
 
-## We attacked it
+## I attacked it
 
-The first version passed every test we had. Then we wrote 24 small programs to get a wrong answer out of it, and **39 of 48 runs came out wrong or crashed**. Four of them:
+The first version passed every test I had. Then I wrote 24 small programs to get a wrong answer out of it, and **39 of 48 runs came out wrong or crashed**. Four of them:
 
 | The program | Right | It said |
 |---|---|---|
@@ -180,7 +180,7 @@ The first version passed every test we had. Then we wrote 24 small programs to g
 | [Has each thread count itself in a reduction](test/holes/08-work-of-each-thread-in-a-reduction.c) | 1004 | 1009 |
 | [Reads a shared file inside the loop](test/holes/04-reads-a-shared-file.c) | 499500 | 124750 or 125250 |
 
-We kept looking. [Locks made of atomics](test/holes/62-lock-made-of-atomics.c), [locks on the stack](test/holes/68-locks-of-every-kind.c), [fences](test/holes/69-fences.c) and [writes by the kernel itself](test/holes/59-kernel-may-not-write.c) each got past us. Then [programs made by chance](test/chance.sh) found what no reading had: a loop that [collects in a vector](test/holes/77-collected-in-a-vector.cpp) came back with its first elements overwritten. That morning's library got 160 of the first 600 runs wrong.
+I kept looking. [Locks made of atomics](test/holes/62-lock-made-of-atomics.c), [locks on the stack](test/holes/68-locks-of-every-kind.c), [fences](test/holes/69-fences.c) and [writes by the kernel itself](test/holes/59-kernel-may-not-write.c) each got past me. Then [programs made by chance](test/chance.sh) found what no reading had: a loop that [collects in a vector](test/holes/77-collected-in-a-vector.cpp) came back with its first elements overwritten. That morning's library got 160 of the first 600 runs wrong.
 
 **Now all 7,554 runs give the program's own answer**, including the loops Tributary refuses to merge. Copies of the process stand in for machines here.
 
@@ -188,7 +188,7 @@ We kept looking. [Locks made of atomics](test/holes/62-lock-made-of-atomics.c), 
 - **6,000 runs** of [2,000 programs made by chance](test/chance.sh) in C and C++, on two, three and five copies
 - **1,398 runs** of [699 programs that LLVM and the OpenMP validation suite use](test/suites.sh) to test an OpenMP
 
-The [test record](docs/tests.md#never-a-wrong-answer-without-a-word) describes what we fixed and what remains.
+The [test record](docs/tests.md#never-a-wrong-answer-without-a-word) describes what I fixed and what remains.
 
 ## When a server dies
 
@@ -200,7 +200,7 @@ With `TRIBUTARY_HEIR=1`, Tributary can recover the program from its first shared
 
 If a copy loses contact with the original, the host service beside it checks whether the original's server died or restarted. Only then does it start a new machine from the point. The new original wakes inside the same OpenMP call and repeats the region with fresh copies. Between regions one copy stays on watch on another server.
 
-In [a separate test](docs/tests.md#eleventh-test-the-server-dies-at-any-moment) we forced a reboot at eight randomly chosen moments. The program reached the right answer all eight times.
+In [a separate test](docs/tests.md#eleventh-test-the-server-dies-at-any-moment) I forced a reboot at eight randomly chosen moments. The program reached the right answer all eight times.
 
 - **Recovery is off by default.** Run the program as the machine's own command. A takeover gives it a new machine ID, address and log.
 - **Work can repeat.** The takeover in the film took 26 seconds. The new machine repeats the work since the saved point, one region or up to eight short ones. It may send the same network messages again.
@@ -210,7 +210,7 @@ In [a separate test](docs/tests.md#eleventh-test-the-server-dies-at-any-moment) 
 
 ## Benchmarks
 
-We timed each server alone and compared against the fastest. Times cover the whole program, including the fork and merge, and every answer matched the solo run. The film is a separate experiment, with other noise in its photograph.
+I timed each server alone and compared against the fastest. Times cover the whole program, including the fork and merge, and every answer matched the solo run. The film is a separate experiment, with other noise in its photograph.
 
 ### Three servers with eight processors each
 
@@ -239,14 +239,14 @@ These ran on 29 December on [virtax 0.1.26](docs/tests.md#twenty-first-test-six-
 
 ## Programs that others wrote
 
-We built Tributary with XSBench, smallpt and G'MIC. Then we [listed twelve more](docs/others.md) before the runs that count. Five had been tried with small inputs the night before. All twelve built unchanged.
+I built Tributary with XSBench, smallpt and G'MIC. Then I [listed twelve more](docs/others.md) before the runs that count. Five had been tried with small inputs the night before. All twelve built unchanged.
 
 - **Correctness.** [With every loop forced](docs/others.md#what-came-out), and processes standing in for machines, Tributary made **12,512 merges**. All twelve passed their answer checks.
 - **Speed.** [On three real servers](docs/others.md#on-three-real-servers) Tributary chose which loops to share. RSBench reached 2.8×, miniBUDE 2.7× and lavaMD 1.5×. The other nine stayed on one server. Eight have [loops too short](docs/others.md#why-nine-stay-at-home) to be worth a fork, and in EP threads wait for each other.
 
 ## For judges
 
-We started building Tributary on 23 December 2026 for the [virtax holiday hackathon](https://virtax.dev/hackathon/). Both experiments start from a virtax snapshot. The [memory merge (0:46)](https://youtu.be/2mqexunWZFA?t=46) returns to a running program. The [disk merge (2:26)](https://youtu.be/2mqexunWZFA?t=146) starts a new guest from the combined files. The [native root experiment](#a-native-linux-root) came after the film. Run `python3 -B disk/native.py` to check it on a laptop.
+I started building Tributary on 23 December 2026 for the [virtax holiday hackathon](https://virtax.dev/hackathon/). Both experiments start from a virtax snapshot. The [memory merge (0:46)](https://youtu.be/2mqexunWZFA?t=46) returns to a running program. The [disk merge (2:26)](https://youtu.be/2mqexunWZFA?t=146) starts a new guest from the combined files. The [native root experiment](#a-native-linux-root) came after the film. Run `python3 -B disk/native.py` to check it on a laptop.
 
 | Criterion | Memory · OpenMP | Disk · tracked files |
 | --- | --- | --- |
@@ -260,7 +260,7 @@ The virtax team confirmed [all four reports](docs/virtax-notes.md) and has fixed
 
 - [#2008](https://github.com/boxd-sh/virtax/issues/2008) · A newly started machine could not always be captured. Fixed in 0.1.21.
 - [#2141](https://github.com/boxd-sh/virtax/issues/2141) · A command launched with `exec` could die in a copy. Fixed in 0.1.22.
-- [#2357](https://github.com/boxd-sh/virtax/issues/2357) · The guest saw CPU sockets with no cores, so Clang's and Intel's OpenMP aborted. We built and tested a 15-line fix. Fixed in 0.1.23.
+- [#2357](https://github.com/boxd-sh/virtax/issues/2357) · The guest saw CPU sockets with no cores, so Clang's and Intel's OpenMP aborted. I built and tested a 15-line fix. Fixed in 0.1.23.
 - [#2358](https://github.com/boxd-sh/virtax/issues/2358) · The TypeScript SDK broke when bundled. Fixed in 0.1.23.
 
 ## Where it helps, and where it does not

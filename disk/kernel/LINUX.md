@@ -53,7 +53,7 @@ python3 -B -m stable.cli inspect "$lab/probe.img"
 
 The probe image contains a formula and configuration that yield 25. It checks execution from the format. Only the live branch runs test merging.
 
-For the recorded EFI route, we used a copy of the pinned Linux source tree, added the M12 driver and its UAPI header under `fs/tributary_stable/`, and wired this directory into the parent `fs/Makefile` and `fs/Kconfig`. The driver configuration is a boolean depending on `BLOCK` and selecting `CRYPTO_SHA256`. Its in-tree Makefile builds `tributary_stable.o` when `CONFIG_TRIBUTARY_STABLE=y`. The supplied external Kbuild files are for the module build only.
+For the recorded EFI route, I used a copy of the pinned Linux source tree, added the M12 driver and its UAPI header under `fs/tributary_stable/`, and wired this directory into the parent `fs/Makefile` and `fs/Kconfig`. The driver configuration is a boolean depending on `BLOCK` and selecting `CRYPTO_SHA256`. Its in-tree Makefile builds `tributary_stable.o` when `CONFIG_TRIBUTARY_STABLE=y`. The supplied external Kbuild files are for the module build only.
 
 Extract the exact [recorded configuration changes](../evidence/m12.tar.xz) and EFI directory listing with
 

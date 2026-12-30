@@ -68,7 +68,7 @@ On 25 December 2026, three `n2-standard-8` servers of Google Cloud and virtax 0.
 
 ## Why nine stay at home
 
-A fork costs a second or more, and up to 6 s for a program that holds much memory. So we measured, on 25 December 2026, how long the loops of these nine take each time the program comes to them: with 4 processors and at the sizes of the three servers' test ([the record](../results/2026-12-25-programs-of-others/regions.txt), made with [test/odd/regions.c](../test/odd/regions.c)).
+A fork costs a second or more, and up to 6 s for a program that holds much memory. So I measured, on 25 December 2026, how long the loops of these nine take each time the program comes to them: with 4 processors and at the sizes of the three servers' test ([the record](../results/2026-12-25-programs-of-others/regions.txt), made with [test/odd/regions.c](../test/odd/regions.c)).
 
 | | Of its time in parallel regions | Its main one takes, each time |
 |---|---|---|
@@ -83,4 +83,4 @@ A fork costs a second or more, and up to 6 s for a program that holds much memor
 | **EP** | 100 % | **20 s, and it comes once** |
 
 - **Eight would gain nothing if the library could follow all that they do.** CoMD comes nearest, but its atoms move from one step to the next, and all copies would need them each time.
-- **EP is the one that is lost to us.** In its one region threads wait for each other at a barrier and at a sum, take turns in a critical section, and ask for their numbers. The library follows none of these.
+- **EP is the one that is lost.** In its one region threads wait for each other at a barrier and at a sum, take turns in a critical section, and ask for their numbers. The library follows none of these.

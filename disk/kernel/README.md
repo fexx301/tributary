@@ -8,7 +8,7 @@ Two files say who's on duty. Both contain 1. Each worker checks that the other i
 | B goes first, then A | 1 | 0 |
 | Combine just the changed blocks from both copies | **0** | **0** |
 
-The last row is a valid filesystem. It is also an answer neither order can produce. This is the reason we wrote a Linux filesystem that records reads **before** looking in the page cache.
+The last row is a valid filesystem. It is also an answer neither order can produce. This is the reason I wrote a Linux filesystem that records reads **before** looking in the page cache.
 
 ## Replay it
 
@@ -37,7 +37,7 @@ sudo python3 -B disk/kernel/live.py /tmp/live
 
 ## Where the read went
 
-In a deliberately prewarmed **lab control**, both files were in RAM before we started measuring. The device trace saw writes but no reads in that window. Each branch recorded a page-cache hit. Trusting the device trace alone would have allowed the impossible merge. We marked that incomplete window ineligible for promotion.
+In a deliberately prewarmed **lab control**, both files were in RAM before I started measuring. The device trace saw writes but no reads in that window. Each branch recorded a page-cache hit. Trusting the device trace alone would have allowed the impossible merge. I marked that incomplete window ineligible for promotion.
 
 In the **supported run**, tracking starts before the workload. Each guest reads its peer twice. The first read reaches the device and the second hits the cache. The controller refuses the merge on blocks 14128 and 7488. The live run and the prewarmed lab control answer different questions.
 
@@ -48,7 +48,7 @@ In the **supported run**, tracking starts before the workload. Each guest reads 
 
 ## What actually booted
 
-We recorded both runs on virtax 0.1.21. For each run, the controller waited for worker 0 to stop and virtax to report it dead. It checked the frozen disks from worker 1 before starting the consumers. The shared storage host stayed online.
+I recorded both runs on virtax 0.1.21. For each run, the controller waited for worker 0 to stop and virtax to report it dead. It checked the frozen disks from worker 1 before starting the consumers. The shared storage host stayed online.
 
 | | M11 · Native data volume | M12 · Native root |
 | --- | --- | --- |
@@ -73,11 +73,11 @@ The [M12 arithmetic console excerpt](../evidence/native-root.log) begins with th
 
 The firmware used a **40 MiB EFI disk** at `/dev/vda` for the kernel. The **64 MiB native root** at `/dev/vdb` held the executable, expression and configuration. All four device identities in the guest record resolve to `253:16`. There was no ext4 conversion, FUSE mount or post-start application injection. The stock OCI root attempt timed out. The successful route required the custom EFI kernel.
 
-The driver permits private file mappings for execution on a strictly validated, cached, read-only mount. Writable branches still refuse mappings. The fixed directories and 60 KiB file cap explain why we used a tiny evaluator instead of the film's Lua launcher.
+The driver permits private file mappings for execution on a strictly validated, cached, read-only mount. Writable branches still refuse mappings. The fixed directories and 60 KiB file cap explain why I used a tiny evaluator instead of the film's Lua launcher.
 
 ## What got faster
 
-We timed both implementations on the **same v1 layout** in an eight-vCPU Linux KVM guest with loop devices backed by tmpfs. The workload starts two branches, reads files, checks an absent name, writes and syncs the changes, seals both branches, merges them and publishes a 64 MiB image. Both paths reopen and verify it with the [same publication code](m12/tools/bench.py).
+I timed both implementations on the **same v1 layout** in an eight-vCPU Linux KVM guest with loop devices backed by tmpfs. The workload starts two branches, reads files, checks an absent name, writes and syncs the changes, seals both branches, merges them and publishes a 64 MiB image. Both paths reopen and verify it with the [same publication code](m12/tools/bench.py).
 
 | Implementation | Median time | Difference from Python FUSE |
 | --- | ---: | ---: |
@@ -87,7 +87,7 @@ We timed both implementations on the **same v1 layout** in an eight-vCPU Linux K
 
 Native cached took less time in **20 of 20 pairs**. Most of the difference came from mounting and sealing. Enabling caching reduced the native end-to-end median by **0.66%**. These numbers measure the complete implementations on this workload. They say little about long-lived mounts and do not measure boot time.
 
-We discarded the earlier speed claim because only the FUSE path wrote and reverified the output. The [corrected harness](m12/tests/guest_suite.py) records 900 samples across five configurations and nine workloads. The matched comparison uses the M11 driver. The M12 kernel change concerns execution from the read-only root.
+I discarded the earlier speed claim because only the FUSE path wrote and reverified the output. The [corrected harness](m12/tests/guest_suite.py) records 900 samples across five configurations and nine workloads. The matched comparison uses the M11 driver. The M12 kernel change concerns execution from the read-only root.
 
 ## Inspect the evidence
 
@@ -101,7 +101,7 @@ tar -xOf evidence/m12.tar.xz m12-bench-001/raw_samples.jsonl
 python3 -B -m unittest discover -v
 ```
 
-We used the same 1,000-pair plan for both drivers. For **each** run the [reference model](m11/tests/reference.py) checks all 500 accepted image hashes and predicts all 500 refusals. Every category retains four pairs of branch images as deltas with their receipts, 48 full pairs per driver. Only those 48 pairs per driver can be replayed with both branch images and access records. The other rows provide outcome checks. The [M11](m11/verify.py) and [M12](m12/verify.py) checks validate consistency of the saved evidence. They cannot attest provider identity or recover omitted reads.
+I used the same 1,000-pair plan for both drivers. For **each** run the [reference model](m11/tests/reference.py) checks all 500 accepted image hashes and predicts all 500 refusals. Every category retains four pairs of branch images as deltas with their receipts, 48 full pairs per driver. Only those 48 pairs per driver can be replayed with both branch images and access records. The other rows provide outcome checks. The [M11](m11/verify.py) and [M12](m12/verify.py) checks validate consistency of the saved evidence. They cannot attest provider identity or recover omitted reads.
 
 ## Driver and format
 

@@ -22,7 +22,7 @@ The pass rule, written before the first run:
 | All four copies back: median | 0.71 s | 0.77 s |
 | All four copies back: slowest | 2.00 s | 1.16 s |
 
-- The slowest call sits on the limit. Calls 0, 8 and 15 are slow on both runners, and all of that is the wait for the point to be ready. We have not found out why.
+- The slowest call sits on the limit. Calls 0, 8 and 15 are slow on both runners, and all of that is the wait for the point to be ready. I have not found out why.
 - After 20 calls, with every copy, point and disk removed, 2.4 to 3.0 GiB of the pool stays in use, and still does 20 s later. An earlier run with a 4 GiB pool ran out after 8 and 15 calls.
 - One server, so this says nothing about speed, or about a copy on another server.
 
@@ -78,8 +78,8 @@ The pass rule, written before the servers were made:
 - Against the server without virtax, two servers are 1.46 times as fast.
 - **Short work is slower.** A tenth of the size takes 6.0 s on one server and 9.2 to 9.5 s on two. About 6 s go into the point (1.5 to 3 s), starting the copies, and their first touch of each page, so a region should take some 12 s or more on one server before this pays.
 - **The copy on the other server ended 2.6 to 5.2 s after the one beside the original,** which then had nothing to do. It first has to bring the machine's memory over. These runs gave each copy half of the loop. The library has since come to deal out a loop like this one, piece by piece, and to start the copy beside the original without waiting for the pool. Neither is in the times above.
-- This is a kind case: XSBench reads a lot and writes almost nothing, 14 KB came back. A program that writes much has more to send and to merge, and we have not timed one.
-- A first formal run was stopped in its second pair by a fault of ours, since fixed: a second program on one machine was told its fork had already been made.
+- This is a kind case: XSBench reads a lot and writes almost nothing, 14 KB came back. A program that writes much has more to send and to merge, and I have not timed one.
+- A first formal run was stopped in its second pair by a fault of mine, since fixed: a second program on one machine was told its fork had already been made.
 
 ## Fourth test: the library as it is now
 
@@ -102,7 +102,7 @@ Written on 23 December 2026, before the servers for it were made. They are of th
 - **Dealing out works.** In each XSBench run the two copies ended within 14 ms of each other. Before, the first had waited 2.6 to 5.2 s for the second.
 - **The picture took 41 s on one server, not a minute.** The samples were worked out from a run of 2.6 s, in which starting the program weighs more.
 - **Short work is still slower:** 5.9 s on one server, 6.6 and 7.1 s on two. It was 9.2 to 9.5 s before.
-- **The calls take longer the more there have been.** A copy beside the original was back after about 0.5 s in most calls. One on the other server took about 0.13 s longer with each call, that is with each layer of the original's memory, until the worker merged them. We had told it to merge at 32 layers, and then the 20th call took 3.7 s and 7 were within the limit. The row above is with virtax's own 8, which we have gone back to. Both runs were right in every call.
+- **The calls take longer the more there have been.** A copy beside the original was back after about 0.5 s in most calls. One on the other server took about 0.13 s longer with each call, that is with each layer of the original's memory, until the worker merged them. I had told it to merge at 32 layers, and then the 20th call took 3.7 s and 7 were within the limit. The row above is with virtax's own 8, which I have gone back to. Both runs were right in every call.
 - **A first run of the calls does not count.** The script took rounds of the programs before it for its own.
 
 ## Fifth test: three servers, and a gigabyte
@@ -111,7 +111,7 @@ Written on 23 December 2026, late in the evening and before its servers were mad
 
 - **XSBench** on two servers at least 1.5 times as fast, on three at least 2 times. Every checksum the same.
 - **The picture** on two servers at least 1.5 times as fast, on three at least 2 times. The same picture in all, byte for byte.
-- **A gigabyte:** [a program of ours](../test/gigabyte.c) that fills 1 GiB with numbers, each worked out in a thousand steps, so that nearly all it does has to be sent and merged. The checksum is the same in all. How fast it is we do not know, and will say.
+- **A gigabyte:** [a program of mine](../test/gigabyte.c) that fills 1 GiB with numbers, each worked out in a thousand steps, so that nearly all it does has to be sent and merged. The checksum is the same in all. How fast it is I do not know, and will say.
 - **The power of one of three servers cut** in the middle of XSBench: the same checksum, merged, and the original never restarted.
 
 **Two passed on 23 December 2026, and one did not.** Virtax's pool was on the one cloud disk of the control server. [The records](../results/2026-12-23-third-run-gcp).
@@ -138,10 +138,10 @@ So the fifth test is run again with one change: the pool lies on two NVMe disks 
 | A gigabyte | 46.2, 73.7, 75.9 s | 33.8, **35.3**, 36.2 s | 34.8, **38.5**, 43.3 s | 1.31 and 1.20 times, the same checksum |
 | One of three servers cut | 58.2 s | | 35.5 s | The same checksum. Passed |
 
-- **These numbers flatter us.** Two servers cannot be more than twice as fast as one, unless they are not alike. So the same XSBench was run alone on each server, twice: 58.7 s on the first, where the program lives, **44.1 s on the second**, 58.2 s on the third. All are `n2-standard-8` with a processor of the same name. Against the fastest, two servers are 1.63 times as fast and three 2.16 times. That is still within the rule, and it is what we count.
+- **These numbers flatter Tributary.** Two servers cannot be more than twice as fast as one, unless they are not alike. So the same XSBench was run alone on each server, twice: 58.7 s on the first, where the program lives, **44.1 s on the second**, 58.2 s on the third. All are `n2-standard-8` with a processor of the same name. Against the fastest, two servers are 1.63 times as fast and three 2.16 times. That is still within the rule, and it is what I count.
 - **What the servers can do together** is 25.2 s on two and 17.6 s on three, so Tributary reaches 93% and 86% of it.
-- **The other rows are against the first server only.** We did not run them on each. If the second is as much faster there, the picture is 1.5 and 2.1 times as fast, and the gigabyte no faster on two servers than on that one.
-- The third, fourth and fifth tests have the same gap: we had not looked whether the servers were alike.
+- **The other rows are against the first server only.** I did not run them on each. If the second is as much faster there, the picture is 1.5 and 2.1 times as fast, and the gigabyte no faster on two servers than on that one.
+- The third, fourth and fifth tests have the same gap: I had not looked whether the servers were alike.
 - **The gigabyte** gains little. A copy's first write to a page has to bring over what was there, all that was written comes back, and 1 GB is merged in 2 to 4 s. The program alone got slower too after the first points were taken of its machine.
 - **Short work pays now:** 6.0 s on one server, 4.1 s on two and 4.0 s on three. In the fifth test it was 5.3, 6.5 and 12.2 s.
 
@@ -149,7 +149,7 @@ So the fifth test is run again with one change: the pool lies on two NVMe disks 
 
 Written on 24 December 2026, before its servers were made: three workers and a pool on NVMe, as in the sixth test. The photograph is [Earthrise](https://commons.wikimedia.org/wiki/File:NASA-Apollo8-Dec24-Earthrise.jpg), which Bill Anders of Apollo 8 took on this day in 1968, at 2400 by 2400 with noise added to it. [G'MIC](#a-program-that-people-use), unchanged, takes the noise out, with settings for about a minute on one server.
 
-- **The file is the same in every run,** byte for byte: alone, on two servers and on three, three times each by turns. Two of its seven loops have a barrier, take 3 ms and run at home, as we saw in a rehearsal; the one that takes nearly all the time has to be merged.
+- **The file is the same in every run,** byte for byte: alone, on two servers and on three, three times each by turns. Two of its seven loops have a barrier, take 3 ms and run at home, as I saw in a rehearsal; the one that takes nearly all the time has to be merged.
 - **Each server is timed alone,** twice, and the fastest of them is what counts. Three servers are at least 1.5 times as fast. That is less than was asked of XSBench: reading the picture, writing it and four short loops are one server's work, or cost a fork.
 - **The power of one of three servers cut** while it works: the same file, and the original never restarted.
 - **XSBench once more,** as the library has changed: three servers at least 1.9 times as fast as the fastest of them, every checksum the same.
@@ -196,7 +196,7 @@ Written on 24 December 2026, in the afternoon, before its servers were made. Aft
 
 - The photograph is not the eighth test's, byte for byte: `test/earthrise.sh` adds new noise each time it runs. Within a test it is one file.
 - A server was held against itself first: 61.1 s for the photograph and 60.5 s for XSBench on the one the program ran on. The table has the fastest of the three, each timed twice.
-- XSBench on each server alone did not start at first: virtax could not read the disks of a new image, three of which had been made at the same moment. We did not find out why. Its [issue 1944](https://github.com/boxd-sh/virtax/issues/1944) is about disks made at the same moment too, but with another message, and servers here had also lost their power. `each.sh` makes them one after another now, and with a new image it ran.
+- XSBench on each server alone did not start at first: virtax could not read the disks of a new image, three of which had been made at the same moment. I did not find out why. Its [issue 1944](https://github.com/boxd-sh/virtax/issues/1944) is about disks made at the same moment too, but with another message, and servers here had also lost their power. `each.sh` makes them one after another now, and with a new image it ran.
 
 ## Tenth test: the program's own server dies, with two others left
 
@@ -284,7 +284,7 @@ The last reading was made by somebody who had not written the code. It found 20 
 - **Signals** that came meanwhile were forgotten. They are kept now, and delivered when the region is over.
 - **The rehearsal** runs on one thread, and a region could see that, and leave out what it does with several.
 - **Freed memory was not used again.** A program that allocates and frees all the time grew without end.
-- **Locks, exit handlers and a thread's number** have more names than we had refused.
+- **Locks, exit handlers and a thread's number** have more names than Tributary had refused.
 - **Memory that was not followed:** the program's arguments, and what a constructor allocates in its last call.
 
 It also wrote 420 programs by script: every type of index, schedule and reduction, nested and repeated loops. Each was run with two and three copies, and all 840 runs are right.
@@ -345,12 +345,12 @@ Later that day a second reading looked for what the first had left. It had 27 mo
 - **After a reduction nothing may change in a copy.** Each thread throws its part of the vector away at the end of the region, and the copy sent it only then. Now its memory is closed once it has its reduction, and the original frees what the fold did not take. A vector, a list, a map or a long text comes through that. One that is changed as it is thrown away stays at home.
 - **Programs that others wrote to test an OpenMP.** [test/suites.sh](../test/suites.sh) runs those of LLVM, and those of the OpenMP Validation and Verification suite, alone and on copies: 1,398 runs of 699 programs, with 1,776 loops merged in them, and none differs. The library of that morning gets them right too, so they would have found nothing of this. But they hold it to what ordinary programs do.
 - **It costs something.** A loop with an atomic stays at home even if no two copies would touch the same number, and so does a loop in chunks if the program knows how many threads there are. The twelve programs that others wrote lose nothing by it: in four rounds, two before this and two after, between 12,512 and 12,638 of their loops were merged.
-- **Not ours:** Clang 21 gets the reduction of an array wrong in a `dynamic` loop at `-O2`, on one thread and without this library. That is [known](https://github.com/llvm/llvm-project/issues/200032). And two programs of the suites abort now and then at an assertion inside libomp, alone as well, one of them in one run of five. The script repeats such a run.
+- **Not mine:** Clang 21 gets the reduction of an array wrong in a `dynamic` loop at `-O2`, on one thread and without this library. That is [known](https://github.com/llvm/llvm-project/issues/200032). And two programs of the suites abort now and then at an assertion inside libomp, alone as well, one of them in one run of five. The script repeats such a run.
 
 A reading on 29 December 2026 found one more, on ARM only. How a processor rounds is kept by each of its threads and not in memory. A loop that changed that and did not put it back was merged, and the main thread, which should have gone on with it, had it as before: [program 78](../test/holes/78-rounding.c) got another last digit for a third. On x86-64 libomp itself puts it back at the end of each region, so nothing was lost there. Now such a loop stays at home on ARM. The library for x86-64 stayed the same with that, byte for byte. The same day found:
 
 - **More copies than there may be.** The host service takes only so many forks of a machine, but it started a lost copy again as often as it was asked to. A machine that asked 100 times had 102 copies. Now it gets as many as this library asks for at most, which is two for each copy and two more.
-- **A false alarm of our own.** `test/chance.sh` could make a loop with `schedule(auto)` and the reduction of an array, which Clang 21 gets wrong as it does in a `dynamic` one: alone, on one thread and without this library. Of the programs that `prove` can come to, 11 were such on ARM. It makes none any more.
+- **A false alarm of my own.** `test/chance.sh` could make a loop with `schedule(auto)` and the reduction of an array, which Clang 21 gets wrong as it does in a `dynamic` one: alone, on one thread and without this library. Of the programs that `prove` can come to, 11 were such on ARM. It makes none any more.
 - **What is still lost:** what a loop leaves in `errno`, if the main thread reads that after it. Many functions of the math library set it, so a loop that does cannot be refused for it.
 
 After that all of it ran again on ARM. The 158, 156 and 14 checks are right, and so are 2,000 programs made by chance that nobody had run before, in all of their 6,000 runs with 18,541 loops merged, and the 1,398 runs of 699 programs that others test an OpenMP with. At first one of these ended with a bus error. Libomp leaves a file in `/dev/shm` for each process that is killed, and a container has 64 MB there unless it is told otherwise. Once that is full every OpenMP program ends so, without this library too.
@@ -379,9 +379,9 @@ A copy tells the original every 300 ms that it lives. When one falls silent for 
 | Its user pauses it for 40 s | Nothing was made. The same machine ended it |
 | Its user stops the machine; the program is killed in it | Nothing was made, and the copies were cleared away |
 
-  Which machine may be made again, and that never two go on, is in `host/heir.test.mjs`: 51 tests with three servers, on virtax's own simulated cluster. The first version passed ours. A reader who had not written it then found eleven faults: two originals could go on, one failed call could lose the program for good, and the old machine could be left to start again. Ten are repaired, and the eleventh, a machine that its user restarts, is in the README. GitHub's slower runners had found another before: services that all acted at once undid each other's work.
+  Which machine may be made again, and that never two go on, is in `host/heir.test.mjs`: 51 tests with three servers, on virtax's own simulated cluster. The first version passed mine. A reader who had not written it then found eleven faults: two originals could go on, one failed call could lose the program for good, and the old machine could be left to start again. Ten are repaired, and the eleventh, a machine that its user restarts, is in the README. GitHub's slower runners had found another before: services that all acted at once undid each other's work.
 
-  Three things of our own said "ok" or "FAIL" wrongly on the way: a test script that took the wrong exit status, one that did not see that no power had been cut, and a server left with an older version of the host service.
+  Three things of my own said "ok" or "FAIL" wrongly on the way: a test script that took the wrong exit status, one that did not see that no power had been cut, and a server left with an older version of the host service.
 
 ## Thirteenth test: programs that others wrote
 
@@ -406,11 +406,11 @@ The rule: every answer is the one that the program gives alone, and each time is
 - **Every answer was the one that the program gives alone,** and 37 regions were merged in these runs, up to six copies in each.
 - **The servers were not alike.** XSBench took 53.6 s on the fastest and 70.4 s on the slowest. The one that the program runs on takes 65.7 s, and against that one six would be 4.4 times as fast, which is what the script's own summary says. The rule counts the fastest.
 - **Each further server adds less.** Of what the servers could do together, by their own times, three reach 96 % with RSBench, 91 % with XSBench, 82 % with miniBUDE and 79 % with the photograph. Six reach 89, 67, 64 and 60 %.
-- **What XSBench loses more than doubles,** from 2.1 s with three servers to 4.9 s with six, where RSBench loses 1.2 and 1.8 s. Its six copies ended within 40 ms of each other, so none waited for another. The likely reason is the memory that each copy has to bring over: XSBench reads all over some 190 MB, RSBench far less, and all of it comes from the pool on one server, now for five copies at once. We did not measure the pool here, so that is not shown.
+- **What XSBench loses more than doubles,** from 2.1 s with three servers to 4.9 s with six, where RSBench loses 1.2 and 1.8 s. Its six copies ended within 40 ms of each other, so none waited for another. The likely reason is the memory that each copy has to bring over: XSBench reads all over some 190 MB, RSBench far less, and all of it comes from the pool on one server, now for five copies at once. I did not measure the pool here, so that is not shown.
 
 ## Fifteenth test: virtax 0.1.21, and the host service in steps
 
-Written on 25 December 2026, a quarter to five in the afternoon, before the servers for 0.1.21 were made. It came out at noon that day. It repairs the fault that we had reported, and among others two that this page and the README had named: what a point costs in the pool, and disks that could not be read after a power cut. It also tells in another way how a machine has ended, and how a server comes back, and the takeover goes by both. On the same day the host service was put into steps with names, which should change nothing. That runs on 0.1.20 as this is written, on three servers of the same kind, so that the one can be told from the other.
+Written on 25 December 2026, a quarter to five in the afternoon, before the servers for 0.1.21 were made. It came out at noon that day. It repairs the fault that I had reported, and among others two that this page and the README had named: what a point costs in the pool, and disks that could not be read after a power cut. It also tells in another way how a machine has ended, and how a server comes back, and the takeover goes by both. On the same day the host service was put into steps with names, which should change nothing. That runs on 0.1.20 as this is written, on three servers of the same kind, so that the one can be told from the other.
 
 The rule, on three servers of 4 processors each and on both versions: 20 calls are right; XSBench gives its checksum on two servers and on three; a copy's server dies; the program's own dies in the middle of 40 short regions, at two moments, and twice in a row; and `stopped`, `killed`, `paused`, `network` and `long` are as they should be. On 0.1.21 also: the program's own server dies while it cleans the photograph; XSBench on three takes no more than a tenth longer than on 0.1.20; and on one server `prove.sh machines ./programs.sh`, and 80 forced loops in quick turn.
 
@@ -430,8 +430,8 @@ The rule, on three servers of 4 processors each and on both versions: 20 calls a
 | One server: 80 forced loops | | right, 71 s | **right, but one loop took 60 s** | right, 74 s, no copy lost |
 
 - **What broke.** On 0.1.21 a command that `vx machine exec` has started is ended in a copy of its machine, within half a minute. A loop that needs its copies for longer lost them all, had them made again, lost those too, and then ran at home. So no answer was wrong, but the program took up to 2.7 times as long as without Tributary. Short loops mostly did not notice, and a program that is its machine's own command not at all.
-- **How it was found.** The kernel's log in a copy said that init had asked the program to end, as its caller was gone. It is so with virtax alone: [a script](../results/2026-12-25-virtax-0.1.21/exec-in-a-copy.sh) starts a `sleep` in a machine and copies that. On 0.1.20 it runs on in the copy, on 0.1.21 it is gone after half a minute. We [reported it](https://github.com/boxd-sh/virtax/issues/2141). It was confirmed within the hour, and is to be repaired in the release after 0.1.21.
-- **The first mend.** A program that was started so goes on in a child from its first moment. The process that virtax knows only waits, hands on the signals that it alone gets, and ends as the child does. So a copy can leave the group that virtax ends. It has to be at the start, as Clang's OpenMP cannot begin anew in a child on a virtax machine: that was our first attempt.
+- **How it was found.** The kernel's log in a copy said that init had asked the program to end, as its caller was gone. It is so with virtax alone: [a script](../results/2026-12-25-virtax-0.1.21/exec-in-a-copy.sh) starts a `sleep` in a machine and copies that. On 0.1.20 it runs on in the copy, on 0.1.21 it is gone after half a minute. I [reported it](https://github.com/boxd-sh/virtax/issues/2141). It was confirmed within the hour, and is to be repaired in the release after 0.1.21.
+- **The first mend.** A program that was started so goes on in a child from its first moment. The process that virtax knows only waits, hands on the signals that it alone gets, and ends as the child does. So a copy can leave the group that virtax ends. It has to be at the start, as Clang's OpenMP cannot begin anew in a child on a virtax machine: that was my first attempt.
 - **What that missed.** A copy left the group once it knew that it was one, a tenth of a second or so after it woke. If virtax's half minute was over in just that moment, all copies of that loop were ended, and those made in their place too, as they are made from the same point. That was one loop of the 80, and later one of 400. It can be had at will: beside something that [writes all the while](../results/2026-12-25-virtax-0.1.21/writes-all-the-while.txt) virtax learns at once that nobody listens in the copy, and then two loops of two lost all their copies. virtax says that this was so before 0.1.21 as well.
 - **The second mend.** The program is out of the group as its machine is copied, and back in it, in the original, once the copies are made. Beside the same writer 40 of 40 loops kept all their copies, and without it 400 of 400. The same goes for a program that a shell began, and `programs.sh` now does five loops of each beside a writer. A loop of 40 s, typed into a shell with a terminal, [kept its copies as well](../results/2026-12-25-virtax-0.1.21/begun-in-four-ways.txt); with the first mend it lost six and took 215 s. `test/lost.sh` has eight checks of both mends: how the program ends, by itself and by a crash; a signal to the first process alone and one to all; the first one killed; and what happens if virtax ends all of it in the original just as its machine is being copied.
 
@@ -569,7 +569,7 @@ The rule, on six servers as in the [nineteenth test](#nineteenth-test-the-librar
 
 **Not passed at first.** It ran the same evening, on six `n2-standard-4` and one more for the pool. [The records](../results/2026-12-29-virtax-0.1.26/six-servers/first-round): XSBench and the photograph, the program's own server gone at three moments, two servers in a row and the six attacks were as they should be. RSBench and miniBUDE gave the right answers and gained nothing: 88.7 and 145.6 s on six servers, since every loop stayed at home. And five of the film's eight takes had no machine to run in.
 
-Both had one reason. Since 0.1.25 a worker promises no more memory than it has, where it was twice that. Machines of 4 GB that earlier scripts had left behind, and the memory of their points, took up 14.5 of the 15.6 GiB of the program's own server. So it had no room for the copy that stays beside the program. We gave the whole fork up when one copy was refused. That copy goes to another worker now, and the scripts take their machines away when they end. A host test holds the first, and fails without the change.
+Both had one reason. Since 0.1.25 a worker promises no more memory than it has, where it was twice that. Machines of 4 GB that earlier scripts had left behind, and the memory of their points, took up 14.5 of the 15.6 GiB of the program's own server. So it had no room for the copy that stays beside the program. Tributary gave the whole fork up when one copy was refused. That copy goes to another worker now, and the scripts take their machines away when they end. A host test holds the first, and fails without the change.
 
 **Then it passed, all of it,** within the next hour, on the same servers and with the library unchanged: all of it once more, but for the times of each server alone. Those are from the start of the evening, and the same server was the fastest each time. [The records](../results/2026-12-29-virtax-0.1.26/six-servers).
 
@@ -584,8 +584,8 @@ Both had one reason. Since 0.1.25 a worker promises no more memory than it has, 
 | It, with the program's own server made to | | 66.9, 80.0, 73.3 s | The same file | |
 | Two servers in a row, each time the program's own | | | The right checksum, on a third | |
 
-- **The full server** is new, and not in the rule: two idle machines of 4 GB beside the program, which is what had stopped us. Both times its copy went to another server, which then did two shares.
-- **One take showed nothing, so we filmed it again.** When the second one with a helper's server began, virtax still counted that server as dead from the reboot before, so no copy was on it when its power went again. It gave the same file after 36.7 s. The 37.4 s in the table are of the take after that, in which a copy was lost.
+- **The full server** is new, and not in the rule: two idle machines of 4 GB beside the program, which is what had stopped it. Both times its copy went to another server, which then did two shares.
+- **One take showed nothing, so I filmed it again.** When the second one with a helper's server began, virtax still counted that server as dead from the reboot before, so no copy was on it when its power went again. It gave the same file after 36.7 s. The 37.4 s in the table are of the take after that, in which a copy was lost.
 - **Alone on the program's own server:** `each.sh`, which times that, found no room there either. The runs that six servers are held against have it: 87.3 s for RSBench, 141.2 s for miniBUDE, 59.5 s for XSBench and 115.9 s for the photograph, at its fastest. So it is never the fastest of the six.
 - The photograph's loop is dealt out in 44 pieces, and in 45 to 47 when a copy is lost.
 - What 0.1.26 makes slower at each point ([the twelfth note](virtax-notes.md)) does not show here. The photograph's 25,000 changed pages are stored in 0.9 to 1.1 s, as on 0.1.21.
@@ -609,7 +609,7 @@ One thing had to change in the library for it. Each thread makes itself some mem
 
 `./loops.sh`, on 24 December 2026: a program of 100 loops, each of under a millisecond, one right after the other, on a one-server virtax at GitHub. No run before had forked a machine more than 20 times.
 
-- **It stood still after 62 loops.** Each fork leaves the machine a layer of memory, 64 is virtax's limit, and it merges them only while no point and no copy has them too. We always started a fork while the last one's copies were still being cleared. Then each loop waited for its time limit, 60 s here and 900 s unless told otherwise, and ran at home.
+- **It stood still after 62 loops.** Each fork leaves the machine a layer of memory, 64 is virtax's limit, and it merges them only while no point and no copy has them too. Tributary always started a fork while the last one's copies were still being cleared. Then each loop waited for its time limit, 60 s here and 900 s unless told otherwise, and ran at home.
 - **Now a fork waits, once in eight, until nothing is left of the earlier ones.** With that all 100 were merged, but the last ones took up to 11.5 s: virtax also keeps 64 MiB of the pool for each point of a machine, for as long as the machine is there ([its issue 1936](https://github.com/boxd-sh/virtax/issues/1936)), and the test's 16 GiB were running out. So a machine is forked 500 times at most.
 - **Above all, such a loop should not be forked.** A fork took a second for less than a millisecond of work. The copies say how long they worked, so after its first fork the library knows whether it paid. If not, the loop runs at home, is timed there, and gets another once that would pay. (Since the eighth test such a loop does not get even the one.)
 
