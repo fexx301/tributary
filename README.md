@@ -287,10 +287,7 @@ The virtax team confirmed [all four reports](docs/virtax-notes.md) and has fixed
 
 ## Use it on a cluster of yours
 
-Build the library, add the host service, start your program. The [disk replay](disk/README.md#try-it-on-a-laptop) runs separately.
-
-<details>
-<summary><b>The three steps</b></summary>
+These steps install the OpenMP library and host service. The [disk replay](disk/README.md#try-it-on-a-laptop) runs separately.
 
 1. Build the library where your program is built, and put it in the machine's image: `clang -O2 -fPIC -shared -static-libgcc -o tributary.so guest/tributary.c -ldl -lpthread`
 2. Add the host service to `cluster.toml` and run `virtax-install up`. Its image is `host/service.mjs`, `node_modules` and a `node` program; [lib.sh](lib.sh) builds it.
@@ -315,8 +312,6 @@ Build the library, add the host service, start your program. The [disk replay](d
    Set `TRIBUTARY` to the number of copies and `OMP_NUM_THREADS` to the processors per machine. With `TRIBUTARY_STATS=1` the library reports which regions it merged and why others ran locally. Before virtax 0.1.23, libomp 21 needs `KMP_AFFINITY=disabled` on an x86-64 machine even without Tributary.
 
    For the [original's recovery run](#when-the-programs-own-server-dies), also set `TRIBUTARY_HEIR=1` and launch G'MIC as the machine's own command.
-
-</details>
 
 ## Check it yourself
 
