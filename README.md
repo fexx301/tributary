@@ -222,7 +222,7 @@ We timed each server alone and compared against the fastest. Times cover the who
 | [miniBUDE](docs/others.md), docking a molecule to a protein | 147.4 s | 81.0 s | **54.1 s** | 2.7× |
 | XSBench, another neutron transport benchmark | 56.1 s | 31.8 s | **21.7 s** | 2.6× |
 
-G'MIC and XSBench ran on [virtax 0.1.19](docs/tests.md#ninth-test-the-same-after-the-fixes), RSBench and miniBUDE on [0.1.20](docs/others.md#on-three-real-servers). The photograph is the median of three runs, with a reboot a single run, and the rest the better of two.
+G'MIC and XSBench ran on [virtax 0.1.19](docs/tests.md#ninth-test-the-same-after-the-fixes), RSBench and miniBUDE on [0.1.20](docs/others.md#on-three-real-servers). The photograph is the median of three runs, the row with a reboot is a single run, and the rest are the better of two.
 
 ### Six servers with four processors each
 
@@ -235,14 +235,14 @@ G'MIC and XSBench ran on [virtax 0.1.19](docs/tests.md#ninth-test-the-same-after
 | G'MIC with a helper rebooted, at three moments | 112.2 s | 35.8 to 47.6 s | 2.4 to 3.1× |
 | G'MIC with its own server rebooted, at three moments | 112.2 s | 66.9 to 80.0 s | 1.4 to 1.7× |
 
-These ran on [virtax 0.1.26](docs/tests.md#twenty-first-test-six-servers-on-virtax-0126), with smaller problems except for the photograph. The first four rows are the better of two runs. In a first round that evening RSBench and miniBUDE gained nothing: one copy had no room, and Tributary gave up the whole fork. It now starts that copy on another server. [Both rounds are on record](results/2026-12-29-virtax-0.1.26/six-servers).
+These ran on 29 December on [virtax 0.1.26](docs/tests.md#twenty-first-test-six-servers-on-virtax-0126), with smaller problems except for the photograph. The first four rows are the better of two runs. In a first round that evening RSBench and miniBUDE gained nothing: one copy had no room, and Tributary gave up the whole fork. It now starts that copy on another server. [Both rounds are on record](results/2026-12-29-virtax-0.1.26/six-servers).
 
 ## Programs that others wrote
 
 We built Tributary with XSBench, smallpt and G'MIC. Then we [listed twelve more](docs/others.md) before the runs that count. Five had been tried with small inputs the night before. All twelve built unchanged.
 
-- **Correctness.** [With every loop forced](docs/others.md#what-came-out), and processes standing in for machines, it made **12,512 merges**. All twelve passed their answer checks.
-- **Speed.** [On three servers](docs/others.md#on-three-real-servers) it chose for itself. RSBench reached 2.8×, miniBUDE 2.7× and lavaMD 1.5×. The other nine stayed on one server. Eight have [loops too short](docs/others.md#why-nine-stay-at-home) to be worth a fork, and in EP threads wait for each other.
+- **Correctness.** [With every loop forced](docs/others.md#what-came-out), and processes standing in for machines, Tributary made **12,512 merges**. All twelve passed their answer checks.
+- **Speed.** [On three real servers](docs/others.md#on-three-real-servers) Tributary chose which loops to share. RSBench reached 2.8×, miniBUDE 2.7× and lavaMD 1.5×. The other nine stayed on one server. Eight have [loops too short](docs/others.md#why-nine-stay-at-home) to be worth a fork, and in EP threads wait for each other.
 
 ## For judges
 
@@ -260,7 +260,7 @@ The virtax team confirmed [all four reports](docs/virtax-notes.md) and has fixed
 
 - [#2008](https://github.com/boxd-sh/virtax/issues/2008) · A newly started machine could not always be captured. Fixed in 0.1.21.
 - [#2141](https://github.com/boxd-sh/virtax/issues/2141) · A command launched with `exec` could die in a copy. Fixed in 0.1.22.
-- [#2357](https://github.com/boxd-sh/virtax/issues/2357) · The guest saw CPU sockets with no cores, so OpenMP programs aborted. We built and tested a 15-line fix. Fixed in 0.1.23.
+- [#2357](https://github.com/boxd-sh/virtax/issues/2357) · The guest saw CPU sockets with no cores, so Clang's and Intel's OpenMP aborted. We built and tested a 15-line fix. Fixed in 0.1.23.
 - [#2358](https://github.com/boxd-sh/virtax/issues/2358) · The TypeScript SDK broke when bundled. Fixed in 0.1.23.
 
 ## Where it helps, and where it does not
@@ -281,7 +281,7 @@ The virtax team confirmed [all four reports](docs/virtax-notes.md) and has fixed
 
 - **One such program to a machine.** Whatever else runs there is copied, and then stopped.
 - **500 forks of a machine in all,** as virtax can keep 64 MiB of its pool for each, and the copies of four regions at one time.
-- **15 minutes without progress,** and a loop starts over at home (`TRIBUTARY_LIMIT`, in seconds). With a static schedule and a reduction Tributary cannot see progress, and goes by how long the loop should take. It cannot tell that either if one iteration takes half a second.
+- **15 minutes without progress,** and a loop starts over at home (`TRIBUTARY_LIMIT`, in seconds). With a static schedule and a reduction Tributary cannot see progress, and goes by how long the loop should take. If one iteration takes over half a second it cannot tell that either, and gives up after the 15 minutes.
 
 **It does not see** that a program counts how many of its threads had something to do: two copies of four threads are eight. Nor does it see an atomic on 16 bytes that the compiler made a plain instruction. The [head of the library](guest/tributary.c) lists the rest.
 
