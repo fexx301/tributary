@@ -2,7 +2,7 @@
 # Runs on ctl, whether the servers are on a Mac or in Google Cloud: a shared pool over NVMe/TCP, a registry, and virtax on two workers. Then
 # ~/v/env has the way in.
 set -euo pipefail
-version=${VIRTAX_VERSION:-0.1.26}
+version=${VIRTAX_VERSION:-0.1.28}
 base=https://storage.googleapis.com/virtax-releases
 me=10.20.0.201
 nqn=nqn.2026-12.tributary:pool nguid=5f0c1c9e8a7b4c1d9e2f3a4b5c6d7e8f # as in pool.sh

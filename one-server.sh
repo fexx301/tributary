@@ -2,7 +2,7 @@
 # Installs a one-server virtax here, with Tributary's host service. Source it from the repository's root.
 # Use a server you can wipe: virtax has no uninstall. Needs KVM, a kernel of 6.17 or later, docker, node 22, jq, gcc.
 set -euo pipefail
-version=${VIRTAX_VERSION:-0.1.26}
+version=${VIRTAX_VERSION:-0.1.28}
 . ./lib.sh
 pool=${POOL_GIB:-16}
 base=https://storage.googleapis.com/virtax-releases out=$PWD/work
