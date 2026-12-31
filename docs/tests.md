@@ -596,6 +596,20 @@ Written on 31 December 2026, with its runs under way and none of them at an end.
 
 The rule: the 69 host tests pass with the SDK of 0.1.28. On GitHub's runners `test` and `prove` are right in all that they were right in on 0.1.26. And on a server that was upgraded from 0.1.25, writing 64 MiB right after a point takes no more than 1.2 times as long as it took there. How soon four copies are back is written down too, without a rule, since it depends on the processor that a run gets.
 
+**Passed, all of it,** within the hour. The scripts install 0.1.28 now.
+
+| On one server | 0.1.26 | 0.1.28 |
+|---|---|---|
+| The 69 host tests, with virtax's own simulated cluster | pass | pass |
+| XSBench, smallpt and G'MIC on copies, loops beside a writer, a program ended in the middle | right | right |
+| 80 forced loops in quick turn, and 100 left to themselves | right | right |
+| 20 calls with four copies, on Ubuntu 24.04 and on 26.04 | right | right |
+| 64 MiB written right after a point, against 0.1.25 on the same server, on eight of them | 1.8 to 12 times as long | 1.03 times at most |
+| All four copies back, at the median of each run | 0.67 to 0.89 s in four runs | 0.59 and 0.62 s in two |
+
+- 0.1.27 is as slow at that write as 0.1.26. [The times of each server](../results/2026-12-31-virtax-0.1.28/first-write.txt).
+- **Not run on 0.1.28:** anything on several servers. The times on six servers are those of [0.1.26](#twenty-first-test-six-servers-on-virtax-0126).
+
 ## What a point costs
 
 `./capture-cost.sh`, on GitHub's runners, 23 December 2026: random reads of 256 MiB. The first pass after a point takes 0.6 s longer in the original, and 1.7 to 1.9 s longer in a copy, as each page is touched again. After that the original reads 4 to 5 % slower than before, at the median.

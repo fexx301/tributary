@@ -235,7 +235,7 @@ G'MIC and XSBench ran on [virtax 0.1.19](docs/tests.md#ninth-test-the-same-after
 | G'MIC with a helper rebooted, at three moments | 112.2 s | 35.8 to 47.6 s | 2.4 to 3.1× |
 | G'MIC with its own server rebooted, at three moments | 112.2 s | 66.9 to 80.0 s | 1.4 to 1.7× |
 
-These ran on 29 December on [virtax 0.1.26](docs/tests.md#twenty-first-test-six-servers-on-virtax-0126), with smaller problems except for the photograph. The first four rows are the better of two runs. In a first round that evening RSBench and miniBUDE gained nothing: one copy had no room, and Tributary gave up the whole fork. It now starts that copy on another server. [Both rounds are on record](results/2026-12-29-virtax-0.1.26/six-servers).
+These ran on 29 December on [virtax 0.1.26](docs/tests.md#twenty-first-test-six-servers-on-virtax-0126), with smaller problems except for the photograph. The first four rows are the better of two runs. In a first round that evening RSBench and miniBUDE gained nothing: one copy had no room, and Tributary gave up the whole fork. It now starts that copy on another server. [Both rounds are on record](results/2026-12-29-virtax-0.1.26/six-servers). The scripts install virtax 0.1.28 now, which [passes the same checks on one server](docs/tests.md#twenty-second-test-virtax-0128).
 
 ## Programs that others wrote
 
