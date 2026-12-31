@@ -610,6 +610,12 @@ The rule: the 69 host tests pass with the SDK of 0.1.28. On GitHub's runners `te
 - 0.1.27 is as slow at that write as 0.1.26. [The times of each server](../results/2026-12-31-virtax-0.1.28/first-write.txt).
 - **Not run on 0.1.28:** anything on several servers. The times on six servers are those of [0.1.26](#twenty-first-test-six-servers-on-virtax-0126).
 
+## Twenty-third test: six servers on virtax 0.1.28
+
+Written on 31 December 2026, in the morning, before its servers were made. The scripts install 0.1.28 since last night, and only single servers have seen it. So it was with 0.1.26, until six servers showed what the single ones had not. And 0.1.27 and 0.1.28 changed what becomes of a machine's memory when its server restarts, which the takeover rests on.
+
+The rule is that of the [twenty-first test](#twenty-first-test-six-servers-on-virtax-0126), to be met in the first round, and three things more. Each of the six servers is timed alone, the program's own as well. In each of the three takes in which a helper's server goes, a copy is lost with it: a take waits until every server is back and nothing is left of the take before. And with the program's own server filled up by two idle machines of 4 GB, no copy is put there, and RSBench is still at least 3.8 times as fast. What it gives is written here either way.
+
 ## What a point costs
 
 `./capture-cost.sh`, on GitHub's runners, 23 December 2026: random reads of 256 MiB. The first pass after a point takes 0.6 s longer in the original, and 1.7 to 1.9 s longer in a copy, as each page is touched again. After that the original reads 4 to 5 % slower than before, at the median.
