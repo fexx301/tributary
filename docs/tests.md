@@ -608,13 +608,32 @@ The rule: the 69 host tests pass with the SDK of 0.1.28. On GitHub's runners `te
 | All four copies back, at the median of each run | 0.67 to 0.89 s in four runs | 0.59 and 0.62 s in two |
 
 - 0.1.27 is as slow at that write as 0.1.26. [The times of each server](../results/2026-12-31-virtax-0.1.28/first-write.txt).
-- **Not run on 0.1.28:** anything on several servers. The times on six servers are those of [0.1.26](#twenty-first-test-six-servers-on-virtax-0126).
+- **Not run in this test:** anything on several servers. That is the [next one](#twenty-third-test-six-servers-on-virtax-0128).
 
 ## Twenty-third test: six servers on virtax 0.1.28
 
 Written on 31 December 2026, in the morning, before its servers were made. The scripts install 0.1.28 since last night, and only single servers have seen it. So it was with 0.1.26, until six servers showed what the single ones had not. And 0.1.27 and 0.1.28 changed what becomes of a machine's memory when its server restarts, which the takeover rests on.
 
 The rule is that of the [twenty-first test](#twenty-first-test-six-servers-on-virtax-0126), to be met in the first round, and three things more. Each of the six servers is timed alone, the program's own as well. In each of the three takes in which a helper's server goes, a copy is lost with it: a take waits until every server is back and nothing is left of the take before. And with the program's own server filled up by two idle machines of 4 GB, no copy is put there, and RSBench is still at least 3.8 times as fast. What it gives is written here either way.
+
+**Passed, all of it, in the first round,** the same morning, at commit `8c8005f`. [The records](../results/2026-12-31-virtax-0.1.28/six-servers):
+
+| | The fastest of the six alone | Six | | In the twenty-first test |
+|---|---|---|---|---|
+| RSBench | 86.1 s | 17.1, 17.8 s | **5.0 times** | 4.9 times |
+| It, with the program's own server full | | 20.3, 21.5 s | **4.2 times** | 4.2 times |
+| miniBUDE | 140.9 s | 36.3, 36.6 s | **3.9 times** | 3.9 times |
+| XSBench | 58.4 s | 14.1, 14.8 s | **4.1 times** | 4.1 times |
+| The photograph | 113.3 s | 31.6, 33.7 s | **3.6 times** | 3.5 times |
+| It, with a helper's server made to reboot at three moments | | 35.9, 42.4, 47.5 s | The same file, with a copy lost each time | |
+| It, with the program's own server made to | | 74.9, 81.9, 71.4 s | The same file | |
+| Two servers in a row, each time the program's own | | | The right checksum, on a third | |
+
+- No fork was refused, and none failed, on any of the six servers.
+- **The program's own server was the fastest of the six for XSBench.** The twenty-first test could not time it with the others.
+- The photograph's loop is dealt out in 44 pieces, and in 45 to 47 when a copy is lost.
+- Writing 64 MiB right after a point takes 0.64 s on these servers. On 0.1.26 it took 1.03 s.
+- **Why a take of the twenty-first test lost no copy** was a fault of my script. For some 30 s after its power went, virtax still counts a server as alive. The next take began in that time, and a copy of the last one, still on the list, set off its power cut. A take now waits 45 s, and until the list is empty.
 
 ## What a point costs
 

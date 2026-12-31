@@ -1,0 +1,6 @@
+alone 118.23 559c5965ae1afcca 
+6 33.74 559c5965ae1afcca region 0: merged, done 27670 ms
+alone 116.57 559c5965ae1afcca 
+6 31.58 559c5965ae1afcca region 0: merged, done 27647 ms
+pictures: all the same; one server, fastest 116.57 s
+6 servers: median 31.58 s, 3.69 times as fast

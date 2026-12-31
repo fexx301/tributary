@@ -1,0 +1,7 @@
+{"name":"idle-1","on":"worker-0"}
+{"name":"idle-2","on":"worker-0"}
+rsbench alone 92.47 3ac3ad098b35484e 1 0 0
+rsbench 6 21.45 3ac3ad098b35484e 1 1 0
+rsbench alone 87.86 3ac3ad098b35484e 1 0 0
+rsbench 6 20.30 3ac3ad098b35484e 1 1 0
+ok    rsbench        alone   87.86 s, on 6   20.30 s (4.33 x), 2 regions merged

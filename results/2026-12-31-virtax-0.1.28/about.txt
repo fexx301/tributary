@@ -1,0 +1,4 @@
+31 December 2026, virtax 0.1.28
+
+first-write.txt: the twenty-second test, on eight of GitHub's servers
+six-servers: the twenty-third test, in the morning, at commit 8c8005f: six Google Cloud n2-standard-4 and one more for the pool, empty Ubuntu 26.04 servers. film-summary: G'MIC, alone and on six; cut: a helper's server is made to reboot; own: the program's own. full-worker: RSBench, with two idle machines of 4 GB on the program's own server. twice: two servers go in a row. attacks: heir-attacks.sh. first-write: first-write.sh of 2026-12-29-virtax-0.1.26, on one of these servers. verdict: each point of the rule, as a script of mine read it from the records

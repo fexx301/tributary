@@ -107,7 +107,7 @@ $ sha256sum clean.png
 b0ea878856ee05d3f3e825e2aaf69b71d5ec8c7ce1159e8faa0a7460e188cfad  clean.png
 ```
 
-<sub>25 December 2026 · [Tributary at the time of filming](https://github.com/fexx301/tributary/commit/0d236bf9f0d3b0fa02fbe791e0a5bdd6942af0d7) · virtax 0.1.21 · six Google Cloud `n2-standard-4` workers and a separate server for the pool. Server 2 set the solo time. The reference file in the film came from server 1. The library has changed since: [the same takes on 29 December](docs/tests.md#twenty-first-test-six-servers-on-virtax-0126).</sub>
+<sub>25 December 2026 · [Tributary at the time of filming](https://github.com/fexx301/tributary/commit/0d236bf9f0d3b0fa02fbe791e0a5bdd6942af0d7) · virtax 0.1.21 · six Google Cloud `n2-standard-4` workers and a separate server for the pool. Server 2 set the solo time. The reference file in the film came from server 1. The library has changed since: [the same takes on 31 December](docs/tests.md#twenty-third-test-six-servers-on-virtax-0128).</sub>
 
 ## The merge
 
@@ -228,14 +228,14 @@ G'MIC and XSBench ran on [virtax 0.1.19](docs/tests.md#ninth-test-the-same-after
 
 | Unchanged program | Fastest server alone | Six servers | Speedup |
 |---|---:|---:|---:|
-| RSBench | 82.4 s | 16.8 s | **4.9×** |
-| XSBench | 55.9 s | 13.7 s | **4.1×** |
-| miniBUDE | 139.9 s | 36.2 s | **3.9×** |
-| G'MIC, cleaning the photograph | 112.2 s | 32.2 s | **3.5×** |
-| G'MIC with a helper rebooted, at three moments | 112.2 s | 35.8 to 47.6 s | 2.4 to 3.1× |
-| G'MIC with its own server rebooted, at three moments | 112.2 s | 66.9 to 80.0 s | 1.4 to 1.7× |
+| RSBench | 86.1 s | 17.1 s | **5.0×** |
+| XSBench | 58.4 s | 14.1 s | **4.1×** |
+| miniBUDE | 140.9 s | 36.3 s | **3.9×** |
+| G'MIC, cleaning the photograph | 113.3 s | 31.6 s | **3.6×** |
+| G'MIC with a helper rebooted, at three moments | 113.3 s | 35.9 to 47.5 s | 2.4 to 3.2× |
+| G'MIC with its own server rebooted, at three moments | 113.3 s | 71.4 to 81.9 s | 1.4 to 1.6× |
 
-These ran on 29 December on [virtax 0.1.26](docs/tests.md#twenty-first-test-six-servers-on-virtax-0126), with smaller problems except for the photograph. The first four rows are the better of two runs. In a first round that evening RSBench and miniBUDE gained nothing: one copy had no room, and Tributary gave up the whole fork. It now starts that copy on another server. [Both rounds are on record](results/2026-12-29-virtax-0.1.26/six-servers). The scripts install virtax 0.1.28 now, which [passes the same checks on one server](docs/tests.md#twenty-second-test-virtax-0128).
+These [runs](results/2026-12-31-virtax-0.1.28/six-servers) of 31 December are on [virtax 0.1.28](docs/tests.md#twenty-third-test-six-servers-on-virtax-0128), which the scripts install, with smaller problems except for the photograph. The first four rows are the better of two runs. Two days before, [on 0.1.26](docs/tests.md#twenty-first-test-six-servers-on-virtax-0126), RSBench and miniBUDE gained nothing at first: one copy had no room, and Tributary gave up the whole fork. It now starts that copy on another server. RSBench is still 4.2× as fast when its own server is full.
 
 ## Programs that others wrote
 

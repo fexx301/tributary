@@ -1,0 +1,12 @@
+worker-0 try 1: 115.59 s from start to end 
+worker-0 try 2: 114.91 s from start to end 
+worker-1 try 1: 117.00 s from start to end 
+worker-1 try 2: 114.75 s from start to end 
+worker-2 try 1: 114.77 s from start to end 
+worker-2 try 2: 113.27 s from start to end 
+worker-3 try 1: 118.24 s from start to end 
+worker-3 try 2: 117.28 s from start to end 
+worker-4 try 1: 114.35 s from start to end 
+worker-4 try 2: 113.87 s from start to end 
+worker-5 try 1: 122.10 s from start to end 
+worker-5 try 2: 121.71 s from start to end 

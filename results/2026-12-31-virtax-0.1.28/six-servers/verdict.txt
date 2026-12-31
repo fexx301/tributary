@@ -1,0 +1,27 @@
+ok   rsbench: alone 86.1 s on the fastest (86.1 to 97.0), six 17.1, 17.8 s: 5.05 times, had 5.0, asked for 4.50
+ok   minibude: alone 140.9 s on the fastest (140.9 to 145.3), six 36.3, 36.6 s: 3.88 times, had 3.9, asked for 3.51
+ok   xsbench: alone 58.4 s on the fastest (58.4 to 66.5), six 14.1, 14.8 s: 4.14 times, had 4.0, asked for 3.60
+ok   photograph: alone 113.3 s on the fastest (113.3 to 122.1), six 31.6, 33.7 s: 3.59 times, had 3.5, asked for 3.15
+ok   XSBench: the same checksum, never at home
+ok   the photograph: the same file each time
+ok   RSBench and miniBUDE: the answers they give alone
+ok   and the same on every server
+ok   the film: the same file in all 8 takes
+ok   the loop is dealt out in ['44'] pieces, asked for 40
+ok   a helper gone: [35.87, 42.43, 47.5] s, no more than 50
+ok   the program's own server gone: [74.9, 81.9, 71.4] s, sooner than 113.27 s
+ok   two servers in a row
+ok   regions: ok   regions: after the cut the new one merged 30 regions in all, 0 at home
+ok   stopped: ok   stopped: nobody made it again; copies left: 0
+ok   killed: ok   killed: nobody made it again; copies left: 0
+ok   paused: ok   paused: the same machine ended it: 0 copies started again
+ok   network: ok   network: one new original, the old one is stopped
+ok   long: ok   long: 30 regions merged, 0 at home; copies left a minute later: 0
+ok   xsbench: 12 times alone, of all six servers
+ok   photograph: 12 times alone, of all six servers
+ok   rsbench: 6 times alone, of all six servers
+ok   minibude: 6 times alone, of all six servers
+ok   a copy is lost in 3 of the 3 takes in which a helper goes
+ok   the program's own server full: [21.45, 20.3] s, 4.24 times, asked for 3.8
+ok   and no copy is put there: [['worker-1', 'worker-1', 'worker-2', 'worker-3', 'worker-4', 'worker-5'], ['worker-1', 'worker-1', 'worker-2', 'worker-3', 'worker-4', 'worker-5']]
+the rule is met
