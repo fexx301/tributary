@@ -590,6 +590,12 @@ Both had one reason. Since 0.1.25 a worker promises no more memory than it has, 
 - The photograph's loop is dealt out in 44 pieces, and in 45 to 47 when a copy is lost.
 - What 0.1.26 makes slower at each point ([the twelfth note](virtax-notes.md)) does not show here. The photograph's 25,000 changed pages are stored in 0.9 to 1.1 s, as on 0.1.21.
 
+## Twenty-second test: virtax 0.1.28
+
+Written on 31 December 2026, with its runs under way and none of them at an end. 0.1.28 takes back what 0.1.26 made slower. It also ends two faults by which a machine could get another machine's memory once its host had restarted: one in every release up to 0.1.26, one in 0.1.27.
+
+The rule: the 69 host tests pass with the SDK of 0.1.28. On GitHub's runners `test` and `prove` are right in all that they were right in on 0.1.26. And on a server that was upgraded from 0.1.25, writing 64 MiB right after a point takes no more than 1.2 times as long as it took there. How soon four copies are back is written down too, without a rule, since it depends on the processor that a run gets.
+
 ## What a point costs
 
 `./capture-cost.sh`, on GitHub's runners, 23 December 2026: random reads of 256 MiB. The first pass after a point takes 0.6 s longer in the original, and 1.7 to 1.9 s longer in a copy, as each page is touched again. After that the original reads 4 to 5 % slower than before, at the median.
